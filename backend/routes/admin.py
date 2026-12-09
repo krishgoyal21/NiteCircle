@@ -1,0 +1,637 @@
+from datetime import datetime, timezone
+from decimal import Decimal
+import csv
+import io
+from flask import Blueprint, request, jsonify, Response, current_app
+from extensions import db
+from models import (
+    User,
+    Verification,
+    RegistrationPayment,
+    Plan,
+    GroupMembership,
+    Message,
+    RewardLedger,
+    MilestoneSnapshot,
+    Venue,
+    VenuePartnershipAgreement,
+    VenueVisitBill,
+    ReportModeration,
+    SupportTicket,
+    AuditLog,
+    PlatformSetting,
+)
+from services.auth_service import require_roles, get_current_user
+from services.audit_service import record_audit, notify_user
+from services.reward_service import retry_failed_reward_credit, evaluate_group_milestone
+
+admin_bp = Blueprint("admin", __name__, url_prefix="/api/admin")
+
+
+@admin_bp.route("/overview", methods=["GET"])
+@require_roles("admin")
+def admin_overview():
+    total_regs = User.query.filter(User.role != "admin").count()
+    paid_regs = (
+        db.session.query(RegistrationPayment.user_id)
+        .filter(RegistrationPayment.status == "paid")
+        .distinct()
+        .count()
+    )
+    pending_kyc = Verification.query.filter(Verification.status.in_(["pending", "manual_review"])).count()
+    approved_kyc = Verification.query.filter_by(status="approved").count()
+    rejected_kyc = Verification.query.filter_by(status="rejected").count()
+
+    active_plans = Plan.query.filter_by(status="active").all()
+    approaching_ten = 0
+    for p in active_plans:
+        cnt = len(p.accepted_memberships())
+        if 7 <= cnt < 10:
+            approaching_ten += 1
+    completed_milestones = Plan.query.filter_by(milestone_achieved=True).count()
+
+    credited_rewards = (
+        db.session.query(db.func.coalesce(db.func.sum(RewardLedger.amount_inr), 0))
+        .filter(RewardLedger.status == "credited")
+        .scalar()
+    )
+    redeemed_rewards = (
+        db.session.query(db.func.coalesce(db.func.sum(RewardLedger.amount_inr), 0))
+        .filter(RewardLedger.status == "redeemed")
+        .scalar()
+    )
+    failed_rewards_count = RewardLedger.query.filter_by(status="failed").count()
+
+    partner_venues = Venue.query.filter_by(partner_status="verified_partner").count()
+    attributed_visits = VenueVisitBill.query.filter(VenueVisitBill.status.in_(["checked_in", "completed"])).count()
+    total_commission = (
+        db.session.query(db.func.coalesce(db.func.sum(VenueVisitBill.commission_amount_inr), 0))
+        .filter(VenueVisitBill.status == "completed")
+        .scalar()
+    )
+    reg_revenue = (
+        db.session.query(db.func.coalesce(db.func.sum(RegistrationPayment.amount_inr), 0))
+        .filter(RegistrationPayment.status == "paid")
+        .scalar()
+    )
+
+    return jsonify({
+        "overview": {
+            "total_registrations": total_regs,
+            "paid_registrations": paid_regs,
+            "pending_verifications": pending_kyc,
+            "approved_accounts": approved_kyc,
+            "rejected_verifications": rejected_kyc,
+            "active_groups": len(active_plans),
+            "groups_approaching_ten": approaching_ten,
+            "completed_milestones": completed_milestones,
+            "total_rewards_credited_inr": float(credited_rewards or 0),
+            "reward_liabilities_inr": max(0.0, float(credited_rewards or 0) - float(redeemed_rewards or 0)),
+            "failed_reward_credits": failed_rewards_count,
+            "venue_partners": partner_venues,
+            "attributed_visits": attributed_visits,
+            "registration_revenue_inr": float(reg_revenue or 0),
+            "venue_commission_inr": float(total_commission or 0),
+            "open_reports": ReportModeration.query.filter(ReportModeration.status.in_(["open", "under_review", "appealed"])).count(),
+            "open_tickets": SupportTicket.query.filter(SupportTicket.status.in_(["open", "in_progress"])).count(),
+        }
+    })
+
+
+@admin_bp.route("/users", methods=["GET"])
+@require_roles("admin")
+def admin_list_users():
+    q = (request.args.get("q") or "").strip().lower()
+    status = (request.args.get("status") or "").strip()
+    flagged_only = request.args.get("flagged") == "true"
+
+    query = User.query
+    if status:
+        query = query.filter_by(account_status=status)
+    if flagged_only:
+        query = query.filter_by(is_flagged=True)
+
+    users = query.order_by(User.created_at.desc()).all()
+    if q:
+        users = [
+            u for u in users
+            if q in u.full_name.lower() or q in u.email.lower() or q in u.phone.lower()
+        ]
+    return jsonify({"users": [u.to_admin_dict() for u in users]})
+
+
+@admin_bp.route("/users/<int:user_id>/action", methods=["POST"])
+@require_roles("admin")
+def admin_user_action(user_id):
+    admin = get_current_user()
+    target = User.query.get_or_404(user_id)
+    data = request.get_json(silent=True) or {}
+    action = (data.get("action") or "").strip()
+    reason = (data.get("reason") or "").strip()
+
+    if action == "suspend":
+        target.account_status = "suspended"
+    elif action == "activate":
+        target.account_status = "active"
+        target.is_flagged = False
+    elif action == "flag":
+        target.is_flagged = True
+        target.risk_score = min(100, target.risk_score + 25)
+    elif action == "delete":
+        target.account_status = "deleted"
+    else:
+        return jsonify({"error": "Invalid user action."}), 400
+
+    record_audit(
+        action=f"admin_user_{action}",
+        entity_type="user",
+        entity_id=target.id,
+        actor_id=admin.id,
+        actor_role="admin",
+        details={"reason": reason},
+    )
+    db.session.commit()
+    return jsonify({"user": target.to_admin_dict()})
+
+
+@admin_bp.route("/verifications", methods=["GET"])
+@require_roles("admin")
+def admin_list_verifications():
+    status = (request.args.get("status") or "").strip()
+    query = Verification.query
+    if status:
+        query = query.filter_by(status=status)
+    rows = query.order_by(Verification.updated_at.desc()).all()
+    items = []
+    for v in rows:
+        d = v.to_admin_dict()
+        d["user_name"] = v.user.full_name if v.user else None
+        d["user_email"] = v.user.email if v.user else None
+        items.append(d)
+    return jsonify({"verifications": items})
+
+
+@admin_bp.route("/verifications/<int:user_id>/decide", methods=["POST"])
+@require_roles("admin")
+def admin_decide_verification(user_id):
+    admin = get_current_user()
+    verif = Verification.query.filter_by(user_id=user_id).first_or_404()
+    data = request.get_json(silent=True) or {}
+    status = (data.get("status") or "").strip()
+    notes = (data.get("notes") or "").strip()
+
+    if status not in {"approved", "rejected", "manual_review"}:
+        return jsonify({"error": "Status must be approved, rejected, or manual_review."}), 400
+
+    verif.status = status
+    verif.review_notes = notes
+    verif.reviewed_by = admin.id
+    if status == "approved":
+        verif.verified_at = datetime.now(timezone.utc).replace(tzinfo=None)
+        verif.rejection_reason = None
+    elif status == "rejected":
+        verif.rejection_reason = notes or "Rejected by compliance review."
+
+    record_audit(
+        action=f"verification_{status}",
+        entity_type="verification",
+        entity_id=verif.id,
+        actor_id=admin.id,
+        actor_role="admin",
+        details={"user_id": user_id, "notes": notes},
+    )
+    notify_user(
+        user_id=user_id,
+        title=f"Verification Update: {status.replace('_', ' ').title()}",
+        body=notes or f"Your verification status was updated to {status}.",
+        kind="verification",
+        link_path="/verification-status",
+    )
+    db.session.commit()
+    return jsonify({"verification": verif.to_admin_dict()})
+
+
+@admin_bp.route("/payments", methods=["GET"])
+@require_roles("admin")
+def admin_list_payments():
+    payments = RegistrationPayment.query.order_by(RegistrationPayment.created_at.desc()).all()
+    out = []
+    for p in payments:
+        d = p.to_dict()
+        d["user_name"] = p.user.full_name if p.user else None
+        d["user_email"] = p.user.email if p.user else None
+        out.append(d)
+    return jsonify({"payments": out})
+
+
+@admin_bp.route("/plans", methods=["GET"])
+@require_roles("admin")
+def admin_list_plans():
+    plans = Plan.query.order_by(Plan.created_at.desc()).all()
+    return jsonify({"plans": [p.to_dict() for p in plans]})
+
+
+@admin_bp.route("/messages", methods=["GET"])
+@require_roles("admin")
+def admin_list_messages():
+    msgs = Message.query.order_by(Message.created_at.desc()).limit(100).all()
+    return jsonify({
+        "messages": [
+            {
+                **m.to_dict(),
+                "plan_id": m.chat.plan_id if m.chat else None,
+                "plan_title": m.chat.plan.title if (m.chat and m.chat.plan) else None,
+            }
+            for m in msgs
+        ]
+    })
+
+
+@admin_bp.route("/messages/<int:message_id>", methods=["DELETE"])
+@require_roles("admin")
+def admin_delete_message(message_id):
+    admin = get_current_user()
+    msg = Message.query.get_or_404(message_id)
+    msg.content = "[Message removed by platform moderation]"
+    msg.message_type = "system"
+    record_audit(
+        action="chat_message_moderated",
+        entity_type="message",
+        entity_id=msg.id,
+        actor_id=admin.id,
+        actor_role="admin",
+    )
+    db.session.commit()
+    return jsonify({"message": msg.to_dict()})
+
+
+@admin_bp.route("/rewards", methods=["GET"])
+@require_roles("admin")
+def admin_reward_ledger():
+    status = (request.args.get("status") or "").strip()
+    query = RewardLedger.query
+    if status:
+        query = query.filter_by(status=status)
+    entries = query.order_by(RewardLedger.created_at.desc()).all()
+    snapshots = MilestoneSnapshot.query.order_by(MilestoneSnapshot.created_at.desc()).all()
+    return jsonify({
+        "ledger": [e.to_dict() for e in entries],
+        "snapshots": [
+            {
+                "id": s.id,
+                "plan_id": s.plan_id,
+                "eligible_user_ids": s.eligible_user_ids,
+                "required_count": s.required_count,
+                "reconciled_count": s.reconciled_count,
+                "status": s.status,
+                "audit_reference": s.audit_reference,
+                "created_at": s.created_at.isoformat(),
+                "completed_at": s.completed_at.isoformat() if s.completed_at else None,
+            }
+            for s in snapshots
+        ],
+    })
+
+
+@admin_bp.route("/rewards/<int:ledger_id>/retry", methods=["POST"])
+@require_roles("admin")
+def admin_retry_reward(ledger_id):
+    admin = get_current_user()
+    result = retry_failed_reward_credit(ledger_id, actor_id=admin.id)
+    if "error" in result:
+        return jsonify(result), 400
+    return jsonify(result)
+
+
+@admin_bp.route("/rewards/reconcile/<int:plan_id>", methods=["POST"])
+@require_roles("admin")
+def admin_reconcile_milestone(plan_id):
+    res = evaluate_group_milestone(plan_id)
+    return jsonify(res)
+
+
+@admin_bp.route("/venues", methods=["GET"])
+@require_roles("admin")
+def admin_list_venues():
+    venues = Venue.query.order_by(Venue.created_at.desc()).all()
+    visits = VenueVisitBill.query.order_by(VenueVisitBill.created_at.desc()).all()
+    return jsonify({
+        "venues": [v.to_dict() for v in venues],
+        "visits": [b.to_dict() for b in visits],
+    })
+
+
+@admin_bp.route("/venues/<int:venue_id>/partner-config", methods=["PUT", "POST"])
+@require_roles("admin")
+def admin_configure_venue_partner(venue_id):
+    admin = get_current_user()
+    venue = Venue.query.get_or_404(venue_id)
+    data = request.get_json(silent=True) or {}
+
+    if "partner_status" in data and data["partner_status"] in {
+        "general_info", "pending_partner", "verified_partner", "suspended"
+    }:
+        venue.partner_status = data["partner_status"]
+
+    agreement = venue.agreement or VenuePartnershipAgreement(venue_id=venue.id)
+    if "customer_offer_summary" in data:
+        agreement.customer_offer_summary = data["customer_offer_summary"]
+    if "commission_rate_pct" in data:
+        agreement.commission_rate_pct = Decimal(str(data["commission_rate_pct"]))
+    if "onboarding_fee_inr" in data:
+        agreement.onboarding_fee_inr = Decimal(str(data["onboarding_fee_inr"]))
+    if "attribution_method" in data:
+        agreement.attribution_method = data["attribution_method"]
+    if "attribution_window_hours" in data:
+        agreement.attribution_window_hours = int(data["attribution_window_hours"])
+    if "settlement_cycle" in data:
+        agreement.settlement_cycle = data["settlement_cycle"]
+    if "status" in data:
+        agreement.status = data["status"]
+
+    db.session.add(agreement)
+    record_audit(
+        action="venue_partner_configured",
+        entity_type="venue",
+        entity_id=venue.id,
+        actor_id=admin.id,
+        actor_role="admin",
+        details={
+            "partner_status": venue.partner_status,
+            "commission_rate_pct": float(agreement.commission_rate_pct),
+        },
+    )
+    db.session.commit()
+    return jsonify({"venue": venue.to_dict()})
+
+
+@admin_bp.route("/visits/<int:visit_id>/settle", methods=["POST"])
+@require_roles("admin")
+def admin_settle_commission(visit_id):
+    admin = get_current_user()
+    visit = VenueVisitBill.query.get_or_404(visit_id)
+    if visit.status != "completed":
+        return jsonify({"error": "Only completed eligible bills can be settled."}), 400
+    visit.settlement_status = "settled"
+    visit.settled_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    record_audit(
+        action="venue_commission_settled",
+        entity_type="venue_visit_bill",
+        entity_id=visit.id,
+        actor_id=admin.id,
+        actor_role="admin",
+        details={"commission_inr": float(visit.commission_amount_inr)},
+    )
+    db.session.commit()
+    return jsonify({"visit": visit.to_dict()})
+
+
+@admin_bp.route("/reports", methods=["GET"])
+@require_roles("admin")
+def admin_list_reports():
+    reports = ReportModeration.query.order_by(ReportModeration.created_at.desc()).all()
+    return jsonify({"reports": [r.to_dict() for r in reports]})
+
+
+@admin_bp.route("/reports/<int:report_id>/resolve", methods=["POST"])
+@require_roles("admin")
+def admin_resolve_report(report_id):
+    admin = get_current_user()
+    report = ReportModeration.query.get_or_404(report_id)
+    data = request.get_json(silent=True) or {}
+    status = (data.get("status") or "").strip()
+    notes = (data.get("resolution_notes") or "").strip()
+    suspend_target = bool(data.get("suspend_target_user"))
+
+    if status not in {"under_review", "resolved_action_taken", "dismissed", "appealed"}:
+        return jsonify({"error": "Invalid report status."}), 400
+
+    report.status = status
+    report.resolution_notes = notes
+    report.reviewed_by = admin.id
+
+    if suspend_target and report.target_user_id:
+        u = User.query.get(report.target_user_id)
+        if u:
+            u.account_status = "suspended"
+
+    record_audit(
+        action="report_moderated",
+        entity_type="report_moderation",
+        entity_id=report.id,
+        actor_id=admin.id,
+        actor_role="admin",
+        details={"status": status, "suspend_target_user": suspend_target},
+    )
+    db.session.commit()
+    return jsonify({"report": report.to_dict()})
+
+
+@admin_bp.route("/tickets", methods=["GET"])
+@require_roles("admin")
+def admin_list_tickets():
+    tickets = SupportTicket.query.order_by(SupportTicket.created_at.desc()).all()
+    return jsonify({"tickets": [t.to_dict() for t in tickets]})
+
+
+@admin_bp.route("/tickets/<int:ticket_id>/respond", methods=["POST"])
+@require_roles("admin")
+def admin_respond_ticket(ticket_id):
+    admin = get_current_user()
+    ticket = SupportTicket.query.get_or_404(ticket_id)
+    data = request.get_json(silent=True) or {}
+    status = (data.get("status") or "resolved").strip()
+    response_text = (data.get("admin_response") or "").strip()
+
+    ticket.status = status
+    ticket.admin_response = response_text
+    ticket.assigned_admin_id = admin.id
+
+    notify_user(
+        user_id=ticket.user_id,
+        title=f"Support Ticket Update ({ticket.ticket_uid})",
+        body=response_text or f"Ticket marked as {status}.",
+        kind="support",
+        link_path="/safety",
+    )
+    record_audit(
+        action="support_ticket_updated",
+        entity_type="support_ticket",
+        entity_id=ticket.id,
+        actor_id=admin.id,
+        actor_role="admin",
+        details={"status": status},
+    )
+    db.session.commit()
+    return jsonify({"ticket": ticket.to_dict()})
+
+
+@admin_bp.route("/analytics", methods=["GET"])
+@require_roles("admin")
+def admin_analytics():
+    total_users = max(1, User.query.filter(User.role != "admin").count())
+    paid_users = (
+        db.session.query(RegistrationPayment.user_id)
+        .filter(RegistrationPayment.status == "paid")
+        .distinct()
+        .count()
+    )
+    approved_kyc = Verification.query.filter_by(status="approved").count()
+    total_submitted_kyc = Verification.query.filter(Verification.status != "not_started").count()
+
+    # Average KYC time (minutes) for verified rows
+    verified_rows = Verification.query.filter(
+        Verification.submitted_at.isnot(None), Verification.verified_at.isnot(None)
+    ).all()
+    avg_kyc_mins = 0.0
+    if verified_rows:
+        avg_kyc_mins = round(
+            sum((v.verified_at - v.submitted_at).total_seconds() / 60.0 for v in verified_rows)
+            / len(verified_rows),
+            2,
+        )
+
+    joined_users = (
+        db.session.query(GroupMembership.user_id)
+        .filter(GroupMembership.status == "accepted")
+        .distinct()
+        .count()
+    )
+    all_plans = Plan.query.count()
+    milestone_plans = Plan.query.filter_by(milestone_achieved=True).all()
+    avg_time_to_10_hours = 0.0
+    if milestone_plans:
+        durations = [
+            (p.milestone_achieved_at - p.created_at).total_seconds() / 3600.0
+            for p in milestone_plans
+            if p.milestone_achieved_at
+        ]
+        if durations:
+            avg_time_to_10_hours = round(sum(durations) / len(durations), 2)
+
+    plans_with_messages = (
+        db.session.query(Message.chat_id)
+        .filter(Message.message_type == "user")
+        .distinct()
+        .count()
+    )
+    completed_visits = VenueVisitBill.query.filter_by(status="completed").count()
+    total_codes = VenueVisitBill.query.count()
+
+    total_credited = (
+        db.session.query(db.func.coalesce(db.func.sum(RewardLedger.amount_inr), 0))
+        .filter(RewardLedger.status == "credited")
+        .scalar()
+    )
+    flagged_or_reported = ReportModeration.query.count()
+
+    kpis = [
+        {"id": 1, "label": "Paid Registration Conversion", "value": f"{round((paid_users / total_users) * 100, 1)}%", "raw": paid_users},
+        {"id": 2, "label": "Verification Pass Rate", "value": f"{round((approved_kyc / max(1, total_submitted_kyc)) * 100, 1)}%", "raw": approved_kyc},
+        {"id": 3, "label": "Verification Completion Time", "value": f"{avg_kyc_mins} mins", "raw": avg_kyc_mins},
+        {"id": 4, "label": "First Group Join Rate", "value": f"{round((joined_users / total_users) * 100, 1)}%", "raw": joined_users},
+        {"id": 5, "label": "Group Milestone Conversion", "value": f"{round((len(milestone_plans) / max(1, all_plans)) * 100, 1)}%", "raw": len(milestone_plans)},
+        {"id": 6, "label": "Time to Reach 10 Members", "value": f"{avg_time_to_10_hours} hrs", "raw": avg_time_to_10_hours},
+        {"id": 7, "label": "Chat-to-Real-World Plan Rate", "value": f"{round((completed_visits / max(1, plans_with_messages)) * 100, 1)}%", "raw": plans_with_messages},
+        {"id": 8, "label": "Venue Visit Conversion", "value": f"{round((completed_visits / max(1, total_codes)) * 100, 1)}%", "raw": completed_visits},
+        {"id": 9, "label": "Reward Cost per Activated Member", "value": f"₹{round(float(total_credited or 0) / max(1, joined_users), 2)}", "raw": float(total_credited or 0)},
+        {"id": 10, "label": "Reports, Blocks & Fraud Rate", "value": f"{round((flagged_or_reported / total_users) * 100, 1)}%", "raw": flagged_or_reported},
+    ]
+
+    area_breakdown = {}
+    for p in Plan.query.all():
+        area_breakdown[p.meeting_area] = area_breakdown.get(p.meeting_area, 0) + 1
+    area_series = [{"area": k, "plans": v} for k, v in area_breakdown.items()]
+
+    return jsonify({
+        "kpis": kpis,
+        "area_series": area_series,
+        "financial_assumptions": {
+            "disclaimer": "Illustrative planning assumptions from Delhi NCR Pilot Brief — NOT audited financial projections, guaranteed revenue, or final commercial commitments. Tax treatment, cashback accounting, gateway charges, and commission invoicing require professional CA/legal review.",
+            "parameters": [
+                {"parameter": "One-time registration", "value": f"₹{current_app.config['REGISTRATION_FEE_INR']:.2f}", "status": "Configurable"},
+                {"parameter": "Illustrative GST", "value": "18%", "status": "Pending CA confirmation"},
+                {"parameter": "Approximate pre-tax value", "value": "₹83.90", "status": "Illustrative assumption"},
+                {"parameter": "Cashback (30%)", "value": "₹29.70", "status": "Platform-funded promotional credit"},
+                {"parameter": "Variable cost assumption", "value": "₹20.00", "status": "Illustrative assumption"},
+                {"parameter": "Registration contribution", "value": "₹34.20", "status": "Illustrative pre-tax unit margin"},
+                {"parameter": "Starting venue commission", "value": f"{current_app.config['DEFAULT_VENUE_COMMISSION_PCT']:.0f}%", "status": "Proposed negotiation start"},
+                {"parameter": "Possible commission range", "value": "12–15%", "status": "Proposed commercial range"},
+            ],
+            "variable_cost_breakdown": [
+                {"item": "Payment gateway", "cost_inr": 2.50},
+                {"item": "KYC verification", "cost_inr": 12.00},
+                {"item": "OTP / messaging", "cost_inr": 1.50},
+                {"item": "Cloud / real-time chat", "cost_inr": 2.00},
+                {"item": "Support / fraud provision", "cost_inr": 2.00},
+            ],
+            "sample_venue_economics": {
+                "group_size": 10,
+                "spend_per_member_inr": 1500,
+                "total_bill_inr": 15000,
+                "commission_pct": 12,
+                "gross_commission_inr": 1800,
+                "note": "Illustrative sample before related costs and taxes.",
+            },
+        },
+    })
+
+
+@admin_bp.route("/analytics/export", methods=["GET"])
+@require_roles("admin")
+def export_analytics_csv():
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["Ledger UID", "User ID", "Group ID", "Amount INR", "Type", "Status", "Idempotency Key", "Timestamp"])
+    for e in RewardLedger.query.order_by(RewardLedger.created_at.desc()).all():
+        writer.writerow([
+            e.ledger_uid, e.user_id, e.group_id, float(e.amount_inr),
+            e.transaction_type, e.status, e.idempotency_key, e.created_at.isoformat()
+        ])
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=nitecircle_reward_ledger_export.csv"},
+    )
+
+
+@admin_bp.route("/audit-logs", methods=["GET"])
+@require_roles("admin")
+def admin_audit_logs():
+    logs = AuditLog.query.order_by(AuditLog.created_at.desc()).limit(150).all()
+    return jsonify({"audit_logs": [l.to_dict() for l in logs]})
+
+
+@admin_bp.route("/settings", methods=["GET", "PUT"])
+@require_roles("admin")
+def admin_settings():
+    admin = get_current_user()
+    if request.method == "GET":
+        settings = PlatformSetting.query.order_by(PlatformSetting.key.asc()).all()
+        return jsonify({"settings": [s.to_dict() for s in settings]})
+
+    data = request.get_json(silent=True) or {}
+    key = (data.get("key") or "").strip()
+    if not key:
+        return jsonify({"error": "Setting key is required."}), 400
+    setting = PlatformSetting.query.filter_by(key=key).first()
+    if not setting:
+        setting = PlatformSetting(key=key, value_json=data.get("value"))
+    else:
+        setting.value_json = data.get("value")
+    if "description" in data:
+        setting.description = data["description"]
+    if "is_unresolved_decision" in data:
+        setting.is_unresolved_decision = bool(data["is_unresolved_decision"])
+    setting.updated_by = admin.id
+    db.session.add(setting)
+    record_audit(
+        action="platform_setting_updated",
+        entity_type="platform_setting",
+        entity_id=key,
+        actor_id=admin.id,
+        actor_role="admin",
+        details={"value": data.get("value")},
+    )
+    db.session.commit()
+    return jsonify({"setting": setting.to_dict()})

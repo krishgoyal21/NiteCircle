@@ -1,0 +1,89 @@
+import os
+from flask import Flask, jsonify, request, send_from_directory
+from config import Config
+from extensions import db, migrate, socketio, cors
+from routes.auth import auth_bp
+from routes.plans import plans_bp
+from routes.chat import chat_bp
+from routes.wallet import wallet_bp
+from routes.venues import venues_bp
+from routes.partner import partner_bp
+from routes.safety import safety_bp
+from routes.admin import admin_bp
+from routes.demo import demo_bp
+from seed import seed_demo_data
+
+FRONTEND_DIST_DIR = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "..", "frontend", "dist")
+)
+
+
+def create_app(config_class=Config, seed_on_empty=True):
+    has_dist = os.path.isdir(FRONTEND_DIST_DIR)
+    app = Flask(
+        __name__,
+        static_folder=FRONTEND_DIST_DIR if has_dist else None,
+        static_url_path="",
+    )
+    app.config.from_object(config_class)
+
+    db.init_app(app)
+    migrate.init_app(app, db)
+    cors.init_app(
+        app,
+        resources={r"/api/*": {"origins": app.config.get("CORS_ORIGINS", "*")}},
+        supports_credentials=True,
+    )
+    socketio.init_app(app, cors_allowed_origins=app.config.get("CORS_ORIGINS", "*"))
+
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(plans_bp)
+    app.register_blueprint(chat_bp)
+    app.register_blueprint(wallet_bp)
+    app.register_blueprint(venues_bp)
+    app.register_blueprint(partner_bp)
+    app.register_blueprint(safety_bp)
+    app.register_blueprint(admin_bp)
+    app.register_blueprint(demo_bp)
+
+    @app.route("/api/health", methods=["GET"])
+    def health():
+        return jsonify({"status": "ok", "service": "nitecircle-api", "pilot": "Delhi NCR"})
+
+    if has_dist:
+        @app.route("/", defaults={"path": ""})
+        @app.route("/<path:path>")
+        def serve_spa(path):
+            if path.startswith("api/") or path.startswith("socket.io/"):
+                return jsonify({"error": "Resource not found."}), 404
+            candidate = os.path.join(FRONTEND_DIST_DIR, path)
+            if path and os.path.isfile(candidate):
+                return send_from_directory(FRONTEND_DIST_DIR, path)
+            return send_from_directory(FRONTEND_DIST_DIR, "index.html")
+
+    @app.errorhandler(404)
+    def handle_404(err):
+        if request.path.startswith("/api/"):
+            return jsonify({"error": "Resource not found."}), 404
+        if has_dist:
+            return send_from_directory(FRONTEND_DIST_DIR, "index.html")
+        return jsonify({"error": "Resource not found."}), 404
+
+    @app.errorhandler(500)
+    def handle_500(err):
+        return jsonify({"error": "Internal server error."}), 500
+
+    with app.app_context():
+        db.create_all()
+        if seed_on_empty and not app.config.get("TESTING"):
+            seed_demo_data()
+
+    return app
+
+
+app = create_app()
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", "5000"))
+    debug_mode = os.environ.get("FLASK_ENV", "development") == "development"
+    socketio.run(app, host="0.0.0.0", port=port, debug=debug_mode, allow_unsafe_werkzeug=True)

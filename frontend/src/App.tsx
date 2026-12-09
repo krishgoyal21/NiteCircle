@@ -1,0 +1,244 @@
+import React from "react";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { AuthProvider, useAuth } from "./context/AuthContext";
+import { Layout } from "./components/Layout";
+import { LandingPage } from "./pages/LandingPage";
+import { LoginPage } from "./pages/LoginPage";
+import { RegisterPage } from "./pages/RegisterPage";
+import { OtpVerifyPage, VerificationStatusPage, PaymentPage } from "./pages/OnboardingPages";
+import { HomeDashboardPage } from "./pages/HomeDashboardPage";
+import { FindPeoplePage } from "./pages/FindPeoplePage";
+import { CreatePlanPage } from "./pages/CreatePlanPage";
+import { PlanDetailPage } from "./pages/PlanDetailPage";
+import { MyGroupsPage } from "./pages/MyGroupsPage";
+import { MessagesPage, GroupChatPage } from "./pages/GroupChatPage";
+import { ExplorePlacesPage } from "./pages/ExplorePlacesPage";
+import { VenueDetailPage } from "./pages/VenueDetailPage";
+import { WalletPage } from "./pages/WalletPage";
+import { NotificationsPage } from "./pages/NotificationsPage";
+import { ProfilePage } from "./pages/ProfilePage";
+import { SafetyHelpPage } from "./pages/SafetyHelpPage";
+import { PartnerDashboardPage } from "./pages/PartnerDashboardPage";
+import { AdminDashboardPage } from "./pages/AdminDashboardPage";
+import { AdminAnalyticsPage } from "./pages/AdminAnalyticsPage";
+import { SponsorDemoPage } from "./pages/SponsorDemoPage";
+
+const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#060813] text-sm text-slate-400">
+        Loading NiteCircle...
+      </div>
+    );
+  }
+  if (!user) return <Navigate to="/login" replace />;
+  return <>{children}</>;
+};
+
+export const App: React.FC = () => {
+  return (
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+
+          {/* App Shell Routes */}
+          <Route
+            path="/sponsor-demo"
+            element={
+              <Layout>
+                <SponsorDemoPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/otp-verify"
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <OtpVerifyPage />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/verification-status"
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <VerificationStatusPage />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/payment"
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <PaymentPage />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/home"
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <HomeDashboardPage />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/plans"
+            element={
+              <Layout>
+                <FindPeoplePage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/create-plan"
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <CreatePlanPage />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/plans/:id"
+            element={
+              <Layout>
+                <PlanDetailPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/my-groups"
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <MyGroupsPage />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/messages"
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <MessagesPage />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/chat/:chatId"
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <GroupChatPage />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/venues"
+            element={
+              <Layout>
+                <ExplorePlacesPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/venues/:id"
+            element={
+              <Layout>
+                <VenueDetailPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/wallet"
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <WalletPage />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/notifications"
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <NotificationsPage />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/profile"
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <ProfilePage />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/safety"
+            element={
+              <Layout>
+                <SafetyHelpPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/partner"
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <PartnerDashboardPage />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <AdminDashboardPage />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/analytics"
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <AdminAnalyticsPage />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
+  );
+};
+
+export default App;

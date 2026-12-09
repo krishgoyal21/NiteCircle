@@ -1,0 +1,91 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    background-color: #050711;
+    color: #f1f5f9;
+    font-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+    overflow-x: hidden;
+    max-width: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #050711;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #1e293b;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #4c1d95;
+  }
+}
+
+.nc-grid-bg {
+  background-image: radial-gradient(rgba(139, 92, 246, 0.14) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.nc-card {
+  @apply relative rounded-2xl border border-white/10 bg-[#0B1022]/85 backdrop-blur-xl transition-all duration-300;
+  box-shadow: 0 8px 32px -12px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+}
+
+.nc-card-elevated {
+  @apply relative rounded-2xl border border-violet-500/30 bg-gradient-to-br from-[#131936]/95 via-[#0D1329]/95 to-[#090D1D]/95 backdrop-blur-xl;
+  box-shadow: 0 20px 50px -15px rgba(139, 92, 246, 0.25), inset 0 1px 0 0 rgba(255, 255, 255, 0.09);
+}
+
+.nc-holo-card {
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.28) 0%, rgba(17, 24, 52, 0.94) 45%, rgba(6, 182, 212, 0.22) 100%);
+  border: 1px solid rgba(167, 139, 250, 0.35);
+  box-shadow: 0 24px 60px -15px rgba(139, 92, 246, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.nc-input {
+  @apply w-full rounded-xl border border-white/10 bg-[#070B19]/90 px-3.5 py-2.5 text-base sm:text-sm text-slate-100 placeholder-slate-500 outline-none transition duration-200 focus:border-violet-400 focus:bg-[#0A0F24] focus:ring-2 focus:ring-violet-500/25;
+}
+
+.nc-btn-primary {
+  @apply relative inline-flex min-h-[42px] items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-violet-600 via-fuchsia-600 to-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition duration-200 hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50;
+  box-shadow: 0 10px 28px -8px rgba(139, 92, 246, 0.65);
+}
+
+.nc-btn-secondary {
+  @apply inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-4 py-2.5 text-sm font-semibold text-slate-100 backdrop-blur-md transition duration-200 hover:-translate-y-0.5 hover:border-violet-400/50 hover:bg-white/[0.08] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes shimmerSlide {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+.nc-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.12), transparent);
+  animation: shimmerSlide 4.5s infinite ease-in-out;
+  pointer-events: none;
+}

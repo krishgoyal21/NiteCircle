@@ -1,0 +1,307 @@
+import sys
+import os
+from datetime import date, timedelta
+from decimal import Decimal
+import pytest
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+
+from app import create_app
+from config import TestConfig
+from extensions import db
+from models import User, Verification, RegistrationPayment, Plan, RewardLedger, MilestoneSnapshot, Venue, VenuePartnershipAgreement, Offer
+from services.reward_service import evaluate_group_milestone, retry_failed_reward_credit
+
+
+@pytest.fixture
+def client():
+    app = create_app(TestConfig, seed_on_empty=False)
+    with app.app_context():
+        db.create_all()
+    test_client = app.test_client()
+    test_client.application = app
+    yield test_client
+    with app.app_context():
+        db.session.remove()
+        db.drop_all()
+
+
+def _create_user(name, email, phone, role="member", otp=True, kyc="approved", paid=True):
+    u = User(
+        full_name=name,
+        email=email,
+        phone=phone,
+        date_of_birth=date(1998, 6, 15),
+        city_area="Hauz Khas, New Delhi",
+        role=role,
+        otp_verified=otp,
+        terms_accepted=True,
+        privacy_accepted=True,
+    )
+    u.set_password("Secret@123")
+    db.session.add(u)
+    db.session.flush()
+    db.session.add(Verification(
+        user_id=u.id,
+        provider_name="sandbox_kyc_provider",
+        provider_reference_id=f"SBX-REF-{u.id}",
+        document_type="AADHAAR_REF",
+        id_last_four_masked="XXXX-9999",
+        age_verified_18_plus=True,
+        liveness_passed=(kyc == "approved"),
+        status=kyc,
+        is_sandbox=True,
+    ))
+    if paid:
+        db.session.add(RegistrationPayment(
+            user_id=u.id,
+            provider_order_id=f"ord_{u.id}",
+            provider_payment_id=f"pay_{u.id}",
+            amount_inr=Decimal("99.00"),
+            status="paid",
+            is_sandbox=True,
+        ))
+    db.session.commit()
+    return u
+
+
+def _login(client, email):
+    resp = client.post("/api/auth/login", json={"identifier": email, "password": "Secret@123"})
+    assert resp.status_code == 200
+    return resp.get_json()["token"]
+
+
+def test_unpaid_and_unverified_cannot_join_or_create_groups(client):
+    with client.application.app_context():
+        host = _create_user("Host", "host@t.in", "+919000000001")
+        unpaid = _create_user("Unpaid", "unpaid@t.in", "+919000000002", kyc="approved", paid=False)
+        unverified = _create_user("Unver", "unver@t.in", "+919000000003", kyc="pending", paid=True)
+
+    host_tok = _login(client, "host@t.in")
+    unpaid_tok = _login(client, "unpaid@t.in")
+    unver_tok = _login(client, "unver@t.in")
+
+    # Unpaid cannot create plan
+    r1 = client.post("/api/plans", headers={"Authorization": f"Bearer {unpaid_tok}"}, json={
+        "title": "Blocked Plan", "activity_type": "Dinner", "description": "Test",
+        "event_date": "2026-12-20", "start_time": "20:00", "meeting_area": "Saket", "desired_capacity": 5
+    })
+    assert r1.status_code == 403
+
+    # Host creates plan
+    r_host = client.post("/api/plans", headers={"Authorization": f"Bearer {host_tok}"}, json={
+        "title": "Verified Mixer", "activity_type": "Night-out", "description": "Valid plan",
+        "event_date": "2026-12-20", "start_time": "21:00", "meeting_area": "Hauz Khas", "desired_capacity": 12
+    })
+    assert r_host.status_code == 201
+    plan_id = r_host.get_json()["plan"]["id"]
+
+    # Unpaid & unverified blocked from joining
+    assert client.post(f"/api/plans/{plan_id}/join", headers={"Authorization": f"Bearer {unpaid_tok}"}).status_code == 403
+    assert client.post(f"/api/plans/{plan_id}/join", headers={"Authorization": f"Bearer {unver_tok}"}).status_code == 403
+
+
+def test_host_approval_and_chat_isolation(client):
+    with client.application.app_context():
+        _create_user("Host", "h@t.in", "+919000000010")
+        _create_user("Guest", "g@t.in", "+919000000011")
+        _create_user("Outsider", "o@t.in", "+919000000012")
+
+    h_tok = _login(client, "h@t.in")
+    g_tok = _login(client, "g@t.in")
+    o_tok = _login(client, "o@t.in")
+
+    p_resp = client.post("/api/plans", headers={"Authorization": f"Bearer {h_tok}"}, json={
+        "title": "Curated Jazz Table", "activity_type": "Dinner", "description": "Approval required",
+        "event_date": "2026-12-21", "start_time": "20:30", "meeting_area": "CyberHub",
+        "desired_capacity": 6, "joining_method": "host_approval"
+    })
+    plan_id = p_resp.get_json()["plan"]["id"]
+    detail = client.get(f"/api/plans/{plan_id}", headers={"Authorization": f"Bearer {h_tok}"}).get_json()
+    chat_id = detail["chat_id"]
+
+    # Guest requests to join -> pending_approval, NO chat access yet
+    j_resp = client.post(f"/api/plans/{plan_id}/join", headers={"Authorization": f"Bearer {g_tok}"})
+    assert j_resp.status_code == 201
+    membership_id = j_resp.get_json()["membership"]["id"]
+    assert j_resp.get_json()["membership"]["status"] == "pending_approval"
+    assert client.get(f"/api/chats/{chat_id}", headers={"Authorization": f"Bearer {g_tok}"}).status_code == 403
+
+    # Outsider cannot read chat via URL manipulation
+    assert client.get(f"/api/chats/{chat_id}", headers={"Authorization": f"Bearer {o_tok}"}).status_code == 403
+
+    # Host approves -> Guest gets automatic chat access and can post message
+    dec = client.post(
+        f"/api/plans/{plan_id}/requests/{membership_id}/decide",
+        headers={"Authorization": f"Bearer {h_tok}"},
+        json={"decision": "approve"},
+    )
+    assert dec.status_code == 200
+    assert client.get(f"/api/chats/{chat_id}", headers={"Authorization": f"Bearer {g_tok}"}).status_code == 200
+    msg_resp = client.post(
+        f"/api/chats/{chat_id}/messages",
+        headers={"Authorization": f"Bearer {g_tok}"},
+        json={"content": "Excited to join!"},
+    )
+    assert msg_resp.status_code == 201
+
+    # Sensitive KYC reference is never exposed in public profile/plan members
+    plan_members = client.get(f"/api/plans/{plan_id}", headers={"Authorization": f"Bearer {g_tok}"}).get_json()["members"]
+    for m in plan_members:
+        assert "provider_reference_id" not in m["user"]
+        assert "id_last_four_masked" not in m["user"]
+
+
+def test_ten_member_milestone_idempotency_one_time_and_retry(client):
+    with client.application.app_context():
+        users = [
+            _create_user(f"Member {i}", f"m{i}@t.in", f"+9191000000{i:02d}")
+            for i in range(1, 21)
+        ]
+
+    # Plan 1: Members 1..10 join
+    t1 = _login(client, "m1@t.in")
+    p1 = client.post("/api/plans", headers={"Authorization": f"Bearer {t1}"}, json={
+        "title": "10-Member Milestone Group", "activity_type": "Clubbing", "description": "Milestone test",
+        "event_date": "2026-12-22", "start_time": "22:00", "meeting_area": "Hauz Khas",
+        "desired_capacity": 15, "joining_method": "open"
+    }).get_json()["plan"]["id"]
+
+    for i in range(2, 10):
+        tok = _login(client, f"m{i}@t.in")
+        resp = client.post(f"/api/plans/{p1}/join", headers={"Authorization": f"Bearer {tok}"})
+        assert resp.status_code == 201
+        assert resp.get_json()["plan"]["milestone_achieved"] is False  # 2-9 members: no milestone yet
+
+    # 10th member joins -> Milestone triggers!
+    t10 = _login(client, "m10@t.in")
+    r10 = client.post(f"/api/plans/{p1}/join", headers={"Authorization": f"Bearer {t10}"})
+    assert r10.status_code == 201
+    assert r10.get_json()["plan"]["milestone_achieved"] is True
+
+    # 11th member joins already-qualified group -> no 11th reward!
+    t11 = _login(client, "m11@t.in")
+    r11 = client.post(f"/api/plans/{p1}/join", headers={"Authorization": f"Bearer {t11}"})
+    assert r11.status_code == 201
+
+    with client.application.app_context():
+        assert RewardLedger.query.filter_by(group_id=p1, status="credited").count() == 10
+        # Replay milestone evaluation -> still strictly 10 credits (idempotent)
+        replay = evaluate_group_milestone(p1)
+        assert replay["newly_credited_user_ids"] == []
+        assert RewardLedger.query.filter_by(group_id=p1, status="credited").count() == 10
+
+    # Verify m1's wallet shows ₹29.70
+    w1 = client.get("/api/wallet", headers={"Authorization": f"Bearer {t1}"}).get_json()["wallet"]
+    assert w1["available_credit_inr"] == 29.7
+    assert w1["has_claimed_one_time_reward"] is True
+
+    # Verify m11 did NOT get reward from joining as 11th member
+    w11 = client.get("/api/wallet", headers={"Authorization": f"Bearer {t11}"}).get_json()["wallet"]
+    assert w11["available_credit_inr"] == 0.0
+
+    # Plan 2: m1 (already rewarded) + m11..m19 (9 new users) reach 10 members
+    # m1 MUST NOT get a second ₹29.70; m11..m19 get ₹29.70 once!
+    p2 = client.post("/api/plans", headers={"Authorization": f"Bearer {t1}"}, json={
+        "title": "Second Group With Repeat User", "activity_type": "Parties", "description": "One-time enforcement",
+        "event_date": "2026-12-23", "start_time": "21:00", "meeting_area": "Saket",
+        "desired_capacity": 12, "joining_method": "open"
+    }).get_json()["plan"]["id"]
+    for i in range(11, 20):
+        tok = _login(client, f"m{i}@t.in")
+        client.post(f"/api/plans/{p2}/join", headers={"Authorization": f"Bearer {tok}"})
+
+    w1_after = client.get("/api/wallet", headers={"Authorization": f"Bearer {t1}"}).get_json()["wallet"]
+    assert w1_after["available_credit_inr"] == 29.7  # Strictly one-time!
+
+    # Test failed credit + safe retry reconciliation on Plan 3
+    with client.application.app_context():
+        extra_users = [
+            _create_user(f"Extra {i}", f"ex{i}@t.in", f"+9192000000{i:02d}")
+            for i in range(1, 11)
+        ]
+        p3 = Plan(
+            host_id=extra_users[0].id,
+            title="Retry Reconciliation Plan",
+            activity_type="Dinner",
+            description="Test partial failure",
+            event_date="2026-12-25",
+            start_time="20:00",
+            meeting_area="CP",
+            desired_capacity=10,
+        )
+        db.session.add(p3)
+        db.session.flush()
+        from models import GroupMembership
+        for idx, eu in enumerate(extra_users):
+            db.session.add(GroupMembership(plan_id=p3.id, user_id=eu.id, role="host" if idx == 0 else "member", status="accepted"))
+        db.session.commit()
+
+        res = evaluate_group_milestone(p3.id, simulate_fail_user_id=extra_users[9].id)
+        assert res["milestone_achieved"] is False  # Never marked complete while 1 credit failed!
+        assert res["snapshot_status"] == "partial_retry"
+        failed_entry = RewardLedger.query.filter_by(user_id=extra_users[9].id, status="failed").first()
+        assert failed_entry is not None
+
+        retry_res = retry_failed_reward_credit(failed_entry.id)
+        assert retry_res["status"] == "credited"
+        p3_refreshed = Plan.query.get(p3.id)
+        assert p3_refreshed.milestone_achieved is True
+
+
+def test_role_enforcement_and_venue_commission(client):
+    with client.application.app_context():
+        m = _create_user("Member", "mem@t.in", "+919300000001", role="member")
+        partner = _create_user("Partner", "part@t.in", "+919300000002", role="venue_partner")
+        v = Venue(
+            partner_user_id=partner.id,
+            name="Test Club",
+            slug="test-club",
+            area="Hauz Khas",
+            address="HKV",
+            description="Test",
+            partner_status="verified_partner",
+        )
+        db.session.add(v)
+        db.session.flush()
+        db.session.add(VenuePartnershipAgreement(venue_id=v.id, commission_rate_pct=Decimal("12.00")))
+        o = Offer(
+            venue_id=v.id, title="15% Off", description="Group offer",
+            offer_type="percentage_discount", discount_pct=Decimal("15.00"),
+            min_spend_inr=Decimal("3000"), min_group_size=4,
+            valid_from="2026-01-01", valid_until="2027-01-01",
+        )
+        db.session.add(o)
+        db.session.commit()
+        vid, oid = v.id, o.id
+
+    m_tok = _login(client, "mem@t.in")
+    p_tok = _login(client, "part@t.in")
+
+    # Member cannot access admin or partner endpoints
+    assert client.get("/api/admin/overview", headers={"Authorization": f"Bearer {m_tok}"}).status_code == 403
+    assert client.get("/api/partner/dashboard", headers={"Authorization": f"Bearer {m_tok}"}).status_code == 403
+
+    # Member can browse venues independently without joining any group & generate code
+    assert client.get("/api/venues").status_code == 200
+    code_resp = client.post(
+        f"/api/venues/{vid}/redeem-code",
+        headers={"Authorization": f"Bearer {m_tok}"},
+        json={"offer_id": oid},
+    )
+    assert code_resp.status_code == 201
+    redemption_code = code_resp.get_json()["visit"]["redemption_code"]
+
+    # Partner completes eligible ₹15,000 bill -> 12% commission = ₹1,800
+    bill_resp = client.post(
+        "/api/partner/redemptions/validate",
+        headers={"Authorization": f"Bearer {p_tok}"},
+        json={
+            "redemption_code": redemption_code,
+            "action": "complete_bill",
+            "eligible_bill_inr": 15000,
+            "discount_applied_inr": 2250,
+        },
+    )
+    assert bill_resp.status_code == 200
+    assert bill_resp.get_json()["visit"]["commission_amount_inr"] == 1800.0

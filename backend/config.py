@@ -1,0 +1,63 @@
+import os
+from datetime import timedelta
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
+class Config:
+    """Application configuration with environment-backed secrets and policy knobs."""
+
+    SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-nitecircle-secret-change-in-prod")
+    JWT_SECRET_KEY = os.environ.get("JWT_SECRET_KEY", SECRET_KEY)
+    JWT_EXPIRES_IN = timedelta(hours=int(os.environ.get("JWT_EXPIRES_HOURS", "24")))
+
+    _raw_db_url = os.environ.get("DATABASE_URL", "sqlite:///nitecircle.db")
+    if _raw_db_url.startswith("postgres://"):
+        _raw_db_url = _raw_db_url.replace("postgres://", "postgresql://", 1)
+    SQLALCHEMY_DATABASE_URI = _raw_db_url
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
+    SQLALCHEMY_ENGINE_OPTIONS = {
+        "pool_pre_ping": True,
+    }
+
+    _raw_cors = os.environ.get("CORS_ORIGINS", "*").strip()
+    CORS_ORIGINS = (
+        "*"
+        if _raw_cors == "*"
+        else [origin.strip() for origin in _raw_cors.split(",") if origin.strip()]
+    )
+
+    # External Provider Abstractions (switchable without rewriting app logic)
+    OTP_PROVIDER = os.environ.get("OTP_PROVIDER", "sandbox")
+    KYC_PROVIDER = os.environ.get("KYC_PROVIDER", "sandbox")
+    PAYMENT_PROVIDER = os.environ.get("PAYMENT_PROVIDER", "sandbox")
+
+    # Configurable Business & Policy Parameters (from Delhi NCR Pilot Brief)
+    REGISTRATION_FEE_INR = float(os.environ.get("REGISTRATION_FEE_INR", "99.00"))
+    CASHBACK_RATE_PCT = float(os.environ.get("CASHBACK_RATE_PCT", "30.0"))
+    MILESTONE_MEMBER_COUNT = int(os.environ.get("MILESTONE_MEMBER_COUNT", "10"))
+    MINIMUM_AGE_POLICY = int(os.environ.get("MINIMUM_AGE_POLICY", "18"))  # Proposed: 18+
+    WALLET_REDEMPTION_MODES = [
+        m.strip()
+        for m in os.environ.get(
+            "WALLET_REDEMPTION_MODES", "app_services,partner_bills"
+        ).split(",")
+        if m.strip()
+    ]
+    DEFAULT_VENUE_COMMISSION_PCT = float(
+        os.environ.get("DEFAULT_VENUE_COMMISSION_PCT", "12.0")
+    )
+    PILOT_ONBOARDING_FEE_INR = float(os.environ.get("PILOT_ONBOARDING_FEE_INR", "0.0"))
+
+    # Rate Limiting (requests per window)
+    RATE_LIMIT_WINDOW_SECONDS = int(os.environ.get("RATE_LIMIT_WINDOW_SECONDS", "60"))
+    RATE_LIMIT_MAX_REQUESTS = int(os.environ.get("RATE_LIMIT_MAX_REQUESTS", "180"))
+    CHAT_RATE_LIMIT_PER_MIN = int(os.environ.get("CHAT_RATE_LIMIT_PER_MIN", "30"))
+
+
+class TestConfig(Config):
+    TESTING = True
+    SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
+    RATE_LIMIT_MAX_REQUESTS = 10000
+    CHAT_RATE_LIMIT_PER_MIN = 1000

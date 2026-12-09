@@ -1,0 +1,351 @@
+import React, { useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  Home,
+  Compass,
+  PlusCircle,
+  Users,
+  MessageSquare,
+  MapPin,
+  Wallet,
+  Bell,
+  User as UserIcon,
+  ShieldAlert,
+  Building2,
+  LayoutDashboard,
+  BadgeCheck,
+  BarChart3,
+  Presentation,
+  LogOut,
+  Menu,
+  X,
+  Sparkles,
+} from "lucide-react";
+import { useAuth } from "../context/AuthContext";
+import { AmbientBackdrop, LivePulse, PageFade } from "./MotionPrimitives";
+
+interface NavItem {
+  label: string;
+  to: string;
+  icon: React.FC<{ className?: string }>;
+  badge?: number;
+}
+
+export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user, unreadNotifications, logout } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const memberNav: NavItem[] = [
+    { label: "Home", to: "/home", icon: Home },
+    { label: "Find Your People", to: "/plans", icon: Compass },
+    { label: "Create a Plan", to: "/create-plan", icon: PlusCircle },
+    { label: "My Groups", to: "/my-groups", icon: Users },
+    { label: "Messages", to: "/messages", icon: MessageSquare },
+    { label: "Explore Places", to: "/venues", icon: MapPin },
+    { label: "Wallet", to: "/wallet", icon: Wallet },
+    { label: "Notifications", to: "/notifications", icon: Bell, badge: unreadNotifications },
+    { label: "Profile", to: "/profile", icon: UserIcon },
+    { label: "Safety & Help", to: "/safety", icon: ShieldAlert },
+  ];
+
+  const partnerNav: NavItem[] = [
+    { label: "Partner Dashboard", to: "/partner", icon: LayoutDashboard },
+    { label: "Explore Places", to: "/venues", icon: MapPin },
+    { label: "Safety & Help", to: "/safety", icon: ShieldAlert },
+  ];
+
+  const adminNav: NavItem[] = [
+    { label: "Admin Console", to: "/admin", icon: LayoutDashboard },
+    { label: "Analytics & BI", to: "/admin/analytics", icon: BarChart3 },
+    { label: "Find Your People", to: "/plans", icon: Compass },
+    { label: "Explore Places", to: "/venues", icon: MapPin },
+    { label: "Partner Portal", to: "/partner", icon: Building2 },
+    { label: "Wallet & Rewards", to: "/wallet", icon: Wallet },
+    { label: "Safety & Help", to: "/safety", icon: ShieldAlert },
+  ];
+
+  const navItems =
+    user?.role === "admin"
+      ? adminNav
+      : user?.role === "venue_partner"
+      ? partnerNav
+      : memberNav;
+
+  const mobileBottomNav: NavItem[] =
+    user?.role === "admin"
+      ? [
+          { label: "Console", to: "/admin", icon: LayoutDashboard },
+          { label: "BI", to: "/admin/analytics", icon: BarChart3 },
+          { label: "People", to: "/plans", icon: Compass },
+          { label: "Places", to: "/venues", icon: MapPin },
+          { label: "Demo", to: "/sponsor-demo", icon: Presentation },
+        ]
+      : user?.role === "venue_partner"
+      ? [
+          { label: "Portal", to: "/partner", icon: LayoutDashboard },
+          { label: "Places", to: "/venues", icon: MapPin },
+          { label: "Safety", to: "/safety", icon: ShieldAlert },
+          { label: "Demo", to: "/sponsor-demo", icon: Presentation },
+        ]
+      : user
+      ? [
+          { label: "Home", to: "/home", icon: Home },
+          { label: "People", to: "/plans", icon: Compass },
+          { label: "Create", to: "/create-plan", icon: PlusCircle },
+          { label: "Places", to: "/venues", icon: MapPin },
+          { label: "Wallet", to: "/wallet", icon: Wallet },
+        ]
+      : [
+          { label: "People", to: "/plans", icon: Compass },
+          { label: "Places", to: "/venues", icon: MapPin },
+          { label: "Demo", to: "/sponsor-demo", icon: Presentation },
+          { label: "Safety", to: "/safety", icon: ShieldAlert },
+          { label: "Sign In", to: "/login", icon: UserIcon },
+        ];
+
+  const isActive = (to: string) =>
+    location.pathname === to ||
+    (to !== "/home" && to !== "/admin" && location.pathname.startsWith(to + "/"));
+
+  const handleLogout = () => {
+    setMobileOpen(false);
+    logout();
+    navigate("/");
+  };
+
+  return (
+    <div className="relative flex min-h-screen w-full max-w-full flex-col overflow-x-hidden bg-[#050711] text-slate-100 lg:flex-row">
+      <AmbientBackdrop />
+
+      {/* Mobile Header */}
+      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-white/10 bg-[#070B19]/90 px-4 py-3 backdrop-blur-xl lg:hidden">
+        <Link to={user ? "/home" : "/"} className="flex items-center gap-2">
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 via-fuchsia-600 to-blue-600 shadow-glow">
+            <Sparkles className="h-4 w-4 text-white" />
+          </div>
+          <span className="text-base font-extrabold tracking-tight text-white">NiteCircle</span>
+        </Link>
+        <div className="flex items-center gap-2">
+          {user && (
+            <Link
+              to="/notifications"
+              className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-slate-200"
+              aria-label="Notifications"
+            >
+              <Bell className="h-4 w-4" />
+              {unreadNotifications > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-fuchsia-500 px-1 text-[10px] font-bold text-white">
+                  {unreadNotifications}
+                </span>
+              )}
+            </Link>
+          )}
+          <Link
+            to="/sponsor-demo"
+            className="rounded-lg border border-amber-400/40 bg-amber-500/10 px-2.5 py-1.5 text-xs font-semibold text-amber-200"
+          >
+            Demo
+          </Link>
+          <button
+            onClick={() => setMobileOpen(!mobileOpen)}
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-slate-200"
+            aria-label="Toggle Menu"
+          >
+            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
+      </header>
+
+      {/* Mobile Drawer Backdrop */}
+      <AnimatePresence>
+        {mobileOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setMobileOpen(false)}
+            className="fixed inset-0 z-40 bg-black/65 backdrop-blur-sm lg:hidden"
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Sidebar Navigation */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 w-72 shrink-0 flex-col border-r border-white/10 bg-[#070B19]/95 backdrop-blur-2xl transition-transform duration-300 lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:translate-x-0 ${
+          mobileOpen ? "flex translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+          <Link
+            to={user ? "/home" : "/"}
+            onClick={() => setMobileOpen(false)}
+            className="group flex items-center gap-2.5"
+          >
+            <motion.div
+              whileHover={{ rotate: 12, scale: 1.05 }}
+              className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 via-fuchsia-600 to-blue-600 shadow-glow"
+            >
+              <Sparkles className="h-5 w-5 text-white" />
+            </motion.div>
+            <div>
+              <div className="text-base font-extrabold tracking-tight text-white">NiteCircle</div>
+              <LivePulse label="Delhi NCR Pilot" color="violet" />
+            </div>
+          </Link>
+          <button
+            onClick={() => setMobileOpen(false)}
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 lg:hidden"
+            aria-label="Close Menu"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = isActive(item.to);
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                onClick={() => setMobileOpen(false)}
+                className={`relative flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
+                  active ? "text-white" : "text-slate-400 hover:text-slate-100"
+                }`}
+              >
+                {active && (
+                  <motion.div
+                    layoutId="activeNavPill"
+                    transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                    className="absolute inset-0 rounded-xl border border-violet-400/35 bg-gradient-to-r from-violet-600/30 via-fuchsia-600/15 to-blue-600/20 shadow-glow"
+                  />
+                )}
+                <span className="relative z-10 flex items-center gap-3">
+                  <Icon className={`h-4 w-4 ${active ? "text-violet-300" : "text-slate-500"}`} />
+                  {item.label}
+                </span>
+                {item.badge && item.badge > 0 ? (
+                  <span className="relative z-10 rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 px-2 py-0.5 text-[11px] font-bold text-white shadow">
+                    {item.badge}
+                  </span>
+                ) : null}
+              </Link>
+            );
+          })}
+
+          <div className="my-3 border-t border-white/10 pt-3">
+            <Link
+              to="/sponsor-demo"
+              onClick={() => setMobileOpen(false)}
+              className={`nc-shimmer relative flex items-center gap-3 overflow-hidden rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
+                location.pathname === "/sponsor-demo"
+                  ? "border border-amber-400/50 bg-amber-500/20 text-amber-200"
+                  : "border border-amber-500/20 bg-amber-500/5 text-amber-300 hover:bg-amber-500/15"
+              }`}
+            >
+              <Presentation className="h-4 w-4 shrink-0" />
+              Sponsor Demo Mode
+            </Link>
+          </div>
+        </nav>
+
+        <div className="border-t border-white/10 p-4">
+          {user ? (
+            <div className="space-y-3">
+              <div className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.03] p-2.5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 via-fuchsia-600 to-blue-600 text-xs font-bold text-white shadow">
+                  {user.full_name.slice(0, 2).toUpperCase()}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-xs font-bold text-white">{user.full_name}</div>
+                  <div className="flex items-center gap-1 text-[11px] text-slate-400">
+                    <BadgeCheck
+                      className={`h-3 w-3 ${
+                        user.is_eligible_member ? "text-emerald-400" : "text-amber-400"
+                      }`}
+                    />
+                    <span className="capitalize">{user.role.replace("_", " ")}</span>
+                  </div>
+                </div>
+              </div>
+              <button
+                onClick={handleLogout}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-200"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Sign Out
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <Link
+                to="/login"
+                onClick={() => setMobileOpen(false)}
+                className="nc-btn-secondary w-full py-2 text-xs"
+              >
+                Sign In
+              </Link>
+              <Link
+                to="/register"
+                onClick={() => setMobileOpen(false)}
+                className="nc-btn-primary w-full py-2 text-xs"
+              >
+                Join NiteCircle (₹99)
+              </Link>
+            </div>
+          )}
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col pb-20 lg:pb-0">
+        <main className="mx-auto w-full max-w-7xl flex-1 px-3.5 py-5 sm:px-6 sm:py-6 lg:px-8">
+          <AnimatePresence mode="wait">
+            <PageFade key={location.pathname}>{children}</PageFade>
+          </AnimatePresence>
+        </main>
+        <footer className="border-t border-white/10 bg-[#050711]/80 px-4 py-4 text-xs text-slate-500 backdrop-blur-md sm:px-6">
+          <div className="mx-auto flex max-w-7xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <span className="font-semibold text-slate-300">NiteCircle · Delhi NCR Pilot</span> —
+              Find People. Build Groups. Make Plans. Discover Places.
+            </div>
+            <div className="text-slate-400">
+              Identity verification helps improve trust but does not guarantee another member&apos;s
+              behaviour or personal safety.
+            </div>
+          </div>
+        </footer>
+      </div>
+
+      {/* Mobile Bottom Tab Bar */}
+      <nav
+        aria-label="Mobile Navigation"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#070B19]/95 px-2 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] backdrop-blur-2xl lg:hidden"
+      >
+        <div className="mx-auto flex max-w-md items-center justify-around">
+          {mobileBottomNav.map((item) => {
+            const Icon = item.icon;
+            const active = isActive(item.to);
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                className={`flex min-w-[56px] flex-col items-center gap-0.5 rounded-xl px-2 py-1 text-[10px] font-semibold transition ${
+                  active ? "text-violet-300" : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <Icon className={`h-5 w-5 ${active ? "text-violet-400" : "text-slate-400"}`} />
+                <span className="truncate">{item.label}</span>
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+    </div>
+  );
+};
