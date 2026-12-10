@@ -5,8 +5,8 @@
 @layer base {
   html,
   body {
-    background-color: #050711;
-    color: #f1f5f9;
+    background-color: #060811;
+    color: #f8fafc;
     font-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
     overflow-x: hidden;
     max-width: 100%;
@@ -18,73 +18,64 @@
     height: 7px;
   }
   ::-webkit-scrollbar-track {
-    background: #050711;
+    background: #060811;
   }
   ::-webkit-scrollbar-thumb {
-    background: #1e293b;
+    background: #1e2436;
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #6d28d9;
+    background: #4338ca;
   }
 }
 
 .nc-grid-bg {
-  background-image: radial-gradient(rgba(139, 92, 246, 0.16) 1px, transparent 1px);
-  background-size: 28px 28px;
+  background-image: radial-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+  background-size: 32px 32px;
 }
 
 .nc-card {
-  @apply relative rounded-2xl border border-white/10 bg-[#0B1022]/85 backdrop-blur-xl transition-all duration-300;
-  box-shadow: 0 8px 32px -12px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+  @apply relative rounded-2xl border border-white/[0.08] bg-[#0B0F1C]/90 backdrop-blur-xl transition-all duration-300;
+  box-shadow: 0 10px 30px -15px rgba(0, 0, 0, 0.7), inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
 }
 
 .nc-card:hover {
-  border-color: rgba(167, 139, 250, 0.28);
-  box-shadow: 0 18px 42px -14px rgba(139, 92, 246, 0.22), inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.85), inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
 }
 
 .nc-card-elevated {
-  @apply relative rounded-2xl border border-violet-500/35 bg-gradient-to-br from-[#131936]/95 via-[#0D1329]/95 to-[#090D1D]/95 backdrop-blur-xl transition-all duration-300;
-  box-shadow: 0 22px 54px -15px rgba(139, 92, 246, 0.28), inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
+  @apply relative rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[#11172A]/95 to-[#0B0F1C]/95 backdrop-blur-xl transition-all duration-300;
+  box-shadow: 0 24px 56px -18px rgba(0, 0, 0, 0.8), inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
 }
 
 .nc-card-elevated:hover {
-  border-color: rgba(192, 132, 252, 0.45);
-  box-shadow: 0 26px 64px -14px rgba(139, 92, 246, 0.36), inset 0 1px 0 0 rgba(255, 255, 255, 0.15);
+  border-color: rgba(139, 92, 246, 0.35);
 }
 
 .nc-holo-card {
-  background: linear-gradient(135deg, rgba(139, 92, 246, 0.32) 0%, rgba(17, 24, 52, 0.94) 45%, rgba(6, 182, 212, 0.24) 100%);
-  border: 1px solid rgba(167, 139, 250, 0.4);
-  box-shadow: 0 24px 60px -15px rgba(139, 92, 246, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.2);
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
+  background: linear-gradient(145deg, #161C34 0%, #0D1223 55%, #111830 100%);
+  border: 1px solid rgba(139, 92, 246, 0.28);
+  box-shadow: 0 20px 48px -18px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease;
 }
 
 .nc-holo-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 30px 70px -14px rgba(139, 92, 246, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transform: translateY(-3px);
+  border-color: rgba(139, 92, 246, 0.48);
 }
 
 .nc-input {
-  @apply w-full rounded-xl border border-white/10 bg-[#070B19]/90 px-3.5 py-2.5 text-base sm:text-sm text-slate-100 placeholder-slate-500 outline-none transition duration-200 focus:border-violet-400 focus:bg-[#0A0F24] focus:ring-2 focus:ring-violet-500/25;
+  @apply w-full rounded-xl border border-white/10 bg-[#080B16] px-3.5 py-2.5 text-base sm:text-sm text-slate-100 placeholder-slate-500 outline-none transition duration-200 focus:border-violet-500/70 focus:bg-[#0B0F1E] focus:ring-2 focus:ring-violet-500/20;
 }
 
 .nc-btn-primary {
-  @apply relative inline-flex min-h-[42px] items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-violet-600 via-fuchsia-600 to-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.015] hover:brightness-110 active:translate-y-0 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50;
-  box-shadow: 0 10px 28px -8px rgba(139, 92, 246, 0.65);
-}
-
-.nc-btn-primary:hover:not(:disabled) {
-  box-shadow: 0 14px 36px -6px rgba(168, 85, 247, 0.8), 0 0 18px rgba(59, 130, 246, 0.35);
+  @apply relative inline-flex min-h-[40px] items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-b from-violet-600 to-indigo-700 px-4 py-2 text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:from-violet-500 hover:to-indigo-600 active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50;
+  box-shadow: 0 8px 20px -8px rgba(109, 40, 217, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 
 .nc-btn-secondary {
-  @apply inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-4 py-2.5 text-sm font-semibold text-slate-100 backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-violet-400/60 hover:bg-violet-500/10 hover:text-white active:translate-y-0 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50;
-}
-
-.nc-btn-secondary:hover:not(:disabled) {
-  box-shadow: 0 10px 24px -10px rgba(139, 92, 246, 0.45);
+  @apply inline-flex min-h-[40px] items-center justify-center gap-2 rounded-xl border border-white/[0.12] bg-white/[0.04] px-4 py-2 text-sm font-medium text-slate-200 backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-white/25 hover:bg-white/[0.08] hover:text-white active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50;
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -108,8 +99,8 @@
   content: "";
   position: absolute;
   inset: 0;
-  width: 45%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.14), transparent);
-  animation: shimmerSlide 4.2s infinite ease-in-out;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
+  animation: shimmerSlide 5s infinite ease-in-out;
   pointer-events: none;
 }

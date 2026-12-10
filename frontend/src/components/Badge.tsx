@@ -4,13 +4,13 @@ import { ShieldCheck, Clock, AlertTriangle, Sparkles, Building2 } from "lucide-r
 type Variant = "verified" | "pending" | "danger" | "violet" | "blue" | "partner" | "neutral";
 
 const STYLES: Record<Variant, string> = {
-  verified: "border-emerald-500/35 bg-emerald-500/10 text-emerald-300",
-  pending: "border-amber-500/35 bg-amber-500/10 text-amber-300",
-  danger: "border-rose-500/35 bg-rose-500/10 text-rose-300",
-  violet: "border-violet-500/40 bg-violet-500/15 text-violet-200",
-  blue: "border-blue-500/35 bg-blue-500/10 text-blue-200",
-  partner: "border-cyan-400/40 bg-cyan-500/15 text-cyan-200",
-  neutral: "border-slate-700 bg-slate-800/70 text-slate-300",
+  verified: "border-emerald-500/25 bg-emerald-500/[0.08] text-emerald-300",
+  pending: "border-amber-500/25 bg-amber-500/[0.08] text-amber-200",
+  danger: "border-rose-500/25 bg-rose-500/[0.08] text-rose-300",
+  violet: "border-violet-400/25 bg-violet-500/[0.09] text-violet-200",
+  blue: "border-blue-400/25 bg-blue-500/[0.08] text-blue-200",
+  partner: "border-sky-400/25 bg-sky-500/[0.08] text-sky-200",
+  neutral: "border-white/10 bg-white/[0.04] text-slate-300",
 };
 
 export const Badge: React.FC<{
@@ -34,9 +34,9 @@ export const Badge: React.FC<{
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${STYLES[variant]} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium tracking-tight ${STYLES[variant]} ${className}`}
     >
-      {IconComp && <IconComp className="h-3.5 w-3.5 shrink-0" />}
+      {IconComp && <IconComp className="h-3 w-3 shrink-0 opacity-85" />}
       {children}
     </span>
   );

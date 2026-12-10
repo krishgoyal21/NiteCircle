@@ -19,11 +19,10 @@ import {
   LogOut,
   Menu,
   X,
-  Sparkles,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { prefetchApi } from "../api/client";
-import { AmbientBackdrop, LivePulse, PageFade } from "./MotionPrimitives";
+import { AmbientBackdrop, LivePulse, PageFade, BrandCrest } from "./MotionPrimitives";
 
 interface NavItem {
   label: string;
@@ -135,12 +134,10 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       <AmbientBackdrop />
 
       {/* Mobile Header */}
-      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-white/10 bg-[#070B19]/90 px-4 py-3 backdrop-blur-xl lg:hidden">
-        <Link to={user ? "/home" : "/"} className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 via-fuchsia-600 to-blue-600 shadow-glow">
-            <Sparkles className="h-4 w-4 text-white" />
-          </div>
-          <span className="text-base font-extrabold tracking-tight text-white">NiteCircle</span>
+      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-white/[0.08] bg-[#060811]/90 px-4 py-3 backdrop-blur-xl lg:hidden">
+        <Link to={user ? "/home" : "/"} className="flex items-center gap-2.5">
+          <BrandCrest size={32} />
+          <span className="text-base font-bold tracking-tight text-white">NiteCircle</span>
         </Link>
         <div className="flex items-center gap-2">
           {user && (
@@ -197,14 +194,9 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             onClick={() => setMobileOpen(false)}
             className="group flex items-center gap-2.5"
           >
-            <motion.div
-              whileHover={{ rotate: 12, scale: 1.06 }}
-              className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 via-fuchsia-600 to-blue-600 shadow-glow"
-            >
-              <Sparkles className="h-5 w-5 text-white" />
-            </motion.div>
+            <BrandCrest size={36} />
             <div>
-              <div className="text-base font-extrabold tracking-tight text-white">NiteCircle</div>
+              <div className="text-base font-bold tracking-tight text-white">NiteCircle</div>
               <LivePulse label="Delhi NCR" color="violet" />
             </div>
           </Link>

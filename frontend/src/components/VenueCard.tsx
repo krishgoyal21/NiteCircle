@@ -4,7 +4,7 @@ import { MapPin, Clock, Tag, Users } from "lucide-react";
 import { Venue } from "../types";
 import { prefetchApi } from "../api/client";
 import { Badge } from "./Badge";
-import { SpotlightCard, LivePulse } from "./MotionPrimitives";
+import { SpotlightCard } from "./MotionPrimitives";
 
 export const VenueCard: React.FC<{ venue: Venue }> = ({ venue }) => {
   const isPartner = venue.partner_status === "verified_partner";
@@ -38,11 +38,6 @@ export const VenueCard: React.FC<{ venue: Venue }> = ({ venue }) => {
               <Badge variant="violet">Late Night</Badge>
             )}
           </div>
-          {isPartner && (
-            <div className="absolute right-3 top-3 rounded-full bg-black/50 px-2.5 py-1 backdrop-blur-md">
-              <LivePulse label="QR Ready" color="cyan" />
-            </div>
-          )}
           {venue.active_offers?.length > 0 && (
             <div className="absolute bottom-3 left-3">
               <Badge variant="verified" icon="sparkles">
