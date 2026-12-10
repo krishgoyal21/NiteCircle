@@ -14,64 +14,110 @@ export const AmbientBackdrop: React.FC = () => {
   );
 };
 
-/** Bespoke geometric SVG brand mark (no generic icon badges) */
+/** Bespoke sculpted NiteCircle Eclipse-Orbit & Polaris Star crest */
 export const BrandCrest: React.FC<{ size?: number; animated?: boolean }> = ({
   size = 44,
   animated = false,
-}) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 48 48"
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-    className="shrink-0"
-  >
-    <rect
-      x="1.5"
-      y="1.5"
-      width="45"
-      height="45"
-      rx="12"
-      fill="url(#ncCrestBg)"
-      stroke="rgba(255,255,255,0.14)"
-      strokeWidth="1.2"
-    />
-    <motion.circle
-      cx="24"
-      cy="24"
-      r="12"
-      stroke="url(#ncCrestRing)"
-      strokeWidth="2.4"
-      strokeLinecap="round"
-      strokeDasharray="76"
-      initial={animated ? { strokeDashoffset: 76, opacity: 0 } : undefined}
-      animate={{ strokeDashoffset: 0, opacity: 1 }}
-      transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
-    />
-    <motion.path
-      d="M19 29V19L29 29V19"
-      stroke="#FFFFFF"
-      strokeWidth="2.4"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeDasharray="40"
-      initial={animated ? { strokeDashoffset: 40, opacity: 0 } : undefined}
-      animate={{ strokeDashoffset: 0, opacity: 1 }}
-      transition={{ duration: 0.85, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
-    />
-    <defs>
-      <linearGradient id="ncCrestBg" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
-        <stop stopColor="#161C33" />
-        <stop offset="1" stopColor="#090D1A" />
-      </linearGradient>
-      <linearGradient id="ncCrestRing" x1="12" y1="12" x2="36" y2="36" gradientUnits="userSpaceOnUse">
-        <stop stopColor="#A78BFA" />
-        <stop offset="1" stopColor="#60A5FA" />
-      </linearGradient>
-    </defs>
-  </svg>
-);
+}) => {
+  const uid = React.useId().replace(/:/g, "");
+  return (
+    <motion.svg
+      width={size}
+      height={size}
+      viewBox="0 0 64 64"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className="shrink-0 drop-shadow-[0_4px_14px_rgba(124,58,237,0.35)]"
+      whileHover={{ scale: 1.06, rotate: 3 }}
+      transition={{ type: "spring", stiffness: 360, damping: 22 }}
+    >
+      <defs>
+        <linearGradient id={`${uid}-bg`} x1="2" y1="2" x2="62" y2="62" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#131932" />
+          <stop offset="1" stopColor="#070A14" />
+        </linearGradient>
+        <linearGradient id={`${uid}-rim`} x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#C4B5FD" stopOpacity="0.65" />
+          <stop offset="0.5" stopColor="#60A5FA" stopOpacity="0.3" />
+          <stop offset="1" stopColor="#FFFFFF" stopOpacity="0.12" />
+        </linearGradient>
+        <linearGradient id={`${uid}-moon`} x1="14" y1="13" x2="46" y2="49" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#F5F3FF" />
+          <stop offset="0.48" stopColor="#8B5CF6" />
+          <stop offset="1" stopColor="#38BDF8" />
+        </linearGradient>
+        <linearGradient id={`${uid}-orbit`} x1="10" y1="12" x2="54" y2="52" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#DDD6FE" />
+          <stop offset="0.5" stopColor="#818CF8" />
+          <stop offset="1" stopColor="#38BDF8" />
+        </linearGradient>
+      </defs>
+
+      {/* Architectural obsidian squircle badge */}
+      <rect
+        x="2"
+        y="2"
+        width="60"
+        height="60"
+        rx="16"
+        fill={`url(#${uid}-bg)`}
+        stroke={`url(#${uid}-rim)`}
+        strokeWidth="1.6"
+      />
+
+      {/* Subtle inner nocturnal halo */}
+      <circle cx="32" cy="32" r="22" fill="rgba(139,92,246,0.06)" />
+
+      {/* Broken orbital social circle (rotates subtly when animated) */}
+      <motion.g
+        style={{ transformOrigin: "32px 32px" }}
+        animate={animated ? { rotate: 360 } : undefined}
+        transition={animated ? { duration: 14, repeat: Infinity, ease: "linear" } : undefined}
+      >
+        <circle
+          cx="32"
+          cy="32"
+          r="20.5"
+          stroke={`url(#${uid}-orbit)`}
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeDasharray="46 14 14 14"
+          opacity="0.85"
+        />
+      </motion.g>
+
+      {/* Sculpted crescent night eclipse */}
+      <motion.path
+        d="M43.5 17.5A17.2 17.2 0 1 0 45 45.2A13.6 13.6 0 1 1 43.5 17.5Z"
+        fill={`url(#${uid}-moon)`}
+        initial={animated ? { scale: 0.75, opacity: 0 } : undefined}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+        style={{ transformOrigin: "30px 32px" }}
+      />
+
+      {/* 4-point Polaris nightlife spark */}
+      <motion.path
+        d="M41.5 18.5L43.2 24.3L49 26L43.2 27.7L41.5 33.5L39.8 27.7L34 26L39.8 24.3L41.5 18.5Z"
+        fill="#FFFFFF"
+        initial={animated ? { scale: 0, rotate: -45, opacity: 0 } : undefined}
+        animate={{ scale: 1, rotate: 0, opacity: 1 }}
+        transition={{ duration: 0.5, delay: 0.18, type: "spring", stiffness: 260, damping: 18 }}
+        style={{ transformOrigin: "41.5px 26px" }}
+      />
+
+      {/* Micro companion star */}
+      <motion.circle
+        cx="49"
+        cy="16.5"
+        r="1.7"
+        fill="#BAE6FD"
+        animate={animated ? { opacity: [0.4, 1, 0.4], scale: [0.9, 1.25, 0.9] } : undefined}
+        transition={animated ? { duration: 2, repeat: Infinity, ease: "easeInOut" } : undefined}
+      />
+    </motion.svg>
+  );
+};
 
 /** Architectural launch screen on initial page load / refresh */
 export const LaunchSplash: React.FC = () => {
@@ -104,7 +150,7 @@ export const LaunchSplash: React.FC = () => {
           className="fixed inset-0 z-[100] flex cursor-pointer flex-col items-center justify-center bg-[#060811]"
         >
           <div className="flex flex-col items-center px-6 text-center">
-            <BrandCrest size={56} animated />
+            <BrandCrest size={72} animated />
 
             <motion.div
               initial={{ opacity: 0, y: 8 }}
