@@ -37,65 +37,115 @@ export const AmbientBackdrop: React.FC = () => {
   );
 };
 
-/** Luxury initial launch splash curtain (shown once per session for ~750ms) */
+/** Luxury cinema-grade launch splash curtain on initial page load / refresh */
 export const LaunchSplash: React.FC = () => {
-  const [visible, setVisible] = useState(() => {
-    try {
-      return !sessionStorage.getItem("nc_booted");
-    } catch {
-      return false;
-    }
-  });
+  const [visible, setVisible] = useState(true);
+  const [pct, setPct] = useState(0);
 
   useEffect(() => {
-    if (!visible) return;
-    const t = setTimeout(() => {
-      try {
-        sessionStorage.setItem("nc_booted", "1");
-      } catch {}
-      setVisible(false);
-    }, 750);
-    return () => clearTimeout(t);
-  }, [visible]);
+    const start = performance.now();
+    const duration = 1250;
+    const raf = setInterval(() => {
+      const elapsed = performance.now() - start;
+      const progress = Math.min(100, Math.round((elapsed / duration) * 100));
+      setPct(progress);
+      if (elapsed >= duration) {
+        clearInterval(raf);
+        setVisible(false);
+      }
+    }, 24);
+    return () => clearInterval(raf);
+  }, []);
+
+  const words = ["Find People", "Build Groups", "Make Plans", "Discover Places"];
 
   return (
     <AnimatePresence>
       {visible && (
         <motion.div
           initial={{ opacity: 1 }}
-          exit={{ opacity: 0, scale: 1.03 }}
-          transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-          className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#050711]"
+          exit={{ y: "-100%", opacity: 0.95 }}
+          transition={{ duration: 0.55, ease: [0.76, 0, 0.24, 1] }}
+          onClick={() => setVisible(false)}
+          className="fixed inset-0 z-[100] flex cursor-pointer flex-col items-center justify-center overflow-hidden bg-[#04060F]"
         >
-          <motion.div
-            initial={{ scale: 0.8, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ type: "spring", stiffness: 320, damping: 20 }}
-            className="flex flex-col items-center"
-          >
-            <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 via-fuchsia-600 to-cyan-500 shadow-[0_0_50px_rgba(139,92,246,0.65)]">
-              <Sparkles className="h-8 w-8 text-white" />
+          {/* Ambient radial spotlights */}
+          <div className="pointer-events-none absolute inset-0">
+            <div className="nc-grid-bg absolute inset-0 opacity-45" />
+            <motion.div
+              animate={{ scale: [0.95, 1.15, 1], opacity: [0.45, 0.75, 0.55] }}
+              transition={{ duration: 1.4, ease: "easeInOut" }}
+              className="absolute left-1/2 top-1/2 h-[420px] w-[420px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-gradient-to-tr from-violet-600/35 via-fuchsia-500/20 to-cyan-500/30 blur-[110px]"
+            />
+          </div>
+
+          <div className="relative z-10 flex flex-col items-center px-6 text-center">
+            {/* Orbital Rotating Emblem */}
+            <div className="relative flex h-28 w-28 items-center justify-center">
               <motion.div
-                animate={{ scale: [1, 1.35, 1], opacity: [0.6, 0, 0.6] }}
-                transition={{ duration: 1.2, repeat: Infinity }}
-                className="absolute inset-0 rounded-2xl border-2 border-violet-400"
+                animate={{ rotate: 360 }}
+                transition={{ duration: 8, repeat: Infinity, ease: "linear" }}
+                className="absolute inset-0 rounded-full border border-dashed border-violet-400/50"
               />
-            </div>
-            <div className="mt-4 text-2xl font-extrabold tracking-tight text-white">
-              NiteCircle
-            </div>
-            <div className="mt-1 text-xs font-semibold uppercase tracking-[0.25em] text-violet-300">
-              Delhi NCR Nightlife
-            </div>
-            <div className="mt-5 h-1 w-40 overflow-hidden rounded-full bg-white/10">
               <motion.div
-                initial={{ x: "-100%" }}
-                animate={{ x: "0%" }}
-                transition={{ duration: 0.65, ease: "easeOut" }}
-                className="h-full w-full rounded-full bg-gradient-to-r from-violet-500 via-fuchsia-500 to-cyan-400"
+                animate={{ rotate: -360 }}
+                transition={{ duration: 5.5, repeat: Infinity, ease: "linear" }}
+                className="absolute inset-2.5 rounded-full border border-cyan-400/40 border-t-fuchsia-400 border-r-transparent"
               />
+              <motion.div
+                initial={{ scale: 0.6, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ type: "spring", stiffness: 280, damping: 18 }}
+                className="relative flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 via-fuchsia-600 to-cyan-500 shadow-[0_0_55px_rgba(168,85,247,0.75)]"
+              >
+                <Sparkles className="h-8 w-8 text-white" />
+              </motion.div>
             </div>
-          </motion.div>
+
+            {/* Kinetic Wordmark */}
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: 0.12 }}
+              className="mt-6 flex items-center gap-2.5"
+            >
+              <span className="bg-gradient-to-r from-white via-violet-200 to-cyan-200 bg-clip-text text-3xl font-extrabold tracking-tight text-transparent sm:text-4xl">
+                NiteCircle
+              </span>
+              <span className="rounded-full border border-violet-400/40 bg-violet-500/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-violet-200">
+                Delhi NCR
+              </span>
+            </motion.div>
+
+            {/* Staggered Tagline Pill Strip */}
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              {words.map((w, idx) => (
+                <motion.span
+                  key={w}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.18 + idx * 0.11, duration: 0.3 }}
+                  className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[11px] font-medium text-slate-300 backdrop-blur-md"
+                >
+                  {w}
+                </motion.span>
+              ))}
+            </div>
+
+            {/* Precision Progress Bar + Counter */}
+            <div className="mt-7 w-60">
+              <div className="mb-1.5 flex items-center justify-between text-[10px] font-semibold uppercase tracking-widest text-slate-400">
+                <span>Curating Tonight</span>
+                <span className="font-mono tabular-nums text-violet-300">{pct}%</span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-violet-500 via-fuchsia-500 to-cyan-400 transition-all duration-75"
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+            </div>
+          </div>
         </motion.div>
       )}
     </AnimatePresence>
@@ -108,7 +158,7 @@ export const CardSkeletonGrid: React.FC<{ count?: number }> = ({ count = 3 }) =>
     {Array.from({ length: count }).map((_, i) => (
       <div
         key={i}
-        className="nc-card h-80 overflow-hidden p-5 space-y-4 animate-pulse"
+        className="nc-card nc-shimmer relative h-80 overflow-hidden p-5 space-y-4"
       >
         <div className="flex justify-between">
           <div className="h-5 w-24 rounded-full bg-white/10" />
