@@ -15,18 +15,21 @@ import {
   Trash2,
   Award,
 } from "lucide-react";
-import { apiRequest } from "../api/client";
+import { apiRequest, getCachedData } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { Badge } from "../components/Badge";
 import { ActionModal } from "../components/MotionPrimitives";
+import { ActivationGateModal } from "../components/ActivationGateModal";
 
 export const PlanDetailPage: React.FC = () => {
   const { id } = useParams();
   const { user } = useAuth();
   const navigate = useNavigate();
 
-  const [detail, setDetail] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  const cachedPlan = getCachedData(`/plans/${id}`);
+  const [detail, setDetail] = useState<any>(cachedPlan);
+  const [loading, setLoading] = useState(!cachedPlan);
+  const [gateOpen, setGateOpen] = useState(false);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
   const [editing, setEditing] = useState(false);
@@ -39,7 +42,13 @@ export const PlanDetailPage: React.FC = () => {
   } | null>(null);
 
   const loadPlan = async () => {
-    setLoading(true);
+    const cached = getCachedData(`/plans/${id}`);
+    if (cached) {
+      setDetail(cached);
+      setLoading(false);
+    } else if (!detail) {
+      setLoading(true);
+    }
     try {
       const res = await apiRequest<any>(`/plans/${id}`);
       setDetail(res);
@@ -62,7 +71,7 @@ export const PlanDetailPage: React.FC = () => {
     loadPlan();
   }, [id]);
 
-  const handleJoin = async () => {
+  const executeJoin = async () => {
     setError("");
     setFeedback("");
     try {
@@ -76,6 +85,14 @@ export const PlanDetailPage: React.FC = () => {
     } catch (err: any) {
       setError(err.message);
     }
+  };
+
+  const handleJoin = async () => {
+    if (!user || (!user.is_eligible_member && user.role !== "admin")) {
+      setGateOpen(true);
+      return;
+    }
+    await executeJoin();
   };
 
   const handleDecision = async (membershipId: number, decision: "approve" | "reject") => {
@@ -438,6 +455,13 @@ export const PlanDetailPage: React.FC = () => {
         danger
         onClose={() => setReportTarget(null)}
         onConfirm={submitReportModal}
+      />
+
+      <ActivationGateModal
+        open={gateOpen}
+        actionLabel={plan.joining_method === "open" ? "Join This Group" : "Request to Join"}
+        onClose={() => setGateOpen(false)}
+        onActivated={executeJoin}
       />
     </div>
   );

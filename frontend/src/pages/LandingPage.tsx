@@ -13,8 +13,10 @@ import {
   Building2,
   Zap,
   QrCode,
+  Compass,
+  CreditCard,
 } from "lucide-react";
-import { apiRequest } from "../api/client";
+import { apiRequest, getCachedData, prefetchApi } from "../api/client";
 import { Plan, Venue } from "../types";
 import { Badge } from "../components/Badge";
 import {
@@ -30,54 +32,63 @@ const DELHI_HOTSPOTS = [
   {
     area: "Hauz Khas Village",
     vibe: "Rooftops & Vinyl Sets",
-    img: "https://images.unsplash.com/photo-1514933651103-005eec06c04b?auto=format&fit=crop&w=800&q=80",
+    img: "https://images.unsplash.com/photo-1514933651103-005eec06c04b?auto=format&fit=crop&w=900&q=80",
   },
   {
     area: "DLF CyberHub",
     vibe: "Tapas, Jazz & Mixers",
-    img: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=80",
+    img: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=900&q=80",
   },
   {
     area: "Connaught Place",
     vibe: "Speakeasies & Drives",
-    img: "https://images.unsplash.com/photo-1572116469696-31de0f17cc34?auto=format&fit=crop&w=800&q=80",
+    img: "https://images.unsplash.com/photo-1572116469696-31de0f17cc34?auto=format&fit=crop&w=900&q=80",
   },
   {
     area: "Khan Market",
     vibe: "Intimate Terrace Tables",
-    img: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=80",
+    img: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=900&q=80",
   },
 ];
 
 export const LandingPage: React.FC = () => {
-  const [featuredPlan, setFeaturedPlan] = useState<Plan | null>(null);
-  const [featuredVenue, setFeaturedVenue] = useState<Venue | null>(null);
+  const [plans, setPlans] = useState<Plan[]>(() => getCachedData("/plans")?.plans || []);
+  const [venues, setVenues] = useState<Venue[]>(() => getCachedData("/venues")?.venues || []);
 
   useEffect(() => {
     apiRequest<{ plans: Plan[] }>("/plans")
-      .then((res) => {
-        const p = res.plans?.find((x) => !x.milestone_achieved) || res.plans?.[0];
-        if (p) setFeaturedPlan(p);
-      })
+      .then((res) => setPlans(res.plans || []))
       .catch(() => {});
-    apiRequest<{ venues: Venue[] }>("/venues?partner_only=true")
-      .then((res) => {
-        if (res.venues?.[0]) setFeaturedVenue(res.venues[0]);
-      })
+    apiRequest<{ venues: Venue[] }>("/venues")
+      .then((res) => setVenues(res.venues || []))
       .catch(() => {});
   }, []);
+
+  const featuredPlan = plans.find((x) => !x.milestone_achieved) || plans[0] || null;
+  const featuredVenue =
+    venues.find((v) => v.partner_status === "verified_partner") || venues[0] || null;
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-[#050711] text-slate-100">
       <AmbientBackdrop />
 
+      {/* Subtle Cinematic Hero Backdrop Image */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[660px] overflow-hidden opacity-25">
+        <img
+          src="https://images.unsplash.com/photo-1566417713940-fe7c737a9ef2?auto=format&fit=crop&w=1600&q=80"
+          alt="Delhi NCR Nightlife"
+          className="h-full w-full object-cover object-center scale-105"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#050711]/70 via-[#050711]/85 to-[#050711]" />
+      </div>
+
       {/* Top Glass Header */}
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#050711]/75 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#050711]/75 backdrop-blur-2xl">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
           <div className="flex items-center gap-2.5">
             <motion.div
-              whileHover={{ rotate: 12, scale: 1.06 }}
-              className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 via-fuchsia-600 to-blue-600 shadow-glow sm:h-10 sm:w-10"
+              whileHover={{ rotate: 12, scale: 1.08 }}
+              className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 via-fuchsia-600 to-cyan-500 shadow-glow sm:h-10 sm:w-10"
             >
               <Sparkles className="h-5 w-5 text-white" />
             </motion.div>
@@ -92,51 +103,65 @@ export const LandingPage: React.FC = () => {
           </div>
           <div className="flex items-center gap-2 sm:gap-3">
             <Link
+              to="/plans"
+              onMouseEnter={() => prefetchApi("/plans")}
+              className="hidden md:inline-flex px-3 py-2 text-xs font-semibold text-slate-300 transition hover:text-white"
+            >
+              Find People
+            </Link>
+            <Link
+              to="/venues"
+              onMouseEnter={() => prefetchApi("/venues")}
+              className="hidden md:inline-flex px-3 py-2 text-xs font-semibold text-slate-300 transition hover:text-white"
+            >
+              Explore Places
+            </Link>
+            <Link
               to="/become-partner"
               className="hidden sm:inline-flex nc-btn-secondary py-2 text-xs"
             >
               <Building2 className="h-3.5 w-3.5 text-cyan-300" />
-              Partner Your Venue
+              Partner Venue
             </Link>
             <Link
               to="/login"
-              className="px-2 py-1.5 text-xs font-semibold text-slate-300 transition hover:text-white sm:text-sm"
+              className="px-2.5 py-1.5 text-xs font-semibold text-slate-200 transition hover:text-white sm:text-sm"
             >
               Sign In
             </Link>
             <Link
               to="/register"
-              className="nc-btn-primary nc-shimmer min-h-[36px] px-3 py-1.5 text-xs sm:min-h-[42px] sm:px-4 sm:py-2 sm:text-sm"
+              className="nc-btn-primary nc-shimmer min-h-[36px] px-3.5 py-1.5 text-xs sm:min-h-[42px] sm:px-4 sm:py-2 sm:text-sm"
             >
-              Join (₹99)
+              Join Free
             </Link>
           </div>
         </div>
       </header>
 
       {/* Hero Split Section */}
-      <section className="relative z-10 mx-auto max-w-7xl px-4 pb-16 pt-12 sm:px-6 lg:px-8 lg:pt-20">
+      <section className="relative z-10 mx-auto max-w-7xl px-4 pb-16 pt-10 sm:px-6 lg:px-8 lg:pt-18">
         <div className="grid items-center gap-12 lg:grid-cols-12">
           {/* Left Hero Copy */}
           <div className="lg:col-span-7">
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4 }}
-              className="inline-flex items-center gap-2.5 rounded-full border border-violet-400/35 bg-violet-500/10 px-4 py-1.5 text-xs font-semibold text-violet-200 backdrop-blur-md"
+              transition={{ duration: 0.35 }}
+              className="inline-flex items-center gap-2.5 rounded-full border border-violet-400/40 bg-violet-500/15 px-4 py-1.5 text-xs font-semibold text-violet-100 backdrop-blur-xl shadow-glow"
             >
               <LivePulse color="emerald" />
-              Verified Social Discovery & Nightlife · Delhi NCR
+              Explore Everything Free · ₹99 Pass Only When You Join a Group
             </motion.div>
 
             <motion.h1
-              initial={{ opacity: 0, y: 18 }}
+              initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.08 }}
-              className="mt-5 text-3xl font-extrabold tracking-tight text-white sm:mt-6 sm:text-5xl lg:text-6xl lg:leading-[1.08]"
+              transition={{ duration: 0.45, delay: 0.06 }}
+              className="mt-5 text-3xl font-extrabold tracking-tight text-white sm:mt-6 sm:text-5xl lg:text-6xl lg:leading-[1.06]"
             >
               Find People. Build Groups.{" "}
-              <span className="bg-gradient-to-r from-violet-400 via-fuchsia-400 to-cyan-400 bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-violet-300 via-fuchsia-400 to-cyan-300 bg-clip-text text-transparent">
                 Make Plans. Discover Places.
               </span>
             </motion.h1>
@@ -144,42 +169,50 @@ export const LandingPage: React.FC = () => {
             <motion.p
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.16 }}
-              className="mt-6 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg"
+              transition={{ duration: 0.45, delay: 0.12 }}
+              className="mt-6 max-w-xl text-base leading-relaxed text-slate-200 sm:text-lg"
             >
-              Meet verified members across Hauz Khas, CyberHub, Connaught Place, and Khan Market.
-              Form curated 2–9 person plans or unlock{" "}
-              <span className="font-bold text-emerald-300">₹29.70 promotional cashback</span> when
-              your group reaches 10 verified members.
+              Curated social circles and verified nightlife across Hauz Khas, CyberHub, Connaught
+              Place, and Khan Market. Browse every plan and venue free—activate your{" "}
+              <span className="font-bold text-white">₹99 pass</span> only when you join a group,
+              and earn <span className="font-bold text-emerald-300">₹29.70 cashback</span> at 10
+              members.
             </motion.p>
 
             <motion.div
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.24 }}
+              transition={{ duration: 0.45, delay: 0.18 }}
               className="mt-8 flex flex-col gap-3.5 sm:flex-row"
             >
               <Link
-                to="/register"
+                to="/plans"
+                onMouseEnter={() => prefetchApi("/plans")}
                 className="nc-btn-primary nc-shimmer px-7 py-3.5 text-sm sm:text-base"
               >
-                Get Verified & Join (₹99 One-Time)
+                <Compass className="h-4 w-4" />
+                Explore Plans Free
                 <ArrowRight className="h-4 w-4" />
               </Link>
-              <Link to="/plans" className="nc-btn-secondary px-7 py-3.5 text-sm sm:text-base">
-                Explore Live Plans & Places
+              <Link
+                to="/venues"
+                onMouseEnter={() => prefetchApi("/venues")}
+                className="nc-btn-secondary px-7 py-3.5 text-sm sm:text-base"
+              >
+                <MapPin className="h-4 w-4 text-cyan-300" />
+                Explore Delhi NCR Places
               </Link>
             </motion.div>
 
-            <div className="mt-8 flex flex-wrap items-center gap-6 text-xs text-slate-400">
+            <div className="mt-8 flex flex-wrap items-center gap-6 text-xs text-slate-300">
               <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="h-4 w-4 text-emerald-400" /> KYC & OTP Gated Groups
+                <ShieldCheck className="h-4 w-4 text-emerald-400" /> KYC & OTP Verified Circles
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <Zap className="h-4 w-4 text-violet-400" /> Real-Time Group Chat
+                <Zap className="h-4 w-4 text-violet-400" /> Instant Member-Only Chat
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <QrCode className="h-4 w-4 text-cyan-400" /> Venue Visits Never Mandatory
+                <QrCode className="h-4 w-4 text-cyan-400" /> Partner QR Offers
               </span>
             </div>
           </div>
@@ -187,9 +220,9 @@ export const LandingPage: React.FC = () => {
           {/* Right Live Interactive Preview Stack */}
           <div className="relative lg:col-span-5">
             <motion.div
-              initial={{ opacity: 0, scale: 0.94, y: 20 }}
+              initial={{ opacity: 0, scale: 0.94, y: 18 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.15 }}
+              transition={{ duration: 0.5, delay: 0.1 }}
               className="relative space-y-4"
             >
               <motion.div
@@ -198,11 +231,15 @@ export const LandingPage: React.FC = () => {
                 whileHover={{ scale: 1.02 }}
                 className="nc-card-elevated p-5"
               >
-                <Link to={featuredPlan ? `/plans/${featuredPlan.id}` : "/plans"} className="block">
+                <Link
+                  to={featuredPlan ? `/plans/${featuredPlan.id}` : "/plans"}
+                  onMouseEnter={() => featuredPlan && prefetchApi(`/plans/${featuredPlan.id}`)}
+                  className="block"
+                >
                   <div className="flex items-center justify-between">
                     <Badge variant="violet" icon="sparkles">
                       {featuredPlan?.activity_type || "Night-out"} ·{" "}
-                      {featuredPlan?.event_date || "Upcoming"}
+                      {featuredPlan?.event_date || "Tonight"}
                     </Badge>
                     <LivePulse
                       label={`${featuredPlan?.current_member_count ?? 8}/10 Joined`}
@@ -224,8 +261,8 @@ export const LandingPage: React.FC = () => {
                       size={64}
                     />
                   </div>
-                  <div className="mt-4 flex items-center justify-between rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-xs">
-                    <span className="text-slate-300">Auto Group Chat Unlocked</span>
+                  <div className="mt-4 flex items-center justify-between rounded-xl border border-white/10 bg-black/35 px-3 py-2 text-xs">
+                    <span className="text-slate-300">Instant Group Chat on Join</span>
                     <span className="font-bold text-emerald-300">+₹29.70 at 10</span>
                   </div>
                 </Link>
@@ -238,7 +275,8 @@ export const LandingPage: React.FC = () => {
               >
                 <Link
                   to={featuredVenue ? `/venues/${featuredVenue.id}` : "/venues"}
-                  className="nc-card border-cyan-500/30 p-4 transition hover:-translate-y-1 hover:border-cyan-400"
+                  onMouseEnter={() => featuredVenue && prefetchApi(`/venues/${featuredVenue.id}`)}
+                  className="nc-card border-cyan-500/30 p-4 transition duration-200 hover:-translate-y-1.5 hover:border-cyan-400"
                 >
                   <div className="text-[11px] font-bold text-cyan-300">VERIFIED PARTNER</div>
                   <div className="mt-1 truncate text-sm font-bold text-white">
@@ -248,24 +286,62 @@ export const LandingPage: React.FC = () => {
                     {featuredVenue?.active_offers?.[0]?.title || "Partner Group Offer · QR Pass"}
                   </div>
                 </Link>
-                <Link
-                  to="/wallet"
-                  className="nc-holo-card rounded-2xl p-4"
-                >
-                  <div className="text-[11px] font-bold text-violet-200">PROMO WALLET</div>
-                  <div className="mt-1 text-xl font-extrabold text-white">₹29.70</div>
-                  <div className="text-[11px] text-emerald-300">One-time milestone credit</div>
+                <Link to="/register" className="nc-holo-card rounded-2xl p-4">
+                  <div className="text-[11px] font-bold text-violet-200">GROUP PASS</div>
+                  <div className="mt-1 text-xl font-extrabold text-white">₹99 Only On Join</div>
+                  <div className="text-[11px] text-emerald-300">₹29.70 cashback at 10</div>
                 </Link>
               </motion.div>
             </motion.div>
           </div>
         </div>
 
+        {/* How It Works (Explore Free -> Pay ₹99 Only On Group Join -> ₹29.70 Cashback) */}
+        <StaggerGrid className="mt-16 grid items-stretch gap-5 md:grid-cols-3">
+          {[
+            {
+              step: "01",
+              icon: Compass,
+              title: "Explore Everything Free",
+              desc: "Browse upcoming Delhi NCR plans, check group sizes, and discover verified nightlife venues without paying a rupee upfront.",
+              color: "text-cyan-300",
+            },
+            {
+              step: "02",
+              icon: CreditCard,
+              title: "Pay ₹99 Only When Joining",
+              desc: "Ready to join a social circle or host a plan? Verify your profile once and unlock verified groups with a single ₹99 pass.",
+              color: "text-violet-300",
+            },
+            {
+              step: "03",
+              icon: Award,
+              title: "Earn ₹29.70 at 10 Members",
+              desc: "Groups of 2–9 hang out seamlessly. When your group reaches 10 eligible members, earn ₹29.70 promotional wallet cashback.",
+              color: "text-emerald-300",
+            },
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <StaggerItem key={item.step}>
+                <SpotlightCard className="h-full p-6">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-xs font-bold text-slate-400">STEP {item.step}</span>
+                    <Icon className={`h-5 w-5 ${item.color} transition-transform duration-300 group-hover:scale-110`} />
+                  </div>
+                  <h3 className="mt-3 text-lg font-extrabold text-white">{item.title}</h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-400">{item.desc}</p>
+                </SpotlightCard>
+              </StaggerItem>
+            );
+          })}
+        </StaggerGrid>
+
         {/* Two Primary Journeys */}
-        <div className="mt-20 grid items-stretch gap-6 md:grid-cols-2">
+        <div className="mt-16 grid items-stretch gap-6 md:grid-cols-2">
           <SpotlightCard
             className="border-violet-500/30 p-7"
-            glowColor="rgba(139, 92, 246, 0.24)"
+            glowColor="rgba(139, 92, 246, 0.25)"
           >
             <div>
               <div className="flex items-center justify-between">
@@ -282,11 +358,11 @@ export const LandingPage: React.FC = () => {
               </p>
             </div>
             <div className="mt-5 flex flex-wrap gap-2">
-              <Link to="/plans" className="nc-btn-primary py-2 text-xs">
+              <Link to="/plans" onMouseEnter={() => prefetchApi("/plans")} className="nc-btn-primary py-2 text-xs">
                 Browse Plans
               </Link>
-              <Link to="/login" className="nc-btn-secondary py-2 text-xs">
-                Member Sign In
+              <Link to="/register" className="nc-btn-secondary py-2 text-xs">
+                Create Free Account
               </Link>
             </div>
           </SpotlightCard>
@@ -310,7 +386,7 @@ export const LandingPage: React.FC = () => {
               </p>
             </div>
             <div className="mt-5 flex flex-wrap gap-2">
-              <Link to="/venues" className="nc-btn-secondary border-cyan-400/40 py-2 text-xs">
+              <Link to="/venues" onMouseEnter={() => prefetchApi("/venues")} className="nc-btn-secondary border-cyan-400/40 py-2 text-xs">
                 Explore Venues Now
               </Link>
               <Link to="/become-partner" className="nc-btn-secondary py-2 text-xs">
@@ -340,14 +416,15 @@ export const LandingPage: React.FC = () => {
               <StaggerItem key={spot.area}>
                 <Link
                   to={`/venues?area=${encodeURIComponent(spot.area.split(" ")[0])}`}
-                  className="group relative block h-52 overflow-hidden rounded-2xl border border-white/10 transition duration-300 hover:-translate-y-1.5 hover:border-violet-400/50 hover:shadow-glow"
+                  onMouseEnter={() => prefetchApi("/venues")}
+                  className="group relative block h-56 overflow-hidden rounded-2xl border border-white/10 transition duration-300 hover:-translate-y-1.5 hover:border-violet-400/50 hover:shadow-glow"
                 >
                   <img
                     src={spot.img}
                     alt={spot.area}
                     className="h-full w-full object-cover transition duration-700 group-hover:scale-110"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#050711] via-[#050711]/40 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#050711] via-[#050711]/35 to-transparent" />
                   <div className="absolute bottom-4 left-4 right-4 transition-transform duration-300 group-hover:translate-x-1">
                     <div className="text-sm font-extrabold text-white">{spot.area}</div>
                     <div className="text-xs text-violet-300">{spot.vibe}</div>
@@ -364,7 +441,7 @@ export const LandingPage: React.FC = () => {
             {
               icon: ShieldCheck,
               title: "Trust-First Verification",
-              desc: "OTP, 18+ age verification, KYC reference & ₹99 activation protect member-only groups.",
+              desc: "Email OTP, 18+ age verification, KYC reference & ₹99 group pass protect circles.",
             },
             {
               icon: MessageSquare,
@@ -374,7 +451,7 @@ export const LandingPage: React.FC = () => {
             {
               icon: Award,
               title: "₹29.70 Milestone Credit",
-              desc: "Idempotent 10-member snapshot & database-enforced one-time promotional wallet reward.",
+              desc: "Idempotent 10-member snapshot & database-enforced one-time promotional reward.",
             },
             {
               icon: Building2,

@@ -62,11 +62,16 @@ class SMTPEmailOTPProvider(OTPProvider):
         )
 
         try:
-            with smtplib.SMTP(host, port, timeout=15) as server:
-                if use_tls:
-                    server.starttls()
-                server.login(user, password)
-                server.send_message(msg)
+            if port == 465:
+                with smtplib.SMTP_SSL(host, port, timeout=15) as server:
+                    server.login(user, password)
+                    server.send_message(msg)
+            else:
+                with smtplib.SMTP(host, port, timeout=15) as server:
+                    if use_tls:
+                        server.starttls()
+                    server.login(user, password)
+                    server.send_message(msg)
             return OTPDispatchResult(
                 success=True,
                 provider_name="smtp_email",

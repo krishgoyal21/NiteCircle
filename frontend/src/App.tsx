@@ -23,6 +23,7 @@ import { PartnerDashboardPage } from "./pages/PartnerDashboardPage";
 import { BecomePartnerPage } from "./pages/BecomePartnerPage";
 import { AdminDashboardPage } from "./pages/AdminDashboardPage";
 import { AdminAnalyticsPage } from "./pages/AdminAnalyticsPage";
+import { LaunchSplash } from "./components/MotionPrimitives";
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, loading } = useAuth();
@@ -40,6 +41,7 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
 export const App: React.FC = () => {
   return (
     <AuthProvider>
+      <LaunchSplash />
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<LandingPage />} />

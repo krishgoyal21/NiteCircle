@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { MapPin, Clock, Phone, ExternalLink, QrCode, Tag, AlertCircle } from "lucide-react";
-import { apiRequest } from "../api/client";
+import { apiRequest, getCachedData } from "../api/client";
 import { Venue } from "../types";
 import { useAuth } from "../context/AuthContext";
 import { Badge } from "../components/Badge";
@@ -10,13 +10,16 @@ import { Badge } from "../components/Badge";
 export const VenueDetailPage: React.FC = () => {
   const { id } = useParams();
   const { user } = useAuth();
-  const [venue, setVenue] = useState<Venue | null>(null);
+  const cachedVenue = getCachedData(`/venues/${id}`)?.venue || null;
+  const [venue, setVenue] = useState<Venue | null>(cachedVenue);
   const [myGroups, setMyGroups] = useState<any[]>([]);
-  const [selectedOfferId, setSelectedOfferId] = useState<string>("");
+  const [selectedOfferId, setSelectedOfferId] = useState<string>(
+    cachedVenue?.active_offers?.[0] ? String(cachedVenue.active_offers[0].id) : ""
+  );
   const [selectedPlanId, setSelectedPlanId] = useState<string>("");
   const [visitCode, setVisitCode] = useState<any>(null);
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cachedVenue);
 
   useEffect(() => {
     apiRequest<{ venue: Venue }>(`/venues/${id}`)

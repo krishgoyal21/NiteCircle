@@ -2,6 +2,8 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { PlusCircle, Users, Award } from "lucide-react";
 import { apiRequest } from "../api/client";
+import { useAuth } from "../context/AuthContext";
+import { ActivationGateModal } from "../components/ActivationGateModal";
 
 const ACTIVITY_TYPES = [
   "Night-out",
@@ -15,8 +17,10 @@ const ACTIVITY_TYPES = [
 ];
 
 export const CreatePlanPage: React.FC = () => {
+  const { user } = useAuth();
   const navigate = useNavigate();
   const today = new Date().toISOString().split("T")[0];
+  const [gateOpen, setGateOpen] = useState(false);
 
   const [form, setForm] = useState({
     title: "",
@@ -34,8 +38,7 @@ export const CreatePlanPage: React.FC = () => {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitPlan = async () => {
     setError("");
     setLoading(true);
     try {
@@ -66,6 +69,15 @@ export const CreatePlanPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user || (!user.is_eligible_member && user.role !== "admin")) {
+      setGateOpen(true);
+      return;
+    }
+    await submitPlan();
   };
 
   return (
@@ -231,11 +243,18 @@ export const CreatePlanPage: React.FC = () => {
           </div>
         </div>
 
-        <button type="submit" disabled={loading} className="nc-btn-primary w-full py-3">
+        <button type="submit" disabled={loading} className="nc-btn-primary nc-shimmer w-full py-3">
           <PlusCircle className="h-4 w-4" />
           {loading ? "Publishing Plan..." : "Publish Social Plan"}
         </button>
       </form>
+
+      <ActivationGateModal
+        open={gateOpen}
+        actionLabel="Publish Social Plan"
+        onClose={() => setGateOpen(false)}
+        onActivated={submitPlan}
+      />
     </div>
   );
 };

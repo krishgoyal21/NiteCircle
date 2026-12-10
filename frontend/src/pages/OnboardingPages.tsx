@@ -68,7 +68,7 @@ export const OtpVerifyPage: React.FC = () => {
         body: JSON.stringify({ identifier, code }),
       });
       await refreshUser();
-      navigate("/verification-status");
+      navigate("/home");
     } catch (err: any) {
       setError(err.message);
     } finally {

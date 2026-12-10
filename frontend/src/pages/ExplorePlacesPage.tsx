@@ -1,16 +1,19 @@
 import React, { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { MapPin, Search, Filter } from "lucide-react";
-import { apiRequest } from "../api/client";
+import { apiRequest, getCachedData } from "../api/client";
 import { Venue } from "../types";
 import { VenueCard } from "../components/VenueCard";
-import { StaggerGrid, StaggerItem } from "../components/MotionPrimitives";
+import { StaggerGrid, StaggerItem, CardSkeletonGrid } from "../components/MotionPrimitives";
 
 export const ExplorePlacesPage: React.FC = () => {
-  const [venues, setVenues] = useState<Venue[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [searchParams] = useSearchParams();
+  const cachedInitial = getCachedData("/venues")?.venues || [];
+  const [venues, setVenues] = useState<Venue[]>(cachedInitial);
+  const [loading, setLoading] = useState(cachedInitial.length === 0);
   const [filters, setFilters] = useState({
     q: "",
-    area: "",
+    area: searchParams.get("area") || "",
     ambience: "",
     activity: "",
     late_night: false,
@@ -19,18 +22,26 @@ export const ExplorePlacesPage: React.FC = () => {
   });
 
   const loadVenues = async () => {
-    setLoading(true);
-    try {
-      const qs = new URLSearchParams();
-      if (filters.q) qs.set("q", filters.q);
-      if (filters.area) qs.set("area", filters.area);
-      if (filters.ambience) qs.set("ambience", filters.ambience);
-      if (filters.activity) qs.set("activity", filters.activity);
-      if (filters.late_night) qs.set("late_night", "true");
-      if (filters.has_offers) qs.set("has_offers", "true");
-      if (filters.partner_only) qs.set("partner_only", "true");
+    const qs = new URLSearchParams();
+    if (filters.q) qs.set("q", filters.q);
+    if (filters.area) qs.set("area", filters.area);
+    if (filters.ambience) qs.set("ambience", filters.ambience);
+    if (filters.activity) qs.set("activity", filters.activity);
+    if (filters.late_night) qs.set("late_night", "true");
+    if (filters.has_offers) qs.set("has_offers", "true");
+    if (filters.partner_only) qs.set("partner_only", "true");
 
-      const res = await apiRequest<{ venues: Venue[] }>(`/venues?${qs.toString()}`);
+    const path = qs.toString() ? `/venues?${qs.toString()}` : "/venues";
+    const cached = getCachedData(path)?.venues;
+    if (cached) {
+      setVenues(cached);
+      setLoading(false);
+    } else if (venues.length === 0) {
+      setLoading(true);
+    }
+
+    try {
+      const res = await apiRequest<{ venues: Venue[] }>(path);
       setVenues(res.venues || []);
     } finally {
       setLoading(false);
@@ -54,13 +65,13 @@ export const ExplorePlacesPage: React.FC = () => {
           Discover Delhi NCR Nightlife & Dining Venues
         </h1>
         <p className="mt-1 text-sm text-slate-400">
-          Independent of group formation—browse Verified Partner Offers and General Venue Information
-          anytime. Late-night flags appear only for venues with verified, current hours.
+          Completely free & independent of group formation—browse Verified Partner Offers and
+          General Venue Information anytime.
         </p>
       </div>
 
       {/* Filters */}
-      <div className="nc-card p-4 space-y-3">
+      <div className="nc-card space-y-3 p-4">
         <div className="flex items-center gap-2 text-xs font-semibold text-slate-300">
           <Filter className="h-3.5 w-3.5 text-blue-400" /> Venue Filters
         </div>
@@ -81,10 +92,10 @@ export const ExplorePlacesPage: React.FC = () => {
             className="nc-input"
           >
             <option value="">All Delhi NCR Areas</option>
-            <option value="Hauz Khas">Hauz Khas</option>
+            <option value="Hauz">Hauz Khas</option>
             <option value="CyberHub">CyberHub, Gurugram</option>
-            <option value="Connaught Place">Connaught Place</option>
-            <option value="Khan Market">Khan Market</option>
+            <option value="Connaught">Connaught Place</option>
+            <option value="Khan">Khan Market</option>
           </select>
           <input
             value={filters.ambience}
@@ -100,7 +111,7 @@ export const ExplorePlacesPage: React.FC = () => {
           />
         </div>
         <div className="flex flex-wrap items-center gap-4 text-xs text-slate-300">
-          <label className="flex items-center gap-2 cursor-pointer">
+          <label className="flex cursor-pointer items-center gap-2">
             <input
               type="checkbox"
               checked={filters.late_night}
@@ -108,7 +119,7 @@ export const ExplorePlacesPage: React.FC = () => {
             />
             Verified Late-Night Hours
           </label>
-          <label className="flex items-center gap-2 cursor-pointer">
+          <label className="flex cursor-pointer items-center gap-2">
             <input
               type="checkbox"
               checked={filters.has_offers}
@@ -116,7 +127,7 @@ export const ExplorePlacesPage: React.FC = () => {
             />
             Active Partner Offers Only
           </label>
-          <label className="flex items-center gap-2 cursor-pointer">
+          <label className="flex cursor-pointer items-center gap-2">
             <input
               type="checkbox"
               checked={filters.partner_only}
@@ -131,11 +142,11 @@ export const ExplorePlacesPage: React.FC = () => {
       </div>
 
       {loading ? (
-        <div className="py-12 text-center text-sm text-slate-400">Loading Delhi NCR venues...</div>
+        <CardSkeletonGrid count={4} />
       ) : (
         <>
           <section className="space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-bold text-white">
                 Verified Partner Venues & Offers ({verifiedPartners.length})
               </h2>
@@ -152,7 +163,7 @@ export const ExplorePlacesPage: React.FC = () => {
 
           {generalVenues.length > 0 && (
             <section className="space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-lg font-bold text-white">
                   General Venue Information ({generalVenues.length})
                 </h2>

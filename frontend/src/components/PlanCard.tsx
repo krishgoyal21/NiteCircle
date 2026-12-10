@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Calendar, Clock, MapPin, Users, Lock, Unlock, Award } from "lucide-react";
 import { Plan } from "../types";
+import { prefetchApi } from "../api/client";
 import { Badge } from "./Badge";
 import { SpotlightCard, LivePulse } from "./MotionPrimitives";
 
@@ -27,7 +28,8 @@ export const PlanCard: React.FC<{
     ACTIVITY_GRADIENTS[plan.activity_type] || "from-violet-600/30 via-blue-700/15 to-transparent";
 
   return (
-    <SpotlightCard className="flex flex-col justify-between">
+    <div onMouseEnter={() => prefetchApi(`/plans/${plan.id}`)} className="h-full">
+    <SpotlightCard className="flex h-full flex-col justify-between">
       {/* Subtle Top Activity Glow Header */}
       <div className={`bg-gradient-to-b ${headerGrad} px-5 pt-5 pb-3`}>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -155,5 +157,6 @@ export const PlanCard: React.FC<{
         </div>
       </div>
     </SpotlightCard>
+    </div>
   );
 };

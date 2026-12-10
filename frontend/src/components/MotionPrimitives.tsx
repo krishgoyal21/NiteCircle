@@ -1,56 +1,145 @@
 import React, { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X } from "lucide-react";
+import { X, Sparkles } from "lucide-react";
 
-/** Floating atmospheric nightlife aurora orbs */
+/** Floating atmospheric nightlife aurora orbs + subtle starfield sheen */
 export const AmbientBackdrop: React.FC = () => {
   return (
     <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-      <div className="nc-grid-bg absolute inset-0 opacity-65" />
+      <div className="nc-grid-bg absolute inset-0 opacity-60" />
       <motion.div
         animate={{
-          x: [0, 45, -30, 0],
-          y: [0, -35, 24, 0],
-          scale: [1, 1.1, 0.95, 1],
-        }}
-        transition={{ duration: 18, repeat: Infinity, ease: "easeInOut" }}
-        className="absolute -left-24 -top-24 h-[480px] w-[480px] rounded-full bg-violet-600/20 blur-[135px]"
-      />
-      <motion.div
-        animate={{
-          x: [0, -45, 32, 0],
-          y: [0, 38, -28, 0],
+          x: [0, 50, -35, 0],
+          y: [0, -40, 28, 0],
           scale: [1, 1.12, 0.94, 1],
         }}
-        transition={{ duration: 22, repeat: Infinity, ease: "easeInOut" }}
-        className="absolute -right-24 top-1/4 h-[440px] w-[440px] rounded-full bg-blue-600/15 blur-[135px]"
+        transition={{ duration: 16, repeat: Infinity, ease: "easeInOut" }}
+        className="absolute -left-28 -top-28 h-[520px] w-[520px] rounded-full bg-violet-600/22 blur-[140px]"
       />
       <motion.div
         animate={{
-          x: [0, 32, -32, 0],
-          y: [0, -24, 28, 0],
+          x: [0, -50, 36, 0],
+          y: [0, 42, -30, 0],
+          scale: [1, 1.14, 0.92, 1],
         }}
         transition={{ duration: 20, repeat: Infinity, ease: "easeInOut" }}
-        className="absolute bottom-0 left-1/3 h-[360px] w-[360px] rounded-full bg-fuchsia-600/12 blur-[135px]"
+        className="absolute -right-28 top-1/4 h-[480px] w-[480px] rounded-full bg-cyan-500/15 blur-[140px]"
+      />
+      <motion.div
+        animate={{
+          x: [0, 36, -36, 0],
+          y: [0, -28, 30, 0],
+        }}
+        transition={{ duration: 18, repeat: Infinity, ease: "easeInOut" }}
+        className="absolute bottom-0 left-1/3 h-[380px] w-[380px] rounded-full bg-fuchsia-600/14 blur-[140px]"
       />
     </div>
   );
 };
 
-/** Interactive cursor-tracking spotlight card with spring lift & rim glow */
+/** Luxury initial launch splash curtain (shown once per session for ~750ms) */
+export const LaunchSplash: React.FC = () => {
+  const [visible, setVisible] = useState(() => {
+    try {
+      return !sessionStorage.getItem("nc_booted");
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    if (!visible) return;
+    const t = setTimeout(() => {
+      try {
+        sessionStorage.setItem("nc_booted", "1");
+      } catch {}
+      setVisible(false);
+    }, 750);
+    return () => clearTimeout(t);
+  }, [visible]);
+
+  return (
+    <AnimatePresence>
+      {visible && (
+        <motion.div
+          initial={{ opacity: 1 }}
+          exit={{ opacity: 0, scale: 1.03 }}
+          transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+          className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#050711]"
+        >
+          <motion.div
+            initial={{ scale: 0.8, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ type: "spring", stiffness: 320, damping: 20 }}
+            className="flex flex-col items-center"
+          >
+            <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 via-fuchsia-600 to-cyan-500 shadow-[0_0_50px_rgba(139,92,246,0.65)]">
+              <Sparkles className="h-8 w-8 text-white" />
+              <motion.div
+                animate={{ scale: [1, 1.35, 1], opacity: [0.6, 0, 0.6] }}
+                transition={{ duration: 1.2, repeat: Infinity }}
+                className="absolute inset-0 rounded-2xl border-2 border-violet-400"
+              />
+            </div>
+            <div className="mt-4 text-2xl font-extrabold tracking-tight text-white">
+              NiteCircle
+            </div>
+            <div className="mt-1 text-xs font-semibold uppercase tracking-[0.25em] text-violet-300">
+              Delhi NCR Nightlife
+            </div>
+            <div className="mt-5 h-1 w-40 overflow-hidden rounded-full bg-white/10">
+              <motion.div
+                initial={{ x: "-100%" }}
+                animate={{ x: "0%" }}
+                transition={{ duration: 0.65, ease: "easeOut" }}
+                className="h-full w-full rounded-full bg-gradient-to-r from-violet-500 via-fuchsia-500 to-cyan-400"
+              />
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+};
+
+/** Sleek shimmer skeleton cards while first-ever network request loads */
+export const CardSkeletonGrid: React.FC<{ count?: number }> = ({ count = 3 }) => (
+  <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+    {Array.from({ length: count }).map((_, i) => (
+      <div
+        key={i}
+        className="nc-card h-80 overflow-hidden p-5 space-y-4 animate-pulse"
+      >
+        <div className="flex justify-between">
+          <div className="h-5 w-24 rounded-full bg-white/10" />
+          <div className="h-5 w-20 rounded-full bg-white/10" />
+        </div>
+        <div className="h-6 w-3/4 rounded-lg bg-white/10" />
+        <div className="h-10 w-full rounded-lg bg-white/[0.06]" />
+        <div className="h-12 w-full rounded-xl bg-white/[0.06]" />
+        <div className="mt-auto flex gap-2 pt-4">
+          <div className="h-9 flex-1 rounded-xl bg-white/10" />
+          <div className="h-9 flex-1 rounded-xl bg-violet-500/20" />
+        </div>
+      </div>
+    ))}
+  </div>
+);
+
+/** Interactive cursor-tracking spotlight card with spring lift & dual-hue rim glow */
 export const SpotlightCard: React.FC<{
   children: React.ReactNode;
   className?: string;
   glowColor?: string;
-}> = ({ children, className = "", glowColor = "rgba(139, 92, 246, 0.2)" }) => {
+}> = ({ children, className = "", glowColor = "rgba(139, 92, 246, 0.24)" }) => {
   const [pos, setPos] = useState({ x: -300, y: -300 });
   const [hovered, setHovered] = useState(false);
 
   return (
     <motion.div
-      whileHover={{ y: -5, scale: 1.008 }}
-      whileTap={{ scale: 0.995 }}
-      transition={{ type: "spring", stiffness: 340, damping: 24 }}
+      whileHover={{ y: -6, scale: 1.012 }}
+      whileTap={{ scale: 0.992 }}
+      transition={{ type: "spring", stiffness: 360, damping: 24 }}
       onMouseMove={(e) => {
         const rect = e.currentTarget.getBoundingClientRect();
         setPos({ x: e.clientX - rect.left, y: e.clientY - rect.top });
@@ -63,14 +152,14 @@ export const SpotlightCard: React.FC<{
         className="pointer-events-none absolute -inset-px transition-opacity duration-300"
         style={{
           opacity: hovered ? 1 : 0,
-          background: `radial-gradient(460px circle at ${pos.x}px ${pos.y}px, ${glowColor}, transparent 60%)`,
+          background: `radial-gradient(500px circle at ${pos.x}px ${pos.y}px, ${glowColor}, transparent 60%)`,
         }}
       />
       <div
         className="pointer-events-none absolute inset-0 rounded-2xl transition-opacity duration-300"
         style={{
           opacity: hovered ? 1 : 0,
-          boxShadow: "inset 0 0 0 1px rgba(167, 139, 250, 0.32)",
+          boxShadow: "inset 0 0 0 1px rgba(192, 132, 252, 0.38)",
         }}
       />
       <div className="relative z-10 flex h-full flex-col justify-between">{children}</div>
@@ -88,7 +177,7 @@ export const StaggerGrid: React.FC<{
     animate="show"
     variants={{
       hidden: {},
-      show: { transition: { staggerChildren: 0.055 } },
+      show: { transition: { staggerChildren: 0.04 } },
     }}
     className={className}
   >
@@ -102,12 +191,12 @@ export const StaggerItem: React.FC<{
 }> = ({ children, className = "" }) => (
   <motion.div
     variants={{
-      hidden: { opacity: 0, y: 16, scale: 0.98 },
+      hidden: { opacity: 0, y: 12, scale: 0.985 },
       show: {
         opacity: 1,
         y: 0,
         scale: 1,
-        transition: { duration: 0.35, ease: [0.22, 1, 0.36, 1] },
+        transition: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
       },
     }}
     className={`h-full ${className}`}
@@ -116,15 +205,15 @@ export const StaggerItem: React.FC<{
   </motion.div>
 );
 
-/** Animated Page entrance */
+/** Instant Page entrance (no exit blocking!) */
 export const PageFade: React.FC<{ children: React.ReactNode; className?: string }> = ({
   children,
   className = "",
 }) => (
   <motion.div
-    initial={{ opacity: 0, y: 14 }}
+    initial={{ opacity: 0.65, y: 6 }}
     animate={{ opacity: 1, y: 0 }}
-    transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+    transition={{ duration: 0.16, ease: "easeOut" }}
     className={className}
   >
     {children}
@@ -138,11 +227,11 @@ export const AnimatedNumber: React.FC<{
   prefix?: string;
   suffix?: string;
 }> = ({ value, decimals = 0, prefix = "", suffix = "" }) => {
-  const [display, setDisplay] = useState(0);
+  const [display, setDisplay] = useState(value);
 
   useEffect(() => {
     let frame = 0;
-    const totalFrames = 26;
+    const totalFrames = 18;
     const start = 0;
     const timer = setInterval(() => {
       frame++;
@@ -152,7 +241,7 @@ export const AnimatedNumber: React.FC<{
         setDisplay(value);
         clearInterval(timer);
       }
-    }, 18);
+    }, 14);
     return () => clearInterval(timer);
   }, [value]);
 
@@ -204,7 +293,7 @@ export const MilestoneRing: React.FC<{ current: number; target?: number; size?: 
           strokeDasharray={circumference}
           initial={{ strokeDashoffset: circumference }}
           animate={{ strokeDashoffset: offset }}
-          transition={{ duration: 0.9, ease: "easeOut" }}
+          transition={{ duration: 0.75, ease: "easeOut" }}
         />
         <defs>
           <linearGradient id="ncRingGrad" x1="0" y1="0" x2="1" y2="1">
@@ -240,7 +329,7 @@ export const LivePulse: React.FC<{ label?: string; color?: "emerald" | "violet" 
   );
 };
 
-/** Sleek Animated Input/Confirm Modal (replaces browser prompt/confirm) */
+/** Sleek Animated Input/Confirm Modal */
 export const ActionModal: React.FC<{
   open: boolean;
   title: string;
@@ -275,7 +364,7 @@ export const ActionModal: React.FC<{
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
           onClick={onClose}
         >
           <motion.div

@@ -1,19 +1,24 @@
 import React, { useEffect, useState } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { Search, Filter, PlusCircle, Sparkles } from "lucide-react";
-import { apiRequest } from "../api/client";
+import { apiRequest, getCachedData } from "../api/client";
+import { useAuth } from "../context/AuthContext";
 import { Plan } from "../types";
 import { PlanCard } from "../components/PlanCard";
-import { StaggerGrid, StaggerItem } from "../components/MotionPrimitives";
+import { ActivationGateModal } from "../components/ActivationGateModal";
+import { StaggerGrid, StaggerItem, CardSkeletonGrid } from "../components/MotionPrimitives";
 
 const ACTIVITIES = ["", "Clubbing", "Night-out", "Dinner", "Parties", "Night drives", "Concerts", "Events", "Casual meetups"];
 const AREAS = ["", "Hauz Khas", "CyberHub", "Connaught Place", "Khan Market", "Saket", "Noida"];
 
 export const FindPeoplePage: React.FC = () => {
+  const { user } = useAuth();
   const [searchParams] = useSearchParams();
-  const [plans, setPlans] = useState<Plan[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cachedInitial = getCachedData("/plans?")?.plans || getCachedData("/plans")?.plans || [];
+  const [plans, setPlans] = useState<Plan[]>(cachedInitial);
+  const [loading, setLoading] = useState(cachedInitial.length === 0);
   const [joiningId, setJoiningId] = useState<number | null>(null);
+  const [pendingJoinId, setPendingJoinId] = useState<number | null>(null);
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
 
@@ -28,13 +33,21 @@ export const FindPeoplePage: React.FC = () => {
   });
 
   const fetchPlans = async () => {
-    setLoading(true);
+    const qs = new URLSearchParams();
+    Object.entries(filters).forEach(([k, v]) => {
+      if (v) qs.set(k, v);
+    });
+    const path = qs.toString() ? `/plans?${qs.toString()}` : "/plans";
+    const cached = getCachedData(path)?.plans;
+    if (cached) {
+      setPlans(cached);
+      setLoading(false);
+    } else if (plans.length === 0) {
+      setLoading(true);
+    }
+
     try {
-      const qs = new URLSearchParams();
-      Object.entries(filters).forEach(([k, v]) => {
-        if (v) qs.set(k, v);
-      });
-      const res = await apiRequest<{ plans: Plan[] }>(`/plans?${qs.toString()}`);
+      const res = await apiRequest<{ plans: Plan[] }>(path);
       setPlans(res.plans || []);
     } catch (err: any) {
       setError(err.message);
@@ -47,7 +60,7 @@ export const FindPeoplePage: React.FC = () => {
     fetchPlans();
   }, [filters.activity, filters.area, filters.date, filters.time, filters.group_size]);
 
-  const handleJoin = async (planId: number) => {
+  const executeJoin = async (planId: number) => {
     setFeedback("");
     setError("");
     setJoiningId(planId);
@@ -66,6 +79,14 @@ export const FindPeoplePage: React.FC = () => {
     }
   };
 
+  const handleJoin = async (planId: number) => {
+    if (!user || (!user.is_eligible_member && user.role !== "admin")) {
+      setPendingJoinId(planId);
+      return;
+    }
+    await executeJoin(planId);
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -77,11 +98,11 @@ export const FindPeoplePage: React.FC = () => {
             Discover Social Plans & Groups
           </h1>
           <p className="mt-1 text-sm text-slate-400">
-            Groups of 2–9 members operate normally. Reach 10 eligible members once to trigger ₹29.70
-            promotional wallet credit. Venue visits are optional.
+            Explore all plans free. A one-time ₹99 pass applies only when you join or host a group—reach
+            10 members to earn ₹29.70 cashback.
           </p>
         </div>
-        <Link to="/create-plan" className="nc-btn-primary shrink-0">
+        <Link to="/create-plan" className="nc-btn-primary nc-shimmer shrink-0">
           <PlusCircle className="h-4 w-4" /> Create a Plan
         </Link>
       </div>
@@ -182,7 +203,7 @@ export const FindPeoplePage: React.FC = () => {
       )}
 
       {loading ? (
-        <div className="py-12 text-center text-sm text-slate-400">Loading verified plans...</div>
+        <CardSkeletonGrid count={6} />
       ) : plans.length === 0 ? (
         <div className="nc-card p-10 text-center">
           <p className="text-sm text-slate-400">No matching plans found. Start the first group!</p>
@@ -199,6 +220,15 @@ export const FindPeoplePage: React.FC = () => {
           ))}
         </StaggerGrid>
       )}
+
+      <ActivationGateModal
+        open={pendingJoinId !== null}
+        actionLabel="Join Group"
+        onClose={() => setPendingJoinId(null)}
+        onActivated={async () => {
+          if (pendingJoinId) await executeJoin(pendingJoinId);
+        }}
+      />
     </div>
   );
 };

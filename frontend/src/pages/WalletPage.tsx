@@ -1,19 +1,20 @@
 import React, { useEffect, useState } from "react";
 import { Award, ArrowUpRight, Info, Sparkles } from "lucide-react";
-import { apiRequest } from "../api/client";
+import { apiRequest, getCachedData } from "../api/client";
 import { Badge } from "../components/Badge";
 import { AnimatedNumber, SpotlightCard } from "../components/MotionPrimitives";
 
 export const WalletPage: React.FC = () => {
-  const [wallet, setWallet] = useState<any>(null);
+  const cachedWallet = getCachedData("/wallet")?.wallet || null;
+  const [wallet, setWallet] = useState<any>(cachedWallet);
   const [mode, setMode] = useState("partner_bills");
   const [amount, setAmount] = useState("29.70");
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cachedWallet);
 
   const loadWallet = async () => {
-    setLoading(true);
+    if (!wallet) setLoading(true);
     try {
       const res = await apiRequest<{ wallet: any }>("/wallet");
       setWallet(res.wallet);

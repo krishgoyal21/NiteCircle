@@ -10,14 +10,15 @@ import {
   Bell,
   Users,
   ArrowRight,
-  AlertCircle,
+  Sparkles,
 } from "lucide-react";
-import { apiRequest } from "../api/client";
+import { apiRequest, getCachedData, prefetchApi } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { Plan, Venue } from "../types";
 import { Badge } from "../components/Badge";
 import { PlanCard } from "../components/PlanCard";
 import { VenueCard } from "../components/VenueCard";
+import { ActivationGateModal } from "../components/ActivationGateModal";
 import {
   SpotlightCard,
   AnimatedNumber,
@@ -25,15 +26,20 @@ import {
   LivePulse,
   StaggerGrid,
   StaggerItem,
+  CardSkeletonGrid,
 } from "../components/MotionPrimitives";
 
 export const HomeDashboardPage: React.FC = () => {
   const { user, unreadNotifications } = useAuth();
-  const [plans, setPlans] = useState<Plan[]>([]);
-  const [myGroups, setMyGroups] = useState<Plan[]>([]);
-  const [venues, setVenues] = useState<Venue[]>([]);
-  const [wallet, setWallet] = useState<any>(null);
+  const [plans, setPlans] = useState<Plan[]>(() => getCachedData("/plans")?.plans || []);
+  const [myGroups, setMyGroups] = useState<Plan[]>(
+    () => getCachedData("/plans/my-groups")?.groups || []
+  );
+  const [venues, setVenues] = useState<Venue[]>(() => getCachedData("/venues")?.venues || []);
+  const [wallet, setWallet] = useState<any>(() => getCachedData("/wallet")?.wallet || null);
+  const [initialLoading, setInitialLoading] = useState(() => !getCachedData("/plans"));
   const [joiningId, setJoiningId] = useState<number | null>(null);
+  const [pendingJoinPlanId, setPendingJoinPlanId] = useState<number | null>(null);
   const [feedback, setFeedback] = useState("");
 
   const loadData = async () => {
@@ -48,25 +54,40 @@ export const HomeDashboardPage: React.FC = () => {
       setMyGroups(gRes.groups || []);
       setVenues(vRes.venues || []);
       setWallet(wRes.wallet);
-    } catch {}
+    } catch {
+    } finally {
+      setInitialLoading(false);
+    }
   };
 
   useEffect(() => {
     loadData();
   }, []);
 
-  const handleJoin = async (planId: number) => {
+  const executeJoin = async (planId: number) => {
     setFeedback("");
     setJoiningId(planId);
     try {
-      await apiRequest(`/plans/${planId}/join`, { method: "POST" });
+      const res = await apiRequest<any>(`/plans/${planId}/join`, { method: "POST" });
       await loadData();
-      setFeedback("Group membership / request updated!");
+      setFeedback(
+        res.membership?.status === "accepted"
+          ? "Joined group! Group chat unlocked automatically."
+          : "Join request sent to host!"
+      );
     } catch (err: any) {
       setFeedback(err.message);
     } finally {
       setJoiningId(null);
     }
+  };
+
+  const handleJoin = async (planId: number) => {
+    if (!user || (!user.is_eligible_member && user.role !== "admin")) {
+      setPendingJoinPlanId(planId);
+      return;
+    }
+    await executeJoin(planId);
   };
 
   const suggestedActivities = [
@@ -89,12 +110,15 @@ export const HomeDashboardPage: React.FC = () => {
       <div className="nc-card-elevated nc-shimmer flex flex-col justify-between gap-5 p-6 sm:flex-row sm:items-center">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <Badge
-              variant={user?.is_eligible_member ? "verified" : "pending"}
-              icon="shield"
-            >
-              {user?.is_eligible_member ? "Verified & Paid Member" : "Onboarding Incomplete"}
-            </Badge>
+            {user?.is_eligible_member ? (
+              <Badge variant="verified" icon="shield">
+                Verified Group Member
+              </Badge>
+            ) : (
+              <Badge variant="violet" icon="sparkles">
+                Free Explorer · ₹99 Only On Group Join
+              </Badge>
+            )}
             <LivePulse label={user?.city_area || "Delhi NCR"} color="violet" />
           </div>
           <h1 className="mt-3 text-2xl font-extrabold text-white sm:text-3xl">
@@ -117,38 +141,15 @@ export const HomeDashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Onboarding Gate Warning if incomplete */}
-      {user && !user.is_eligible_member && (
-        <div className="flex flex-col justify-between gap-4 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-5 sm:flex-row sm:items-center">
-          <div className="flex items-start gap-3">
-            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
-            <div>
-              <div className="text-sm font-bold text-white">
-                Complete Verification & ₹99 Registration to Unlock Member-Only Groups
-              </div>
-              <div className="mt-1 text-xs text-amber-200/90">
-                OTP: {user.otp_verified ? "Verified" : "Pending"} · KYC:{" "}
-                {user.verification_status} · Payment: {user.payment_status}
-              </div>
-            </div>
-          </div>
-          <div className="flex gap-2">
-            {!user.otp_verified && (
-              <Link to="/otp-verify" className="nc-btn-secondary text-xs">
-                Verify OTP
-              </Link>
-            )}
-            {user.verification_status !== "approved" && (
-              <Link to="/verification-status" className="nc-btn-secondary text-xs">
-                KYC Status
-              </Link>
-            )}
-            {user.payment_status !== "paid" && (
-              <Link to="/payment" className="nc-btn-primary text-xs">
-                Pay ₹99
-              </Link>
-            )}
-          </div>
+      {user && !user.otp_verified && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-violet-500/35 bg-violet-500/10 px-5 py-3.5 text-xs">
+          <span className="flex items-center gap-2 text-violet-100">
+            <Sparkles className="h-4 w-4 text-violet-300" />
+            Confirm your email OTP to secure your account while exploring.
+          </span>
+          <Link to="/otp-verify" className="nc-btn-primary py-1.5 text-xs">
+            Verify Email OTP →
+          </Link>
         </div>
       )}
 
@@ -156,7 +157,7 @@ export const HomeDashboardPage: React.FC = () => {
         <motion.div
           initial={{ opacity: 0, y: -6 }}
           animate={{ opacity: 1, y: 0 }}
-          className="rounded-xl border border-violet-500/40 bg-violet-500/15 px-4 py-3 text-xs text-violet-100"
+          className="rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-3 text-xs text-emerald-100"
         >
           {feedback}
         </motion.div>
@@ -168,7 +169,7 @@ export const HomeDashboardPage: React.FC = () => {
           className="border-violet-500/40 bg-gradient-to-br from-violet-900/35 via-[#121830] to-[#0B0F1F] p-6"
           glowColor="rgba(168, 85, 247, 0.28)"
         >
-          <Link to="/plans" className="group block">
+          <Link to="/plans" onMouseEnter={() => prefetchApi("/plans")} className="group block">
             <div className="flex items-center justify-between">
               <span className="rounded-full bg-violet-500/20 px-3 py-1 text-xs font-bold text-violet-200">
                 Primary Journey 1
@@ -181,7 +182,8 @@ export const HomeDashboardPage: React.FC = () => {
               for ₹29.70 cashback.
             </p>
             <div className="mt-4 inline-flex items-center gap-1.5 text-xs font-bold text-violet-300">
-              Explore Social Plans <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
+              Explore Social Plans{" "}
+              <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
             </div>
           </Link>
         </SpotlightCard>
@@ -190,7 +192,7 @@ export const HomeDashboardPage: React.FC = () => {
           className="border-cyan-500/35 bg-gradient-to-br from-cyan-900/25 via-[#121830] to-[#0B0F1F] p-6"
           glowColor="rgba(6, 182, 212, 0.25)"
         >
-          <Link to="/venues" className="group block">
+          <Link to="/venues" onMouseEnter={() => prefetchApi("/venues")} className="group block">
             <div className="flex items-center justify-between">
               <span className="rounded-full bg-cyan-500/20 px-3 py-1 text-xs font-bold text-cyan-200">
                 Primary Journey 2
@@ -203,7 +205,8 @@ export const HomeDashboardPage: React.FC = () => {
               rules & group suitability anytime.
             </p>
             <div className="mt-4 inline-flex items-center gap-1.5 text-xs font-bold text-cyan-300">
-              Browse Delhi NCR Venues <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
+              Browse Delhi NCR Venues{" "}
+              <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
             </div>
           </Link>
         </SpotlightCard>
@@ -296,13 +299,17 @@ export const HomeDashboardPage: React.FC = () => {
             See all plans →
           </Link>
         </div>
-        <StaggerGrid className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {plans.slice(0, 3).map((plan) => (
-            <StaggerItem key={plan.id}>
-              <PlanCard plan={plan} onJoin={handleJoin} joiningId={joiningId} />
-            </StaggerItem>
-          ))}
-        </StaggerGrid>
+        {initialLoading ? (
+          <CardSkeletonGrid count={3} />
+        ) : (
+          <StaggerGrid className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {plans.slice(0, 3).map((plan) => (
+              <StaggerItem key={plan.id}>
+                <PlanCard plan={plan} onJoin={handleJoin} joiningId={joiningId} />
+              </StaggerItem>
+            ))}
+          </StaggerGrid>
+        )}
       </div>
 
       {/* Explore Places Preview */}
@@ -313,14 +320,27 @@ export const HomeDashboardPage: React.FC = () => {
             All venues →
           </Link>
         </div>
-        <StaggerGrid className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {venues.slice(0, 3).map((v) => (
-            <StaggerItem key={v.id}>
-              <VenueCard venue={v} />
-            </StaggerItem>
-          ))}
-        </StaggerGrid>
+        {initialLoading ? (
+          <CardSkeletonGrid count={3} />
+        ) : (
+          <StaggerGrid className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {venues.slice(0, 3).map((v) => (
+              <StaggerItem key={v.id}>
+                <VenueCard venue={v} />
+              </StaggerItem>
+            ))}
+          </StaggerGrid>
+        )}
       </div>
+
+      <ActivationGateModal
+        open={pendingJoinPlanId !== null}
+        actionLabel="Join Group"
+        onClose={() => setPendingJoinPlanId(null)}
+        onActivated={async () => {
+          if (pendingJoinPlanId) await executeJoin(pendingJoinPlanId);
+        }}
+      />
     </div>
   );
 };

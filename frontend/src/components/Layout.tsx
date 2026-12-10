@@ -22,6 +22,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { prefetchApi } from "../api/client";
 import { AmbientBackdrop, LivePulse, PageFade } from "./MotionPrimitives";
 
 interface NavItem {
@@ -104,6 +105,20 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           { label: "Safety", to: "/safety", icon: ShieldAlert },
           { label: "Sign In", to: "/login", icon: UserIcon },
         ];
+
+  const prefetchRoute = (to: string) => {
+    if (to === "/plans") prefetchApi("/plans");
+    else if (to === "/venues") prefetchApi("/venues");
+    else if (to === "/my-groups") prefetchApi("/plans/my-groups");
+    else if (to === "/messages") prefetchApi("/chats");
+    else if (to === "/wallet") prefetchApi("/wallet");
+    else if (to === "/notifications") prefetchApi("/wallet/notifications");
+    else if (to === "/home") {
+      prefetchApi("/plans");
+      prefetchApi("/venues");
+      prefetchApi("/wallet");
+    }
+  };
 
   const isActive = (to: string) =>
     location.pathname === to ||
@@ -210,6 +225,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               <Link
                 key={item.to}
                 to={item.to}
+                onMouseEnter={() => prefetchRoute(item.to)}
                 onClick={() => setMobileOpen(false)}
                 className={`group relative flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all duration-200 ${
                   active ? "text-white" : "text-slate-400 hover:translate-x-1 hover:text-slate-100"
@@ -305,12 +321,10 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         </div>
       </aside>
 
-      {/* Main Content */}
+      {/* Main Content (Zero exit delay for instant navigation) */}
       <div className="relative z-10 flex min-w-0 flex-1 flex-col pb-20 lg:pb-0">
         <main className="mx-auto w-full max-w-7xl flex-1 px-3.5 py-5 sm:px-6 sm:py-6 lg:px-8">
-          <AnimatePresence mode="wait">
-            <PageFade key={location.pathname}>{children}</PageFade>
-          </AnimatePresence>
+          <PageFade key={location.pathname}>{children}</PageFade>
         </main>
         <footer className="border-t border-white/10 bg-[#050711]/80 px-4 py-4 text-xs text-slate-500 backdrop-blur-md sm:px-6">
           <div className="mx-auto flex max-w-7xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">

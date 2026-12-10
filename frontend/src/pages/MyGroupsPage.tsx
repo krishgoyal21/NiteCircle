@@ -1,13 +1,15 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Users, MessageSquare } from "lucide-react";
-import { apiRequest } from "../api/client";
+import { apiRequest, getCachedData } from "../api/client";
 import { Plan } from "../types";
 import { PlanCard } from "../components/PlanCard";
+import { StaggerGrid, StaggerItem, CardSkeletonGrid } from "../components/MotionPrimitives";
 
 export const MyGroupsPage: React.FC = () => {
-  const [groups, setGroups] = useState<Plan[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cached = getCachedData("/plans/my-groups")?.groups || [];
+  const [groups, setGroups] = useState<Plan[]>(cached);
+  const [loading, setLoading] = useState(cached.length === 0);
 
   useEffect(() => {
     apiRequest<{ groups: Plan[] }>("/plans/my-groups")
@@ -17,7 +19,7 @@ export const MyGroupsPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-extrabold text-white">My Groups & Requests</h1>
           <p className="mt-1 text-sm text-slate-400">
@@ -30,21 +32,25 @@ export const MyGroupsPage: React.FC = () => {
       </div>
 
       {loading ? (
-        <div className="py-12 text-center text-sm text-slate-400">Loading your groups...</div>
+        <CardSkeletonGrid count={3} />
       ) : groups.length === 0 ? (
         <div className="nc-card p-10 text-center">
           <Users className="mx-auto h-8 w-8 text-slate-500" />
-          <p className="mt-3 text-sm text-slate-400">You haven&apos;t joined or created any plans yet.</p>
+          <p className="mt-3 text-sm text-slate-400">
+            You haven&apos;t joined or created any plans yet.
+          </p>
           <Link to="/plans" className="nc-btn-primary mt-4">
             Find Your People
           </Link>
         </div>
       ) : (
-        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+        <StaggerGrid className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {groups.map((g) => (
-            <PlanCard key={g.id} plan={g} />
+            <StaggerItem key={g.id}>
+              <PlanCard plan={g} />
+            </StaggerItem>
           ))}
-        </div>
+        </StaggerGrid>
       )}
     </div>
   );

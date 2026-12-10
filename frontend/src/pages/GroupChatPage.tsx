@@ -3,14 +3,15 @@ import { useParams, Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { io, Socket } from "socket.io-client";
 import { Send, Users, ShieldAlert, Flag, Ban, MessageSquare } from "lucide-react";
-import { apiRequest, getStoredToken } from "../api/client";
+import { apiRequest, getStoredToken, getCachedData } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { Badge } from "../components/Badge";
 import { LivePulse, ActionModal } from "../components/MotionPrimitives";
 
 export const MessagesPage: React.FC = () => {
-  const [chats, setChats] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cachedChats = getCachedData("/chats")?.chats || [];
+  const [chats, setChats] = useState<any[]>(cachedChats);
+  const [loading, setLoading] = useState(cachedChats.length === 0);
 
   useEffect(() => {
     apiRequest<{ chats: any[] }>("/chats")

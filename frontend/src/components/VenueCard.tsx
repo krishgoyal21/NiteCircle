@@ -2,6 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { MapPin, Clock, Tag, Users } from "lucide-react";
 import { Venue } from "../types";
+import { prefetchApi } from "../api/client";
 import { Badge } from "./Badge";
 import { SpotlightCard, LivePulse } from "./MotionPrimitives";
 
@@ -10,7 +11,8 @@ export const VenueCard: React.FC<{ venue: Venue }> = ({ venue }) => {
   const imgUrl = venue.gallery_urls?.[0];
 
   return (
-    <SpotlightCard glowColor={isPartner ? "rgba(6, 182, 212, 0.2)" : "rgba(139, 92, 246, 0.16)"}>
+    <div onMouseEnter={() => prefetchApi(`/venues/${venue.id}`)} className="h-full">
+    <SpotlightCard className="h-full" glowColor={isPartner ? "rgba(6, 182, 212, 0.22)" : "rgba(139, 92, 246, 0.18)"}>
       <Link to={`/venues/${venue.id}`} className="group block h-full">
         <div className="relative h-44 w-full overflow-hidden bg-gradient-to-br from-violet-950/80 via-slate-900 to-blue-950/70">
           {imgUrl ? (
@@ -95,5 +97,6 @@ export const VenueCard: React.FC<{ venue: Venue }> = ({ venue }) => {
         </div>
       </Link>
     </SpotlightCard>
+    </div>
   );
 };
