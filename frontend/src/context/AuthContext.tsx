@@ -9,7 +9,6 @@ interface AuthContextValue {
   refreshUser: () => Promise<void>;
   loginWithToken: (token: string, userData?: AuthUser) => Promise<void>;
   logout: () => void;
-  quickDemoLogin: (email: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -60,14 +59,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUnreadNotifications(0);
   };
 
-  const quickDemoLogin = async (email: string) => {
-    const resp = await apiRequest<{ token: string; user: AuthUser }>("/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ identifier: email, password: "DemoUser@123" }),
-    });
-    await loginWithToken(resp.token, resp.user);
-  };
-
   return (
     <AuthContext.Provider
       value={{
@@ -77,7 +68,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         refreshUser,
         loginWithToken,
         logout,
-        quickDemoLogin,
       }}
     >
       {children}

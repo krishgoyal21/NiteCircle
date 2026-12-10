@@ -4,6 +4,7 @@ import { Search, Filter, PlusCircle, Sparkles } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { Plan } from "../types";
 import { PlanCard } from "../components/PlanCard";
+import { StaggerGrid, StaggerItem } from "../components/MotionPrimitives";
 
 const ACTIVITIES = ["", "Clubbing", "Night-out", "Dinner", "Parties", "Night drives", "Concerts", "Events", "Casual meetups"];
 const AREAS = ["", "Hauz Khas", "CyberHub", "Connaught Place", "Khan Market", "Saket", "Noida"];
@@ -190,11 +191,13 @@ export const FindPeoplePage: React.FC = () => {
           </Link>
         </div>
       ) : (
-        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+        <StaggerGrid className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {plans.map((p) => (
-            <PlanCard key={p.id} plan={p} onJoin={handleJoin} joiningId={joiningId} />
+            <StaggerItem key={p.id}>
+              <PlanCard plan={p} onJoin={handleJoin} joiningId={joiningId} />
+            </StaggerItem>
           ))}
-        </div>
+        </StaggerGrid>
       )}
     </div>
   );

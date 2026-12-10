@@ -18,6 +18,7 @@ import {
 import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { Badge } from "../components/Badge";
+import { ActionModal } from "../components/MotionPrimitives";
 
 export const PlanDetailPage: React.FC = () => {
   const { id } = useParams();
@@ -30,6 +31,12 @@ export const PlanDetailPage: React.FC = () => {
   const [feedback, setFeedback] = useState("");
   const [editing, setEditing] = useState(false);
   const [editForm, setEditForm] = useState<any>({});
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [reportTarget, setReportTarget] = useState<{
+    targetType: "plan" | "user";
+    targetId: number;
+    targetUserId?: number;
+  } | null>(null);
 
   const loadPlan = async () => {
     setLoading(true);
@@ -110,8 +117,11 @@ export const PlanDetailPage: React.FC = () => {
     }
   };
 
-  const handleCancelPlan = async () => {
-    if (!window.confirm("Cancel this plan? All members will be notified.")) return;
+  const handleCancelPlan = () => {
+    setCancelOpen(true);
+  };
+
+  const confirmCancelPlan = async () => {
     try {
       await apiRequest(`/plans/${id}/cancel`, { method: "POST" });
       navigate("/plans");
@@ -120,13 +130,21 @@ export const PlanDetailPage: React.FC = () => {
     }
   };
 
-  const handleReport = async (targetType: "plan" | "user", targetId: number, targetUserId?: number) => {
-    const reason = window.prompt("Reason for reporting (e.g., Harassment, Spam, Unsafe behavior):");
-    if (!reason) return;
+  const handleReport = (targetType: "plan" | "user", targetId: number, targetUserId?: number) => {
+    setReportTarget({ targetType, targetId, targetUserId });
+  };
+
+  const submitReportModal = async (reason: string) => {
+    if (!reportTarget) return;
     try {
       await apiRequest("/safety/report", {
         method: "POST",
-        body: JSON.stringify({ target_type: targetType, target_id: targetId, target_user_id: targetUserId, reason }),
+        body: JSON.stringify({
+          target_type: reportTarget.targetType,
+          target_id: reportTarget.targetId,
+          target_user_id: reportTarget.targetUserId,
+          reason,
+        }),
       });
       setFeedback("Report submitted to Platform Safety & Moderation.");
     } catch (err: any) {
@@ -399,6 +417,28 @@ export const PlanDetailPage: React.FC = () => {
           ))}
         </div>
       </div>
+
+      <ActionModal
+        open={cancelOpen}
+        title="Cancel This Plan?"
+        description="All accepted members will receive a cancellation notification and this plan will be archived."
+        confirmLabel="Yes, Cancel Plan"
+        danger
+        withInput={false}
+        onClose={() => setCancelOpen(false)}
+        onConfirm={confirmCancelPlan}
+      />
+
+      <ActionModal
+        open={!!reportTarget}
+        title="Submit Safety Report"
+        description="Reports are reviewed confidentially by our Safety & Moderation team."
+        placeholder="Describe the reason (e.g., Harassment, Spam, Unsafe behavior)..."
+        confirmLabel="Submit Report"
+        danger
+        onClose={() => setReportTarget(null)}
+        onConfirm={submitReportModal}
+      />
     </div>
   );
 };

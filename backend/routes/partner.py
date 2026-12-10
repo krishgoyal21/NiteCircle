@@ -1,10 +1,11 @@
 from datetime import datetime, timezone
 from decimal import Decimal, ROUND_HALF_UP
+import re
 from flask import Blueprint, request, jsonify
 from extensions import db
-from models import Venue, Offer, VenueVisitBill, SupportTicket
-from services.auth_service import require_roles, get_current_user
-from services.audit_service import record_audit
+from models import Venue, VenuePartnershipAgreement, Offer, VenueVisitBill, SupportTicket
+from services.auth_service import require_auth, require_roles, get_current_user
+from services.audit_service import record_audit, notify_user
 
 partner_bp = Blueprint("partner", __name__, url_prefix="/api/partner")
 
@@ -266,3 +267,73 @@ def partner_support():
     db.session.add(ticket)
     db.session.commit()
     return jsonify({"ticket": ticket.to_dict()}), 201
+
+
+@partner_bp.route("/apply", methods=["POST"])
+@require_auth
+def apply_as_venue_partner():
+    """Allows a hospitality owner or member to apply for Venue Partner onboarding."""
+    user = get_current_user()
+    data = request.get_json(silent=True) or {}
+    name = (data.get("name") or "").strip()
+    area = (data.get("area") or "").strip()
+    address = (data.get("address") or "").strip()
+    description = (data.get("description") or "").strip()
+    contact_phone = (data.get("contact_phone") or "").strip()
+    proposed_offer = (data.get("proposed_offer") or "15% off eligible group bills").strip()
+
+    if not all([name, area, address, description]):
+        return jsonify({"error": "Venue name, area, address, and description are required."}), 400
+
+    base_slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "venue"
+    slug = f"{base_slug}-{user.id}"
+    if Venue.query.filter_by(slug=slug).first():
+        slug = f"{slug}-{int(datetime.now(timezone.utc).timestamp())}"
+
+    venue = Venue(
+        partner_user_id=user.id,
+        name=name,
+        slug=slug,
+        area=area,
+        address=address,
+        description=description,
+        contact_phone=contact_phone,
+        price_band=(data.get("price_band") or "₹2,000 for two (approx.)").strip(),
+        group_suitability=(data.get("group_suitability") or "Groups of 4–12").strip(),
+        ambience_tags=data.get("ambience_tags") or ["Lounge", "Nightlife"],
+        activity_tags=data.get("activity_tags") or ["Night-out", "Dinner"],
+        partner_status="pending_partner",
+        hours_verified=False,
+    )
+    db.session.add(venue)
+    db.session.flush()
+
+    agreement = VenuePartnershipAgreement(
+        venue_id=venue.id,
+        customer_offer_summary=proposed_offer,
+        commission_rate_pct=Decimal("12.00"),
+        onboarding_fee_inr=Decimal("0.00"),
+        status="proposed",
+    )
+    db.session.add(agreement)
+
+    if user.role == "member":
+        user.role = "venue_partner"
+
+    record_audit(
+        action="venue_partner_application_submitted",
+        entity_type="venue",
+        entity_id=venue.id,
+        actor_id=user.id,
+        actor_role=user.role,
+        details={"venue_name": name, "area": area},
+    )
+    notify_user(
+        user_id=user.id,
+        title="Venue Partner Application Received",
+        body=f"{name} is now pending platform verification. You can preview your Partner Portal while Ops reviews your listing.",
+        kind="partner",
+        link_path="/partner",
+    )
+    db.session.commit()
+    return jsonify({"venue": venue.to_dict(), "user": user.to_self_dict()}), 201

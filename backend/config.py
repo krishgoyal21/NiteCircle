@@ -1,4 +1,5 @@
 import os
+import tempfile
 from datetime import timedelta
 from dotenv import load_dotenv
 
@@ -12,7 +13,13 @@ class Config:
     JWT_SECRET_KEY = os.environ.get("JWT_SECRET_KEY", SECRET_KEY)
     JWT_EXPIRES_IN = timedelta(hours=int(os.environ.get("JWT_EXPIRES_HOURS", "24")))
 
-    _raw_db_url = os.environ.get("DATABASE_URL", "sqlite:///nitecircle.db")
+    _vercel_db = os.path.join(tempfile.gettempdir(), "nitecircle.db").replace("\\", "/")
+    _default_sqlite = (
+        f"sqlite:///{_vercel_db}"
+        if os.environ.get("VERCEL")
+        else "sqlite:///nitecircle.db"
+    )
+    _raw_db_url = os.environ.get("DATABASE_URL", _default_sqlite)
     if _raw_db_url.startswith("postgres://"):
         _raw_db_url = _raw_db_url.replace("postgres://", "postgresql://", 1)
     SQLALCHEMY_DATABASE_URI = _raw_db_url
@@ -29,9 +36,17 @@ class Config:
     )
 
     # External Provider Abstractions (switchable without rewriting app logic)
-    OTP_PROVIDER = os.environ.get("OTP_PROVIDER", "sandbox")
+    OTP_PROVIDER = os.environ.get("OTP_PROVIDER", "auto")  # auto (smtp if configured else dev) | smtp | sandbox
     KYC_PROVIDER = os.environ.get("KYC_PROVIDER", "sandbox")
     PAYMENT_PROVIDER = os.environ.get("PAYMENT_PROVIDER", "sandbox")
+
+    # SMTP Email Delivery Configuration (for Signup OTP & Forgot Password OTP)
+    SMTP_HOST = os.environ.get("SMTP_HOST", "").strip()
+    SMTP_PORT = int(os.environ.get("SMTP_PORT", "587"))
+    SMTP_USER = os.environ.get("SMTP_USER", "").strip()
+    SMTP_PASS = os.environ.get("SMTP_PASS", "").strip()
+    SMTP_FROM = os.environ.get("SMTP_FROM", "").strip() or os.environ.get("SMTP_USER", "noreply@nitecircle.in")
+    SMTP_USE_TLS = os.environ.get("SMTP_USE_TLS", "true").lower() == "true"
 
     # Configurable Business & Policy Parameters (from Delhi NCR Pilot Brief)
     REGISTRATION_FEE_INR = float(os.environ.get("REGISTRATION_FEE_INR", "99.00"))

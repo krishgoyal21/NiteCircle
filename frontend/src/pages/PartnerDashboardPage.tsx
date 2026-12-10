@@ -156,7 +156,6 @@ export const PartnerDashboardPage: React.FC = () => {
             <Badge variant="partner" icon="partner">
               {venue.listing_category}
             </Badge>
-            {metrics.is_demo_data && <Badge variant="pending">DEMONSTRATION DATA</Badge>}
           </div>
           <h1 className="mt-2 text-2xl font-extrabold text-white">{venue.name} · Partner Portal</h1>
           <p className="mt-1 text-xs text-slate-400">

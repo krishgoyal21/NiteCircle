@@ -6,7 +6,7 @@ import { Send, Users, ShieldAlert, Flag, Ban, MessageSquare } from "lucide-react
 import { apiRequest, getStoredToken } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { Badge } from "../components/Badge";
-import { LivePulse } from "../components/MotionPrimitives";
+import { LivePulse, ActionModal } from "../components/MotionPrimitives";
 
 export const MessagesPage: React.FC = () => {
   const [chats, setChats] = useState<any[]>([]);
@@ -79,6 +79,8 @@ export const GroupChatPage: React.FC = () => {
   const [sending, setSending] = useState(false);
   const [connected, setConnected] = useState(false);
   const [mobileTab, setMobileTab] = useState<"chat" | "members">("chat");
+  const [reportMsg, setReportMsg] = useState<any>(null);
+  const [notice, setNotice] = useState("");
   const socketRef = useRef<Socket | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
@@ -95,31 +97,51 @@ export const GroupChatPage: React.FC = () => {
   useEffect(() => {
     loadChat();
 
-    const token = getStoredToken();
-    const socket = io("/", {
-      transports: ["polling", "websocket"],
-      reconnectionAttempts: 10,
-    });
-    socketRef.current = socket;
+    const isVercel =
+      typeof window !== "undefined" &&
+      (window.location.hostname.endsWith(".vercel.app") ||
+        import.meta.env.VITE_DISABLE_SOCKETIO === "true");
 
-    socket.on("connect", () => {
+    let socket: Socket | null = null;
+    if (!isVercel) {
+      const token = getStoredToken();
+      socket = io("/", {
+        transports: ["polling", "websocket"],
+        reconnectionAttempts: 5,
+      });
+      socketRef.current = socket;
+
+      socket.on("connect", () => {
+        setConnected(true);
+        socket?.emit("join_chat", { token, chat_id: Number(chatId) });
+      });
+
+      socket.on("disconnect", () => {
+        setConnected(false);
+      });
+
+      socket.on("new_message", (msg: any) => {
+        if (Number(msg.chat_id) === Number(chatId)) {
+          setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
+        }
+      });
+    } else {
       setConnected(true);
-      socket.emit("join_chat", { token, chat_id: Number(chatId) });
-    });
+    }
 
-    socket.on("disconnect", () => {
-      setConnected(false);
-    });
-
-    socket.on("new_message", (msg: any) => {
-      if (Number(msg.chat_id) === Number(chatId)) {
-        setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
+    // Automatic REST sync fallback for serverless hosts (e.g., Vercel) or transient socket drops
+    const pollTimer = setInterval(() => {
+      if (isVercel || !socket?.connected) {
+        loadChat();
       }
-    });
+    }, 3500);
 
     return () => {
-      socket.emit("leave_chat", { chat_id: Number(chatId) });
-      socket.disconnect();
+      clearInterval(pollTimer);
+      if (socket) {
+        socket.emit("leave_chat", { chat_id: Number(chatId) });
+        socket.disconnect();
+      }
     };
   }, [chatId]);
 
@@ -148,19 +170,23 @@ export const GroupChatPage: React.FC = () => {
     }
   };
 
-  const reportMessage = async (msg: any) => {
-    const reason = window.prompt("Report reason:");
-    if (!reason) return;
+  const reportMessage = (msg: any) => {
+    setReportMsg(msg);
+  };
+
+  const confirmReportMessage = async (reason: string) => {
+    if (!reportMsg) return;
     await apiRequest("/safety/report", {
       method: "POST",
       body: JSON.stringify({
         target_type: "message",
-        target_id: msg.id,
-        target_user_id: msg.sender_id,
+        target_id: reportMsg.id,
+        target_user_id: reportMsg.sender_id,
         reason,
       }),
     });
-    alert("Message reported to moderation.");
+    setNotice("Message reported to platform moderation.");
+    setTimeout(() => setNotice(""), 3500);
   };
 
   const blockSender = async (senderId: number) => {
@@ -291,6 +317,7 @@ export const GroupChatPage: React.FC = () => {
           <div ref={bottomRef} />
         </div>
 
+        {notice && <div className="px-4 pb-2 text-xs text-emerald-300">{notice}</div>}
         {error && <div className="px-4 pb-2 text-xs text-rose-300">{error}</div>}
 
         <form onSubmit={sendMessage} className="flex gap-2 border-t border-white/10 p-3 sm:p-4">
@@ -339,6 +366,17 @@ export const GroupChatPage: React.FC = () => {
           ))}
         </div>
       </div>
+
+      <ActionModal
+        open={!!reportMsg}
+        title="Report Chat Message"
+        description="Flag this message for review by our Safety & Moderation team."
+        placeholder="Reason for reporting..."
+        confirmLabel="Submit Report"
+        danger
+        onClose={() => setReportMsg(null)}
+        onConfirm={confirmReportMessage}
+      />
     </div>
   );
 };

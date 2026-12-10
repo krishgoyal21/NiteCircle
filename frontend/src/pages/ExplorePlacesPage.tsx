@@ -3,6 +3,7 @@ import { MapPin, Search, Filter } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { Venue } from "../types";
 import { VenueCard } from "../components/VenueCard";
+import { StaggerGrid, StaggerItem } from "../components/MotionPrimitives";
 
 export const ExplorePlacesPage: React.FC = () => {
   const [venues, setVenues] = useState<Venue[]>([]);
@@ -140,11 +141,13 @@ export const ExplorePlacesPage: React.FC = () => {
               </h2>
               <span className="text-xs text-cyan-300">QR / Redemption Code Attribution Supported</span>
             </div>
-            <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            <StaggerGrid className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
               {verifiedPartners.map((v) => (
-                <VenueCard key={v.id} venue={v} />
+                <StaggerItem key={v.id}>
+                  <VenueCard venue={v} />
+                </StaggerItem>
               ))}
-            </div>
+            </StaggerGrid>
           </section>
 
           {generalVenues.length > 0 && (
@@ -157,11 +160,13 @@ export const ExplorePlacesPage: React.FC = () => {
                   Public directory listings — not official commercial partners
                 </span>
               </div>
-              <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+              <StaggerGrid className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
                 {generalVenues.map((v) => (
-                  <VenueCard key={v.id} venue={v} />
+                  <StaggerItem key={v.id}>
+                    <VenueCard venue={v} />
+                  </StaggerItem>
                 ))}
-              </div>
+              </StaggerGrid>
             </section>
           )}
         </>

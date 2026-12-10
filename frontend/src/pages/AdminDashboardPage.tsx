@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { Badge } from "../components/Badge";
+import { ActionModal } from "../components/MotionPrimitives";
 
 type AdminTab =
   | "overview"
@@ -43,6 +44,7 @@ export const AdminDashboardPage: React.FC = () => {
   const [venuesData, setVenuesData] = useState<any>({ venues: [], visits: [] });
   const [reports, setReports] = useState<any[]>([]);
   const [tickets, setTickets] = useState<any[]>([]);
+  const [ticketToRespond, setTicketToRespond] = useState<number | null>(null);
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
   const [settings, setSettings] = useState<any[]>([]);
   const [userSearch, setUserSearch] = useState("");
@@ -146,13 +148,17 @@ export const AdminDashboardPage: React.FC = () => {
     loadTab("reports");
   };
 
-  const respondTicket = async (ticketId: number) => {
-    const resp = window.prompt("Admin response:");
-    if (!resp) return;
-    await apiRequest(`/admin/tickets/${ticketId}/respond`, {
+  const respondTicket = (ticketId: number) => {
+    setTicketToRespond(ticketId);
+  };
+
+  const submitTicketResponse = async (resp: string) => {
+    if (!ticketToRespond) return;
+    await apiRequest(`/admin/tickets/${ticketToRespond}/respond`, {
       method: "POST",
       body: JSON.stringify({ status: "resolved", admin_response: resp }),
     });
+    setFeedback(`Support ticket #${ticketToRespond} resolved.`);
     loadTab("tickets");
   };
 
@@ -678,6 +684,16 @@ export const AdminDashboardPage: React.FC = () => {
           ))}
         </div>
       )}
+
+      <ActionModal
+        open={ticketToRespond !== null}
+        title="Respond & Resolve Support Ticket"
+        description="This response will be logged and sent as a notification to the member."
+        placeholder="Enter official resolution response..."
+        confirmLabel="Send Response & Resolve"
+        onClose={() => setTicketToRespond(null)}
+        onConfirm={submitTicketResponse}
+      />
     </div>
   );
 };

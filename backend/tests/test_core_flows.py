@@ -305,3 +305,74 @@ def test_role_enforcement_and_venue_commission(client):
     )
     assert bill_resp.status_code == 200
     assert bill_resp.get_json()["visit"]["commission_amount_inr"] == 1800.0
+
+
+def test_venue_partner_application_flow(client):
+    with client.application.app_context():
+        _create_user("Applicant", "owner@venue.in", "+919400000001", role="member")
+
+    tok = _login(client, "owner@venue.in")
+    res = client.post(
+        "/api/partner/apply",
+        headers={"Authorization": f"Bearer {tok}"},
+        json={
+            "name": "Echoes Terrace Lounge",
+            "area": "Khan Market, New Delhi",
+            "address": "Middle Lane, Khan Market",
+            "description": "Curated rooftop cocktail bar for verified social groups.",
+            "contact_phone": "+91-11-4000-1111",
+            "proposed_offer": "15% off eligible bills for groups of 6+",
+        },
+    )
+    assert res.status_code == 201
+    data = res.get_json()
+    assert data["venue"]["partner_status"] == "pending_partner"
+    assert data["user"]["role"] == "venue_partner"
+
+    # Applicant can immediately access their partner portal
+    dash = client.get("/api/partner/dashboard", headers={"Authorization": f"Bearer {tok}"})
+    assert dash.status_code == 200
+    assert dash.get_json()["venue"]["name"] == "Echoes Terrace Lounge"
+
+
+def test_signup_email_otp_and_forgot_password_flow(client):
+    reg = client.post("/api/auth/register", json={
+        "full_name": "Kriti Verma",
+        "email": "kriti@example.com",
+        "phone": "+919899000111",
+        "password": "OldPassword@123",
+        "date_of_birth": "1998-04-12",
+        "terms_accepted": True,
+        "privacy_accepted": True,
+    })
+    assert reg.status_code == 201
+    reg_data = reg.get_json()
+    assert reg_data["otp_delivery"]["sent"] is True
+    otp_code = reg_data["otp_delivery"]["sandbox_otp_preview"]
+    tok = reg_data["token"]
+
+    # Verify signup email OTP
+    ver = client.post("/api/auth/otp/verify", headers={"Authorization": f"Bearer {tok}"}, json={
+        "identifier": "kriti@example.com",
+        "code": otp_code,
+    })
+    assert ver.status_code == 200
+    assert ver.get_json()["user"]["otp_verified"] is True
+
+    # Forgot password -> sends OTP to email
+    fp = client.post("/api/auth/forgot-password", json={"email": "kriti@example.com"})
+    assert fp.status_code == 200
+    reset_code = fp.get_json()["sandbox_otp_preview"]
+
+    # Reset password -> verifies OTP and updates password
+    rp = client.post("/api/auth/reset-password", json={
+        "email": "kriti@example.com",
+        "code": reset_code,
+        "new_password": "NewPassword@456",
+    })
+    assert rp.status_code == 200
+
+    # Old password fails, new password succeeds
+    assert client.post("/api/auth/login", json={"identifier": "kriti@example.com", "password": "OldPassword@123"}).status_code == 401
+    ok_login = client.post("/api/auth/login", json={"identifier": "kriti@example.com", "password": "NewPassword@456"})
+    assert ok_login.status_code == 200

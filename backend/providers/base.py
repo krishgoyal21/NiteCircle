@@ -44,7 +44,7 @@ class PaymentVerifyResult:
 
 class OTPProvider(ABC):
     @abstractmethod
-    def send_otp(self, identifier: str, channel: str, code: str) -> OTPDispatchResult:
+    def send_otp(self, identifier: str, channel: str, code: str, purpose: str = "signup") -> OTPDispatchResult:
         pass
 
 

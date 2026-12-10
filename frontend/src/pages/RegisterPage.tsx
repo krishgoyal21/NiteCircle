@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Sparkles, ShieldCheck, ArrowRight } from "lucide-react";
+import { Sparkles, ShieldCheck, ArrowRight, Eye, EyeOff } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 
@@ -45,6 +45,7 @@ export const RegisterPage: React.FC = () => {
   });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showPass, setShowPass] = useState(false);
 
   const toggleInterest = (tag: string) => {
     setForm((prev) => ({
@@ -60,12 +61,12 @@ export const RegisterPage: React.FC = () => {
     setError("");
     setLoading(true);
     try {
-      const res = await apiRequest<{ token: string; user: any }>("/auth/register", {
+      const res = await apiRequest<{ token: string; user: any; otp_delivery?: any }>("/auth/register", {
         method: "POST",
         body: JSON.stringify(form),
       });
       await loginWithToken(res.token, res.user);
-      navigate("/otp-verify");
+      navigate("/otp-verify", { state: { otpDelivery: res.otp_delivery } });
     } catch (err: any) {
       setError(err.message || "Registration failed.");
     } finally {
@@ -150,15 +151,24 @@ export const RegisterPage: React.FC = () => {
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-300">Password</label>
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  value={form.password}
-                  onChange={(e) => setForm({ ...form, password: e.target.value })}
-                  placeholder="Min 6 characters"
-                  className="nc-input"
-                />
+                <div className="relative">
+                  <input
+                    type={showPass ? "text" : "password"}
+                    required
+                    minLength={6}
+                    value={form.password}
+                    onChange={(e) => setForm({ ...form, password: e.target.value })}
+                    placeholder="Min 6 characters"
+                    className="nc-input pr-10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPass(!showPass)}
+                    className="absolute right-3 top-2.5 text-slate-400 hover:text-white"
+                  >
+                    {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-300">Delhi NCR Area</label>

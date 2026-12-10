@@ -10,8 +10,7 @@ from routes.venues import venues_bp
 from routes.partner import partner_bp
 from routes.safety import safety_bp
 from routes.admin import admin_bp
-from routes.demo import demo_bp
-from seed import seed_demo_data
+from seed import seed_initial_data
 
 FRONTEND_DIST_DIR = os.path.abspath(
     os.path.join(os.path.dirname(__file__), "..", "frontend", "dist")
@@ -44,7 +43,6 @@ def create_app(config_class=Config, seed_on_empty=True):
     app.register_blueprint(partner_bp)
     app.register_blueprint(safety_bp)
     app.register_blueprint(admin_bp)
-    app.register_blueprint(demo_bp)
 
     @app.route("/api/health", methods=["GET"])
     def health():
@@ -76,7 +74,7 @@ def create_app(config_class=Config, seed_on_empty=True):
     with app.app_context():
         db.create_all()
         if seed_on_empty and not app.config.get("TESTING"):
-            seed_demo_data()
+            seed_initial_data()
 
     return app
 

@@ -5,6 +5,7 @@ import { Layout } from "./components/Layout";
 import { LandingPage } from "./pages/LandingPage";
 import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
+import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
 import { OtpVerifyPage, VerificationStatusPage, PaymentPage } from "./pages/OnboardingPages";
 import { HomeDashboardPage } from "./pages/HomeDashboardPage";
 import { FindPeoplePage } from "./pages/FindPeoplePage";
@@ -19,15 +20,15 @@ import { NotificationsPage } from "./pages/NotificationsPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { SafetyHelpPage } from "./pages/SafetyHelpPage";
 import { PartnerDashboardPage } from "./pages/PartnerDashboardPage";
+import { BecomePartnerPage } from "./pages/BecomePartnerPage";
 import { AdminDashboardPage } from "./pages/AdminDashboardPage";
 import { AdminAnalyticsPage } from "./pages/AdminAnalyticsPage";
-import { SponsorDemoPage } from "./pages/SponsorDemoPage";
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, loading } = useAuth();
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#060813] text-sm text-slate-400">
+      <div className="flex min-h-screen items-center justify-center bg-[#050711] text-sm text-slate-400">
         Loading NiteCircle...
       </div>
     );
@@ -44,13 +45,14 @@ export const App: React.FC = () => {
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
 
           {/* App Shell Routes */}
           <Route
-            path="/sponsor-demo"
+            path="/become-partner"
             element={
               <Layout>
-                <SponsorDemoPage />
+                <BecomePartnerPage />
               </Layout>
             }
           />

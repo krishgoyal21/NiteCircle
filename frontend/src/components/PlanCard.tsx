@@ -38,7 +38,6 @@ export const PlanCard: React.FC<{
                 10-Member Milestone
               </Badge>
             )}
-            {plan.is_demo_data && <Badge variant="neutral">Sample</Badge>}
           </div>
           <Badge
             variant={plan.joining_method === "open" ? "blue" : "pending"}

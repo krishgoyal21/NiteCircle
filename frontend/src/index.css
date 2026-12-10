@@ -25,29 +25,45 @@
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #4c1d95;
+    background: #6d28d9;
   }
 }
 
 .nc-grid-bg {
-  background-image: radial-gradient(rgba(139, 92, 246, 0.14) 1px, transparent 1px);
+  background-image: radial-gradient(rgba(139, 92, 246, 0.16) 1px, transparent 1px);
   background-size: 28px 28px;
 }
 
 .nc-card {
   @apply relative rounded-2xl border border-white/10 bg-[#0B1022]/85 backdrop-blur-xl transition-all duration-300;
-  box-shadow: 0 8px 32px -12px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+  box-shadow: 0 8px 32px -12px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+}
+
+.nc-card:hover {
+  border-color: rgba(167, 139, 250, 0.28);
+  box-shadow: 0 18px 42px -14px rgba(139, 92, 246, 0.22), inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
 }
 
 .nc-card-elevated {
-  @apply relative rounded-2xl border border-violet-500/30 bg-gradient-to-br from-[#131936]/95 via-[#0D1329]/95 to-[#090D1D]/95 backdrop-blur-xl;
-  box-shadow: 0 20px 50px -15px rgba(139, 92, 246, 0.25), inset 0 1px 0 0 rgba(255, 255, 255, 0.09);
+  @apply relative rounded-2xl border border-violet-500/35 bg-gradient-to-br from-[#131936]/95 via-[#0D1329]/95 to-[#090D1D]/95 backdrop-blur-xl transition-all duration-300;
+  box-shadow: 0 22px 54px -15px rgba(139, 92, 246, 0.28), inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
+}
+
+.nc-card-elevated:hover {
+  border-color: rgba(192, 132, 252, 0.45);
+  box-shadow: 0 26px 64px -14px rgba(139, 92, 246, 0.36), inset 0 1px 0 0 rgba(255, 255, 255, 0.15);
 }
 
 .nc-holo-card {
-  background: linear-gradient(135deg, rgba(139, 92, 246, 0.28) 0%, rgba(17, 24, 52, 0.94) 45%, rgba(6, 182, 212, 0.22) 100%);
-  border: 1px solid rgba(167, 139, 250, 0.35);
-  box-shadow: 0 24px 60px -15px rgba(139, 92, 246, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.32) 0%, rgba(17, 24, 52, 0.94) 45%, rgba(6, 182, 212, 0.24) 100%);
+  border: 1px solid rgba(167, 139, 250, 0.4);
+  box-shadow: 0 24px 60px -15px rgba(139, 92, 246, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
+}
+
+.nc-holo-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 30px 70px -14px rgba(139, 92, 246, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 
 .nc-input {
@@ -55,12 +71,20 @@
 }
 
 .nc-btn-primary {
-  @apply relative inline-flex min-h-[42px] items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-violet-600 via-fuchsia-600 to-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition duration-200 hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50;
+  @apply relative inline-flex min-h-[42px] items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-violet-600 via-fuchsia-600 to-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.015] hover:brightness-110 active:translate-y-0 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50;
   box-shadow: 0 10px 28px -8px rgba(139, 92, 246, 0.65);
 }
 
+.nc-btn-primary:hover:not(:disabled) {
+  box-shadow: 0 14px 36px -6px rgba(168, 85, 247, 0.8), 0 0 18px rgba(59, 130, 246, 0.35);
+}
+
 .nc-btn-secondary {
-  @apply inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-4 py-2.5 text-sm font-semibold text-slate-100 backdrop-blur-md transition duration-200 hover:-translate-y-0.5 hover:border-violet-400/50 hover:bg-white/[0.08] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50;
+  @apply inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-4 py-2.5 text-sm font-semibold text-slate-100 backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-violet-400/60 hover:bg-violet-500/10 hover:text-white active:translate-y-0 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50;
+}
+
+.nc-btn-secondary:hover:not(:disabled) {
+  box-shadow: 0 10px 24px -10px rgba(139, 92, 246, 0.45);
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -85,7 +109,7 @@
   position: absolute;
   inset: 0;
   width: 45%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.12), transparent);
-  animation: shimmerSlide 4.5s infinite ease-in-out;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.14), transparent);
+  animation: shimmerSlide 4.2s infinite ease-in-out;
   pointer-events: none;
 }

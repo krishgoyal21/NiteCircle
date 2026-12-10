@@ -14,14 +14,14 @@ from .base import (
 class SandboxOTPProvider(OTPProvider):
     """Clearly labeled sandbox OTP provider. Never claims live SMS/email gateway delivery."""
 
-    def send_otp(self, identifier: str, channel: str, code: str) -> OTPDispatchResult:
+    def send_otp(self, identifier: str, channel: str, code: str, purpose: str = "signup") -> OTPDispatchResult:
         return OTPDispatchResult(
             success=True,
-            provider_name="sandbox_otp_gateway",
+            provider_name="dev_otp_fallback",
             is_sandbox=True,
             message=(
-                f"[SANDBOX OTP] Simulated {channel.upper()} OTP dispatched to {identifier}. "
-                "Live SMS/Email provider integration pending vendor selection."
+                f"SMTP is not configured yet—use the local verification code below for {identifier}. "
+                "Set SMTP_HOST, SMTP_USER, and SMTP_PASS in environment variables to deliver real emails."
             ),
             sandbox_preview_code=code,
         )

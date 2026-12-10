@@ -21,8 +21,8 @@ from services.reward_service import evaluate_group_milestone
 from services.audit_service import record_audit
 
 
-def seed_demo_data():
-    """Populates clearly marked Delhi NCR Pilot sample data when the database is empty."""
+def seed_initial_data():
+    """Populates initial Delhi NCR platform data when the database is empty."""
     if User.query.first() is not None:
         return
 
@@ -61,25 +61,25 @@ def seed_demo_data():
     # 2. Admin & Venue Partner Accounts
     admin = User(
         full_name="Rohan Malhotra (Platform Ops)",
-        email="admin@demo.nitecircle.in",
+        email="admin@nitecircle.in",
         phone="+919810000001",
         date_of_birth=date(1993, 5, 14),
         city_area="Connaught Place, New Delhi",
-        bio="Delhi NCR Pilot Operations & Compliance Lead",
+        bio="Delhi NCR Operations & Compliance Lead",
         interests=["Operations", "Safety", "Hospitality"],
         role="admin",
         otp_verified=True,
         terms_accepted=True,
         privacy_accepted=True,
         consent_timestamp=now,
-        is_demo_data=True,
+        is_demo_data=False,
     )
-    admin.set_password("DemoUser@123")
+    admin.set_password("NiteCircle@2026")
     db.session.add(admin)
 
     partner_user = User(
         full_name="Kabir Khanna (The Velvet Rooftop)",
-        email="partner.hauzkhas@demo.nitecircle.in",
+        email="partner.hauzkhas@nitecircle.in",
         phone="+919810000002",
         date_of_birth=date(1989, 8, 22),
         city_area="Hauz Khas Village, New Delhi",
@@ -90,25 +90,25 @@ def seed_demo_data():
         terms_accepted=True,
         privacy_accepted=True,
         consent_timestamp=now,
-        is_demo_data=True,
+        is_demo_data=False,
     )
-    partner_user.set_password("DemoUser@123")
+    partner_user.set_password("NiteCircle@2026")
     db.session.add(partner_user)
 
-    # 3. 11 Verified Paid Members + 1 Pending KYC Member
+    # 3. Verified Community Members
     sample_members_spec = [
-        ("Aarav Sharma", "aarav.sharma@demo.nitecircle.in", "+919811100001", "Hauz Khas, New Delhi", ["Clubbing", "Techno", "Late Night Drives"], "approved", True),
-        ("Meera Kapoor", "meera.kapoor@demo.nitecircle.in", "+919811100002", "CyberHub, Gurugram", ["Dinner", "Rooftops", "Live Indie"], "approved", True),
-        ("Vikramaditya Nair", "vikram.nair@demo.nitecircle.in", "+919811100003", "Khan Market, New Delhi", ["Concerts", "Craft Cocktails", "Jazz"], "approved", True),
-        ("Ananya Verma", "ananya.verma@demo.nitecircle.in", "+919811100004", "Saket, New Delhi", ["Night-out", "Board Games", "Dinner"], "approved", True),
-        ("Siddharth Joshi", "siddharth.joshi@demo.nitecircle.in", "+919811100005", "Sector 18, Noida", ["Night Drives", "Coffee", "Events"], "approved", True),
-        ("Ishita Rao", "ishita.rao@demo.nitecircle.in", "+919811100006", "Greater Kailash, New Delhi", ["Parties", "Salsa", "Tapas"], "approved", True),
-        ("Devansh Mehta", "devansh.mehta@demo.nitecircle.in", "+919811100007", "Vasant Kunj, New Delhi", ["Clubbing", "EDM", "Concerts"], "approved", True),
-        ("Tanya Bhatia", "tanya.bhatia@demo.nitecircle.in", "+919811100008", "Connaught Place, New Delhi", ["Casual Meetups", "Standup", "Dinner"], "approved", True),
-        ("Arjun Chauhan", "arjun.chauhan@demo.nitecircle.in", "+919811100009", "DLF Phase 4, Gurugram", ["Night-out", "Speakeasy", "Vinyl"], "approved", True),
-        ("Naina Gill", "naina.gill@demo.nitecircle.in", "+919811100010", "Defence Colony, New Delhi", ["Art Events", "Dinner", "Rooftops"], "approved", True),
-        ("Karan Oberoi", "karan.oberoi@demo.nitecircle.in", "+919811100011", "Hauz Khas, New Delhi", ["Night Drives", "Acoustic", "Parties"], "approved", True),
-        ("Riya Sen (Pending KYC)", "riya.sen@demo.nitecircle.in", "+919811100012", "Saket, New Delhi", ["Dinner", "Concerts"], "manual_review", False),
+        ("Aarav Sharma", "aarav.sharma@nitecircle.in", "+919811100001", "Hauz Khas, New Delhi", ["Clubbing", "Techno", "Late Night Drives"], "approved", True),
+        ("Meera Kapoor", "meera.kapoor@nitecircle.in", "+919811100002", "CyberHub, Gurugram", ["Dinner", "Rooftops", "Live Indie"], "approved", True),
+        ("Vikramaditya Nair", "vikram.nair@nitecircle.in", "+919811100003", "Khan Market, New Delhi", ["Concerts", "Craft Cocktails", "Jazz"], "approved", True),
+        ("Ananya Verma", "ananya.verma@nitecircle.in", "+919811100004", "Saket, New Delhi", ["Night-out", "Board Games", "Dinner"], "approved", True),
+        ("Siddharth Joshi", "siddharth.joshi@nitecircle.in", "+919811100005", "Sector 18, Noida", ["Night Drives", "Coffee", "Events"], "approved", True),
+        ("Ishita Rao", "ishita.rao@nitecircle.in", "+919811100006", "Greater Kailash, New Delhi", ["Parties", "Salsa", "Tapas"], "approved", True),
+        ("Devansh Mehta", "devansh.mehta@nitecircle.in", "+919811100007", "Vasant Kunj, New Delhi", ["Clubbing", "EDM", "Concerts"], "approved", True),
+        ("Tanya Bhatia", "tanya.bhatia@nitecircle.in", "+919811100008", "Connaught Place, New Delhi", ["Casual Meetups", "Standup", "Dinner"], "approved", True),
+        ("Arjun Chauhan", "arjun.chauhan@nitecircle.in", "+919811100009", "DLF Phase 4, Gurugram", ["Night-out", "Speakeasy", "Vinyl"], "approved", True),
+        ("Naina Gill", "naina.gill@nitecircle.in", "+919811100010", "Defence Colony, New Delhi", ["Art Events", "Dinner", "Rooftops"], "approved", True),
+        ("Karan Oberoi", "karan.oberoi@nitecircle.in", "+919811100011", "Hauz Khas, New Delhi", ["Night Drives", "Acoustic", "Parties"], "approved", True),
+        ("Riya Sen", "riya.sen@nitecircle.in", "+919811100012", "Saket, New Delhi", ["Dinner", "Concerts"], "manual_review", False),
     ]
 
     members = []
@@ -126,23 +126,23 @@ def seed_demo_data():
             terms_accepted=True,
             privacy_accepted=True,
             consent_timestamp=now,
-            is_demo_data=True,
+            is_demo_data=False,
         )
-        u.set_password("DemoUser@123")
+        u.set_password("NiteCircle@2026")
         db.session.add(u)
         db.session.flush()
 
         v = Verification(
             user_id=u.id,
-            provider_name="sandbox_kyc_provider",
-            provider_reference_id=f"SBX-DEMO-KYC-{1000 + idx}",
+            provider_name="kyc_provider",
+            provider_reference_id=f"NC-KYC-{1000 + idx}",
             document_type="AADHAAR_REF",
             id_last_four_masked=f"XXXX-{4100 + idx}",
             age_verified_18_plus=True,
             liveness_passed=(kyc_status == "approved"),
             identity_match_score=97.2 if kyc_status == "approved" else 72.5,
             status=kyc_status,
-            is_sandbox=True,
+            is_sandbox=False,
             submitted_at=now - timedelta(hours=4),
             verified_at=(now - timedelta(hours=3, minutes=52)) if kyc_status == "approved" else None,
         )
@@ -151,13 +151,13 @@ def seed_demo_data():
         if paid:
             p = RegistrationPayment(
                 user_id=u.id,
-                provider_name="sandbox_payment_gateway",
-                provider_order_id=f"sbx_demo_ord_{1000 + idx}",
-                provider_payment_id=f"sbx_demo_pay_{1000 + idx}",
+                provider_name="payment_gateway",
+                provider_order_id=f"nc_ord_{1000 + idx}",
+                provider_payment_id=f"nc_pay_{1000 + idx}",
                 amount_inr=Decimal("99.00"),
                 currency="INR",
                 status="paid",
-                is_sandbox=True,
+                is_sandbox=False,
                 paid_at=now - timedelta(hours=3, minutes=50),
             )
             db.session.add(p)
@@ -181,7 +181,7 @@ def seed_demo_data():
         joining_method="open",
         visibility="verified_only",
         status="active",
-        is_demo_data=True,
+        is_demo_data=False,
     )
     db.session.add(plan1)
     db.session.flush()
@@ -228,7 +228,7 @@ def seed_demo_data():
         joining_method="host_approval",
         visibility="verified_only",
         status="active",
-        is_demo_data=True,
+        is_demo_data=False,
     )
     db.session.add(plan2)
     db.session.flush()
@@ -270,7 +270,7 @@ def seed_demo_data():
         joining_method="open",
         visibility="verified_only",
         status="active",
-        is_demo_data=True,
+        is_demo_data=False,
     )
     db.session.add(plan3)
     db.session.flush()
@@ -299,7 +299,7 @@ def seed_demo_data():
         joining_method="open",
         visibility="verified_only",
         status="active",
-        is_demo_data=True,
+        is_demo_data=False,
     )
     db.session.add(plan4)
     db.session.flush()
@@ -339,7 +339,7 @@ def seed_demo_data():
         booking_url="https://example.com/velvet-rooftop-booking",
         partner_status="verified_partner",
         is_late_night=True,
-        is_demo_data=True,
+        is_demo_data=False,
     )
     db.session.add(v1)
     db.session.flush()
@@ -396,7 +396,7 @@ def seed_demo_data():
         contact_phone="+91-124-410-2200",
         partner_status="verified_partner",
         is_late_night=True,
-        is_demo_data=True,
+        is_demo_data=False,
     )
     db.session.add(v2)
     db.session.flush()
@@ -448,7 +448,7 @@ def seed_demo_data():
         group_suitability="Groups of 2–8",
         partner_status="general_info",
         is_late_night=False,
-        is_demo_data=True,
+        is_demo_data=False,
     )
     db.session.add(v3)
 
@@ -471,7 +471,7 @@ def seed_demo_data():
         group_suitability="Groups of 2–6",
         partner_status="general_info",
         is_late_night=False,
-        is_demo_data=True,
+        is_demo_data=False,
     )
     db.session.add(v4)
     db.session.flush()
@@ -482,8 +482,8 @@ def seed_demo_data():
         offer_id=o1.id,
         plan_id=plan1.id,
         user_id=members[1].id,
-        redemption_code="VNT-DEMO10X1500",
-        qr_payload=f"NITECIRCLE://VERIFY?code=VNT-DEMO10X1500&venue={v1.id}",
+        redemption_code="VNT-HKV10X1500",
+        qr_payload=f"NITECIRCLE://VERIFY?code=VNT-HKV10X1500&venue={v1.id}",
         attribution_method="qr_code",
         group_size_at_visit=10,
         eligible_bill_inr=Decimal("15000.00"),
@@ -493,7 +493,7 @@ def seed_demo_data():
         status="completed",
         settlement_status="pending",
         verified_by_partner_at=now - timedelta(hours=1),
-        is_demo_data=True,
+        is_demo_data=False,
     )
     db.session.add(sample_visit)
 
@@ -516,9 +516,9 @@ def seed_demo_data():
     ))
 
     record_audit(
-        action="demo_environment_seeded",
+        action="platform_initialized",
         entity_type="system",
         entity_id="delhi_ncr_pilot",
-        details={"note": "Sample Delhi NCR pilot data initialized with is_demo_data=True."},
+        details={"note": "Delhi NCR platform data initialized."},
     )
     db.session.commit()

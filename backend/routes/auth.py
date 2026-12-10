@@ -41,6 +41,33 @@ def public_auth_config():
     })
 
 
+def _dispatch_otp_session(identifier: str, channel: str, purpose: str = "signup") -> dict:
+    code = f"{random.randint(100000, 999999)}"
+    provider = get_otp_provider(channel)
+    dispatch = provider.send_otp(identifier, channel, code, purpose=purpose)
+
+    otp_row = OtpSession(
+        identifier=identifier,
+        channel=channel,
+        code_hash=generate_password_hash(code),
+        provider_name=dispatch.provider_name,
+        is_sandbox=dispatch.is_sandbox,
+        expires_at=datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(minutes=10),
+    )
+    db.session.add(otp_row)
+    db.session.commit()
+
+    resp = {
+        "sent": dispatch.success,
+        "provider_name": dispatch.provider_name,
+        "is_sandbox": dispatch.is_sandbox,
+        "message": dispatch.message,
+    }
+    if dispatch.is_sandbox and dispatch.sandbox_preview_code:
+        resp["sandbox_otp_preview"] = dispatch.sandbox_preview_code
+    return resp
+
+
 @auth_bp.route("/register", methods=["POST"])
 def register():
     ip = request.remote_addr or "unknown"
@@ -108,10 +135,12 @@ def register():
     )
     db.session.commit()
 
+    otp_delivery = _dispatch_otp_session(email, "email", purpose="signup")
     token = issue_access_token(user)
     return jsonify({
         "token": token,
         "user": user.to_self_dict(),
+        "otp_delivery": otp_delivery,
         "next_step": "otp_verification",
     }), 201
 
@@ -120,36 +149,16 @@ def register():
 def send_otp():
     data = request.get_json(silent=True) or {}
     identifier = (data.get("identifier") or "").strip().lower()
-    channel = (data.get("channel") or "sms").strip().lower()
+    channel = (data.get("channel") or "email").strip().lower()
     if not identifier or channel not in {"sms", "email"}:
-        return jsonify({"error": "Valid identifier and channel (sms or email) required."}), 400
+        return jsonify({"error": "Valid identifier and channel (email or sms) required."}), 400
 
     if not check_rate_limit(f"otp:{identifier}", 8, 300):
         return jsonify({"error": "OTP rate limit exceeded. Wait a few minutes."}), 429
 
-    code = f"{random.randint(100000, 999999)}"
-    provider = get_otp_provider()
-    dispatch = provider.send_otp(identifier, channel, code)
-
-    otp_row = OtpSession(
-        identifier=identifier,
-        channel=channel,
-        code_hash=generate_password_hash(code),
-        provider_name=dispatch.provider_name,
-        is_sandbox=dispatch.is_sandbox,
-        expires_at=datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(minutes=10),
-    )
-    db.session.add(otp_row)
-    db.session.commit()
-
-    resp = {
-        "sent": dispatch.success,
-        "provider_name": dispatch.provider_name,
-        "is_sandbox": dispatch.is_sandbox,
-        "message": dispatch.message,
-    }
-    if dispatch.is_sandbox and dispatch.sandbox_preview_code:
-        resp["sandbox_otp_preview"] = dispatch.sandbox_preview_code
+    resp = _dispatch_otp_session(identifier, channel, purpose="signup")
+    if not resp["sent"]:
+        return jsonify({"error": resp["message"], **resp}), 502
     return jsonify(resp)
 
 
@@ -226,6 +235,81 @@ def login():
         "token": token,
         "user": user.to_self_dict(),
     })
+
+
+@auth_bp.route("/forgot-password", methods=["POST"])
+def forgot_password():
+    data = request.get_json(silent=True) or {}
+    email = (data.get("email") or "").strip().lower()
+    if not email:
+        return jsonify({"error": "Registered email address is required."}), 400
+
+    if not check_rate_limit(f"pwd_reset:{email}", 6, 300):
+        return jsonify({"error": "Too many reset requests. Wait a few minutes."}), 429
+
+    user = User.query.filter_by(email=email).first()
+    if not user:
+        return jsonify({"error": "No account found with this email address."}), 404
+    if user.account_status in {"deleted", "suspended"}:
+        return jsonify({"error": "This account cannot reset password. Contact support."}), 403
+
+    resp = _dispatch_otp_session(email, "password_reset", purpose="password_reset")
+    if not resp["sent"]:
+        return jsonify({"error": resp["message"], **resp}), 502
+    return jsonify(resp)
+
+
+@auth_bp.route("/reset-password", methods=["POST"])
+def reset_password():
+    data = request.get_json(silent=True) or {}
+    email = (data.get("email") or "").strip().lower()
+    code = (data.get("code") or "").strip()
+    new_password = data.get("new_password") or ""
+
+    if not email or not code or len(new_password) < 6:
+        return jsonify({"error": "Email, 6-digit OTP, and new password (min 6 characters) are required."}), 400
+
+    user = User.query.filter_by(email=email).first()
+    if not user:
+        return jsonify({"error": "Account not found."}), 404
+
+    session = (
+        OtpSession.query.filter_by(identifier=email, channel="password_reset", verified=False)
+        .order_by(OtpSession.created_at.desc())
+        .first()
+    )
+    if not session:
+        return jsonify({"error": "No pending password reset OTP found for this email."}), 404
+    if session.expires_at < datetime.now(timezone.utc).replace(tzinfo=None):
+        return jsonify({"error": "Reset OTP expired. Request a new code."}), 400
+    if session.attempts >= 5:
+        return jsonify({"error": "Maximum OTP attempts reached. Request a new code."}), 429
+
+    session.attempts += 1
+    if not check_password_hash(session.code_hash, code):
+        db.session.commit()
+        return jsonify({"error": "Invalid OTP code."}), 400
+
+    session.verified = True
+    user.set_password(new_password)
+    user.otp_verified = True
+    record_audit(
+        action="password_reset_completed",
+        entity_type="user",
+        entity_id=user.id,
+        actor_id=user.id,
+        actor_role=user.role,
+        details={"email": email},
+    )
+    notify_user(
+        user_id=user.id,
+        title="Password Updated",
+        body="Your NiteCircle password was reset via verified email OTP.",
+        kind="security",
+        link_path="/profile",
+    )
+    db.session.commit()
+    return jsonify({"reset": True, "message": "Password reset successfully. You can now sign in."})
 
 
 @auth_bp.route("/me", methods=["GET"])

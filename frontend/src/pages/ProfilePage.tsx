@@ -3,6 +3,7 @@ import { UserCheck, Shield, Trash2 } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { Badge } from "../components/Badge";
+import { ActionModal } from "../components/MotionPrimitives";
 
 export const ProfilePage: React.FC = () => {
   const { user, refreshUser } = useAuth();
@@ -13,6 +14,7 @@ export const ProfilePage: React.FC = () => {
   const [showInterests, setShowInterests] = useState(user?.privacy_settings?.show_interests ?? true);
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   const saveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -38,9 +40,11 @@ export const ProfilePage: React.FC = () => {
     }
   };
 
-  const requestDeletion = async () => {
-    const reason = window.prompt("Please confirm why you want to delete your account:");
-    if (!reason) return;
+  const requestDeletion = () => {
+    setDeleteOpen(true);
+  };
+
+  const confirmDeletion = async (reason: string) => {
     await apiRequest("/auth/account/delete-request", {
       method: "POST",
       body: JSON.stringify({ reason }),
@@ -137,6 +141,17 @@ export const ProfilePage: React.FC = () => {
           <Trash2 className="h-3.5 w-3.5" /> Request Account Deletion
         </button>
       </div>
+
+      <ActionModal
+        open={deleteOpen}
+        title="Request Account Deletion"
+        description="Please share a brief reason. Anonymized reward ledger audit records remain retained as required by law."
+        placeholder="Reason for leaving NiteCircle..."
+        confirmLabel="Submit Deletion Request"
+        danger
+        onClose={() => setDeleteOpen(false)}
+        onConfirm={confirmDeletion}
+      />
     </div>
   );
 };

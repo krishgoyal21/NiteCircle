@@ -16,7 +16,6 @@ import {
   LayoutDashboard,
   BadgeCheck,
   BarChart3,
-  Presentation,
   LogOut,
   Menu,
   X,
@@ -81,14 +80,14 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           { label: "BI", to: "/admin/analytics", icon: BarChart3 },
           { label: "People", to: "/plans", icon: Compass },
           { label: "Places", to: "/venues", icon: MapPin },
-          { label: "Demo", to: "/sponsor-demo", icon: Presentation },
+          { label: "Safety", to: "/safety", icon: ShieldAlert },
         ]
       : user?.role === "venue_partner"
       ? [
           { label: "Portal", to: "/partner", icon: LayoutDashboard },
           { label: "Places", to: "/venues", icon: MapPin },
           { label: "Safety", to: "/safety", icon: ShieldAlert },
-          { label: "Demo", to: "/sponsor-demo", icon: Presentation },
+          { label: "Profile", to: "/profile", icon: UserIcon },
         ]
       : user
       ? [
@@ -101,7 +100,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       : [
           { label: "People", to: "/plans", icon: Compass },
           { label: "Places", to: "/venues", icon: MapPin },
-          { label: "Demo", to: "/sponsor-demo", icon: Presentation },
+          { label: "Partner", to: "/become-partner", icon: Building2 },
           { label: "Safety", to: "/safety", icon: ShieldAlert },
           { label: "Sign In", to: "/login", icon: UserIcon },
         ];
@@ -132,7 +131,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           {user && (
             <Link
               to="/notifications"
-              className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-slate-200"
+              className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-slate-200 transition hover:border-violet-400/50"
               aria-label="Notifications"
             >
               <Bell className="h-4 w-4" />
@@ -143,15 +142,14 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               )}
             </Link>
           )}
-          <Link
-            to="/sponsor-demo"
-            className="rounded-lg border border-amber-400/40 bg-amber-500/10 px-2.5 py-1.5 text-xs font-semibold text-amber-200"
-          >
-            Demo
-          </Link>
+          {!user && (
+            <Link to="/register" className="nc-btn-primary min-h-[34px] px-3 py-1.5 text-xs">
+              Join (₹99)
+            </Link>
+          )}
           <button
             onClick={() => setMobileOpen(!mobileOpen)}
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-slate-200"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-slate-200 transition hover:border-violet-400/50"
             aria-label="Toggle Menu"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -185,14 +183,14 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             className="group flex items-center gap-2.5"
           >
             <motion.div
-              whileHover={{ rotate: 12, scale: 1.05 }}
+              whileHover={{ rotate: 12, scale: 1.06 }}
               className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 via-fuchsia-600 to-blue-600 shadow-glow"
             >
               <Sparkles className="h-5 w-5 text-white" />
             </motion.div>
             <div>
               <div className="text-base font-extrabold tracking-tight text-white">NiteCircle</div>
-              <LivePulse label="Delhi NCR Pilot" color="violet" />
+              <LivePulse label="Delhi NCR" color="violet" />
             </div>
           </Link>
           <button
@@ -213,8 +211,8 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 key={item.to}
                 to={item.to}
                 onClick={() => setMobileOpen(false)}
-                className={`relative flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
-                  active ? "text-white" : "text-slate-400 hover:text-slate-100"
+                className={`group relative flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all duration-200 ${
+                  active ? "text-white" : "text-slate-400 hover:translate-x-1 hover:text-slate-100"
                 }`}
               >
                 {active && (
@@ -225,7 +223,11 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                   />
                 )}
                 <span className="relative z-10 flex items-center gap-3">
-                  <Icon className={`h-4 w-4 ${active ? "text-violet-300" : "text-slate-500"}`} />
+                  <Icon
+                    className={`h-4 w-4 transition-transform duration-200 group-hover:scale-110 ${
+                      active ? "text-violet-300" : "text-slate-500 group-hover:text-violet-300"
+                    }`}
+                  />
                   {item.label}
                 </span>
                 {item.badge && item.badge > 0 ? (
@@ -237,20 +239,22 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             );
           })}
 
-          <div className="my-3 border-t border-white/10 pt-3">
-            <Link
-              to="/sponsor-demo"
-              onClick={() => setMobileOpen(false)}
-              className={`nc-shimmer relative flex items-center gap-3 overflow-hidden rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
-                location.pathname === "/sponsor-demo"
-                  ? "border border-amber-400/50 bg-amber-500/20 text-amber-200"
-                  : "border border-amber-500/20 bg-amber-500/5 text-amber-300 hover:bg-amber-500/15"
-              }`}
-            >
-              <Presentation className="h-4 w-4 shrink-0" />
-              Sponsor Demo Mode
-            </Link>
-          </div>
+          {user?.role !== "venue_partner" && user?.role !== "admin" && (
+            <div className="my-3 border-t border-white/10 pt-3">
+              <Link
+                to="/become-partner"
+                onClick={() => setMobileOpen(false)}
+                className={`group relative flex items-center gap-3 overflow-hidden rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
+                  location.pathname === "/become-partner"
+                    ? "border border-cyan-400/50 bg-cyan-500/20 text-cyan-200"
+                    : "border border-cyan-500/20 bg-cyan-500/5 text-cyan-300 hover:translate-x-1 hover:bg-cyan-500/15"
+                }`}
+              >
+                <Building2 className="h-4 w-4 shrink-0" />
+                Partner Your Venue
+              </Link>
+            </div>
+          )}
         </nav>
 
         <div className="border-t border-white/10 p-4">
@@ -311,8 +315,8 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         <footer className="border-t border-white/10 bg-[#050711]/80 px-4 py-4 text-xs text-slate-500 backdrop-blur-md sm:px-6">
           <div className="mx-auto flex max-w-7xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <span className="font-semibold text-slate-300">NiteCircle · Delhi NCR Pilot</span> —
-              Find People. Build Groups. Make Plans. Discover Places.
+              <span className="font-semibold text-slate-300">NiteCircle · Delhi NCR</span> — Find
+              People. Build Groups. Make Plans. Discover Places.
             </div>
             <div className="text-slate-400">
               Identity verification helps improve trust but does not guarantee another member&apos;s
@@ -335,7 +339,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               <Link
                 key={item.to}
                 to={item.to}
-                className={`flex min-w-[56px] flex-col items-center gap-0.5 rounded-xl px-2 py-1 text-[10px] font-semibold transition ${
+                className={`flex min-w-[56px] flex-col items-center gap-0.5 rounded-xl px-2 py-1 text-[10px] font-semibold transition active:scale-95 ${
                   active ? "text-violet-300" : "text-slate-400 hover:text-slate-200"
                 }`}
               >

@@ -23,6 +23,8 @@ import {
   AnimatedNumber,
   MilestoneRing,
   LivePulse,
+  StaggerGrid,
+  StaggerItem,
 } from "../components/MotionPrimitives";
 
 export const HomeDashboardPage: React.FC = () => {
@@ -294,11 +296,13 @@ export const HomeDashboardPage: React.FC = () => {
             See all plans →
           </Link>
         </div>
-        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+        <StaggerGrid className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {plans.slice(0, 3).map((plan) => (
-            <PlanCard key={plan.id} plan={plan} onJoin={handleJoin} joiningId={joiningId} />
+            <StaggerItem key={plan.id}>
+              <PlanCard plan={plan} onJoin={handleJoin} joiningId={joiningId} />
+            </StaggerItem>
           ))}
-        </div>
+        </StaggerGrid>
       </div>
 
       {/* Explore Places Preview */}
@@ -309,11 +313,13 @@ export const HomeDashboardPage: React.FC = () => {
             All venues →
           </Link>
         </div>
-        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+        <StaggerGrid className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {venues.slice(0, 3).map((v) => (
-            <VenueCard key={v.id} venue={v} />
+            <StaggerItem key={v.id}>
+              <VenueCard venue={v} />
+            </StaggerItem>
           ))}
-        </div>
+        </StaggerGrid>
       </div>
     </div>
   );
