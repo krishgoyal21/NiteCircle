@@ -4,6 +4,7 @@ import { Users, Award, Music, ShieldCheck } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { Venue } from "../types";
+import { compressImageToDataUrl } from "../utils/imageUpload";
 import { ActivationGateModal } from "../components/ActivationGateModal";
 
 const GROUP_CATEGORIES = [
@@ -50,6 +51,7 @@ export const CreatePlanPage: React.FC = () => {
     joining_method: "host_approval",
     access_preference: "mixed",
     visibility: "public",
+    cover_image_url: "",
     music_preferences: ["Bollywood", "EDM"] as string[],
     group_rules: "18+ verified community only. Be respectful, arrive on time, and confirm attendance in chat.",
     vibe: "Friendly & Social",
@@ -92,6 +94,7 @@ export const CreatePlanPage: React.FC = () => {
           joining_method: form.joining_method,
           access_preference: form.access_preference,
           visibility: form.visibility,
+          cover_image_url: form.cover_image_url,
           music_preferences: form.music_preferences,
           group_rules: form.group_rules,
           member_preferences: {
@@ -364,6 +367,38 @@ export const CreatePlanPage: React.FC = () => {
               placeholder="House rules for safety, split bills, dress code..."
               className="nc-input"
             />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="mb-1 block text-xs font-semibold text-[#A6A3AF]">
+              Group Cover Photograph (Optional)
+            </label>
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="nc-btn-secondary cursor-pointer py-2 text-xs">
+                Upload Group Photo
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    try {
+                      const compressed = await compressImageToDataUrl(file, 900, 0.78);
+                      setForm({ ...form, cover_image_url: compressed });
+                    } catch (err: any) {
+                      setError(err.message);
+                    }
+                  }}
+                />
+              </label>
+              <input
+                value={form.cover_image_url}
+                onChange={(e) => setForm({ ...form, cover_image_url: e.target.value })}
+                placeholder="Or paste an image URL..."
+                className="nc-input flex-1 text-xs"
+              />
+            </div>
           </div>
         </div>
 

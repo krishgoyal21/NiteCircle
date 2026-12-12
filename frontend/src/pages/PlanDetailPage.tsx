@@ -222,7 +222,19 @@ export const PlanDetailPage: React.FC = () => {
         </div>
       )}
 
-      <div className="nc-card-elevated p-6 sm:p-8">
+      <div className="nc-card-elevated overflow-hidden p-6 sm:p-8">
+        {plan.cover_image_url && (
+          <div className="-mx-6 -mt-6 mb-6 h-48 overflow-hidden sm:-mx-8 sm:-mt-8 sm:h-56">
+            <img
+              src={plan.cover_image_url}
+              alt={plan.title}
+              className="h-full w-full object-cover"
+              onError={(e) => {
+                (e.currentTarget as HTMLImageElement).style.display = "none";
+              }}
+            />
+          </div>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-2">
             <Badge variant="violet">{plan.activity_type}</Badge>

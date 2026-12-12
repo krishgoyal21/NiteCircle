@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import { openRazorpayCheckout } from "../utils/razorpay";
 import { Badge } from "../components/Badge";
 
 export const OtpVerifyPage: React.FC = () => {
@@ -350,19 +351,32 @@ export const PaymentPage: React.FC = () => {
     setError("");
     setLoading(true);
     try {
-      let currentOrder = order;
-      if (!currentOrder) {
-        const res = await apiRequest<{ payment: any }>("/auth/payment/order", {
-          method: "POST",
+      const res = await apiRequest<{ payment: any; razorpay_key_id?: string | null }>("/auth/payment/order", {
+        method: "POST",
+      });
+      const currentOrder = res.payment;
+      setOrder(currentOrder);
+
+      let verifyPayload: any = { provider_order_id: currentOrder.provider_order_id };
+      if (res.razorpay_key_id && !currentOrder.provider_order_id.startsWith("sbx_")) {
+        const rzpRes = await openRazorpayCheckout({
+          keyId: res.razorpay_key_id,
+          orderId: currentOrder.provider_order_id,
+          amountInr: currentOrder.amount_inr || 99,
+          userName: user?.full_name,
+          userEmail: user?.email,
+          userPhone: user?.phone,
         });
-        currentOrder = res.payment;
-        setOrder(currentOrder);
+        verifyPayload = {
+          provider_order_id: currentOrder.provider_order_id,
+          razorpay_payment_id: rzpRes.razorpay_payment_id,
+          razorpay_signature: rzpRes.razorpay_signature,
+        };
       }
+
       const verifyRes = await apiRequest<{ payment: any }>("/auth/payment/verify", {
         method: "POST",
-        body: JSON.stringify({
-          provider_order_id: currentOrder.provider_order_id,
-        }),
+        body: JSON.stringify(verifyPayload),
       });
       setOrder(verifyRes.payment);
       await refreshUser();
@@ -460,7 +474,10 @@ export const PaymentPage: React.FC = () => {
             </button>
 
             <div className="text-center text-[11px] text-slate-500">
-              Processed through configured payment provider adapter ({config?.providers?.payment || "configured"}).
+              Processed through configured payment provider adapter ({config?.providers?.payment || "configured"}).{" "}
+              <Link to="/terms" className="text-[#C084FC] underline">
+                Refund &amp; Cancellation Terms
+              </Link>
             </div>
           </div>
         )}

@@ -111,13 +111,17 @@ def register():
         city_area=(data.get("city_area") or "Hauz Khas, New Delhi").strip(),
         gender=(data.get("gender") or "").strip(),
         bio=(data.get("bio") or "").strip(),
+        avatar_url=(data.get("avatar_url") or "").strip(),
         interests=data.get("interests") or [],
         role="member",
         terms_accepted=True,
         privacy_accepted=True,
         consent_timestamp=datetime.now(timezone.utc).replace(tzinfo=None),
         device_fingerprint=(data.get("device_fingerprint") or "").strip(),
+        signup_ip=ip,
     )
+    if isinstance(data.get("nightlife_preferences"), dict):
+        user.nightlife_preferences = {**(user.nightlife_preferences or {}), **data["nightlife_preferences"]}
     user.set_password(password)
     db.session.add(user)
     db.session.flush()
@@ -229,6 +233,10 @@ def login():
         return jsonify({"error": "Your account is currently suspended. Contact support or submit an appeal."}), 403
     if user.account_status == "deleted":
         return jsonify({"error": "This account has been deleted."}), 403
+
+    user.last_login_ip = ip
+    user.last_login_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    db.session.commit()
 
     token = issue_access_token(user)
     return jsonify({
@@ -588,6 +596,45 @@ def verify_registration_payment():
         "payment": payment.to_dict(),
         "user": user.to_self_dict(),
     })
+
+
+@auth_bp.route("/payment/webhook", methods=["POST"])
+def razorpay_payment_webhook():
+    """Verifies Razorpay webhook X-Razorpay-Signature (HMAC-SHA256) and reconciles payment status."""
+    import hashlib
+    import hmac
+
+    webhook_secret = current_app.config.get("RAZORPAY_WEBHOOK_SECRET", "")
+    signature = request.headers.get("X-Razorpay-Signature", "")
+    raw_body = request.get_data() or b""
+
+    if not webhook_secret:
+        return jsonify({"error": "RAZORPAY_WEBHOOK_SECRET is not configured."}), 503
+
+    expected = hmac.new(webhook_secret.encode(), raw_body, hashlib.sha256).hexdigest()
+    if not signature or not hmac.compare_digest(expected, signature):
+        return jsonify({"error": "Invalid webhook signature."}), 400
+
+    payload = request.get_json(silent=True) or {}
+    event = payload.get("event", "")
+    entity = (payload.get("payload") or {}).get("payment", {}).get("entity", {})
+    order_id = entity.get("order_id")
+    payment_id = entity.get("id")
+
+    if order_id:
+        row = RegistrationPayment.query.filter_by(provider_order_id=order_id).first()
+        if row:
+            if event in {"payment.captured", "order.paid"}:
+                row.status = "paid"
+                row.provider_payment_id = payment_id or row.provider_payment_id
+                row.paid_at = datetime.now(timezone.utc).replace(tzinfo=None)
+            elif event == "payment.failed":
+                if row.status != "paid":
+                    row.status = "failed"
+                    row.provider_payment_id = payment_id or row.provider_payment_id
+            db.session.commit()
+
+    return jsonify({"received": True, "event": event})
 
 
 @auth_bp.route("/account/delete-request", methods=["POST"])

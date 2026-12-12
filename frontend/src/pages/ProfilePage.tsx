@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import { compressImageToDataUrl } from "../utils/imageUpload";
 import { Badge } from "../components/Badge";
 import { ActionModal } from "../components/MotionPrimitives";
 
@@ -26,6 +27,7 @@ export const ProfilePage: React.FC = () => {
   const [bio, setBio] = useState(user?.bio || "");
   const [cityArea, setCityArea] = useState(user?.city_area || "");
   const [gender, setGender] = useState(user?.gender || "");
+  const [avatarUrl, setAvatarUrl] = useState(user?.avatar_url || "");
   const [interestsText, setInterestsText] = useState((user?.interests || []).join(", "));
 
   // Privacy & Notification settings
@@ -72,6 +74,7 @@ export const ProfilePage: React.FC = () => {
           bio,
           city_area: cityArea,
           gender,
+          avatar_url: avatarUrl,
           interests: interestsText.split(",").map((s) => s.trim()).filter(Boolean),
           privacy_settings: {
             show_age: showAge,
@@ -124,19 +127,51 @@ export const ProfilePage: React.FC = () => {
     <div className="mx-auto max-w-4xl space-y-6">
       <div className="nc-card-elevated flex flex-wrap items-center justify-between gap-4 p-6">
         <div className="flex items-center gap-4">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#A855F7] to-[#EC4899] text-lg font-extrabold text-white">
-            {user?.full_name.slice(0, 2).toUpperCase()}
-          </div>
+          {avatarUrl || user?.avatar_url ? (
+            <img
+              src={avatarUrl || user?.avatar_url}
+              alt={user?.full_name}
+              className="h-14 w-14 rounded-2xl border border-[#A855F7]/40 object-cover"
+            />
+          ) : (
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#A855F7] to-[#EC4899] text-lg font-extrabold text-white">
+              {user?.full_name.slice(0, 2).toUpperCase()}
+            </div>
+          )}
           <div>
             <h1 className="text-xl font-extrabold text-white">{user?.full_name}</h1>
             <div className="text-xs text-[#A6A3AF]">
               {user?.email} · {user?.phone}
             </div>
-            <div className="mt-1.5 flex flex-wrap gap-2">
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
               <Badge variant={user?.is_eligible_member ? "verified" : "pending"} icon="shield">
                 {user?.verification_badge}
               </Badge>
               <Badge variant="neutral">Status: {user?.account_status}</Badge>
+              <label className="cursor-pointer rounded-lg border border-white/15 bg-[#111017] px-2.5 py-0.5 text-[11px] font-semibold text-[#C084FC] hover:border-[#A855F7]">
+                Upload Photo
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    try {
+                      const compressed = await compressImageToDataUrl(file, 320, 0.8);
+                      setAvatarUrl(compressed);
+                      await apiRequest("/auth/profile", {
+                        method: "PUT",
+                        body: JSON.stringify({ avatar_url: compressed }),
+                      });
+                      await refreshUser();
+                      setFeedback("Profile photo updated!");
+                    } catch (err: any) {
+                      setError(err.message);
+                    }
+                  }}
+                />
+              </label>
               <Link to="/onboarding" className="text-[11px] font-semibold text-[#C084FC] hover:underline">
                 Onboarding Wizard →
               </Link>

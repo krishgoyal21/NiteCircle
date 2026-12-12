@@ -44,9 +44,43 @@ def create_app(config_class=Config, seed_on_empty=True):
     app.register_blueprint(safety_bp)
     app.register_blueprint(admin_bp)
 
+    @app.after_request
+    def apply_security_headers(response):
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=(self)")
+        return response
+
     @app.route("/api/health", methods=["GET"])
     def health():
-        return jsonify({"status": "ok", "service": "nightgo-api", "pilot": "Delhi NCR"})
+        has_smtp = bool(
+            app.config.get("SMTP_HOST")
+            and app.config.get("SMTP_USER")
+            and app.config.get("SMTP_PASS")
+        )
+        has_rzp = bool(
+            app.config.get("RAZORPAY_KEY_ID")
+            and app.config.get("RAZORPAY_KEY_SECRET")
+        )
+        db_uri = app.config.get("SQLALCHEMY_DATABASE_URI", "")
+        if db_uri.startswith("mysql"):
+            db_kind = "tidb"
+        elif db_uri.startswith("postgresql"):
+            db_kind = "postgresql"
+        else:
+            db_kind = "sqlite"
+        return jsonify({
+            "status": "ok",
+            "service": "nightgo-api",
+            "pilot": "Delhi NCR",
+            "readiness": {
+                "database": db_kind,
+                "email_otp": "smtp_live" if has_smtp else "sandbox_dev",
+                "payments": "razorpay_configured" if has_rzp else "sandbox_test",
+                "kyc": app.config.get("KYC_PROVIDER", "sandbox"),
+            },
+        })
 
     if has_dist:
         @app.route("/", defaults={"path": ""})
@@ -86,25 +120,29 @@ def _ensure_schema_columns():
 
     inspector = inspect(db.engine)
     dialect = db.engine.dialect.name
-    json_type = "JSONB" if dialect == "postgresql" else "TEXT"
+    is_mysql = dialect == "mysql"
+    json_type = "JSONB" if dialect == "postgresql" else ("JSON" if is_mysql else "TEXT")
 
     migrations = {
         "users": [
-            ("nightlife_preferences", f"{json_type} DEFAULT '{{}}'"),
-            ("notification_settings", f"{json_type} DEFAULT '{{}}'"),
+            ("nightlife_preferences", "JSON NULL" if is_mysql else f"{json_type} DEFAULT '{{}}'"),
+            ("notification_settings", "JSON NULL" if is_mysql else f"{json_type} DEFAULT '{{}}'"),
+            ("signup_ip", "VARCHAR(64) DEFAULT ''"),
+            ("last_login_ip", "VARCHAR(64) DEFAULT ''"),
+            ("last_login_at", "DATETIME NULL" if is_mysql else "TIMESTAMP NULL"),
         ],
         "plans": [
             ("venue_id", "INTEGER"),
-            ("cover_image_url", "VARCHAR(500) DEFAULT ''"),
+            ("cover_image_url", "MEDIUMTEXT NULL" if is_mysql else "TEXT DEFAULT ''"),
             ("budget_per_person_inr", "INTEGER DEFAULT 1500 NOT NULL"),
-            ("music_preferences", f"{json_type} DEFAULT '[]'"),
-            ("group_rules", "TEXT DEFAULT ''"),
+            ("music_preferences", "JSON NULL" if is_mysql else f"{json_type} DEFAULT '[]'"),
+            ("group_rules", "TEXT NULL" if is_mysql else "TEXT DEFAULT ''"),
             ("access_preference", "VARCHAR(32) DEFAULT 'mixed' NOT NULL"),
             ("is_closed", "BOOLEAN DEFAULT FALSE NOT NULL"),
         ],
         "venues": [
             ("category", "VARCHAR(64) DEFAULT 'Lounges' NOT NULL"),
-            ("music_genres", f"{json_type} DEFAULT '[]'"),
+            ("music_genres", "JSON NULL" if is_mysql else f"{json_type} DEFAULT '[]'"),
             ("age_restriction", "VARCHAR(64) DEFAULT '21+'"),
             ("dress_code", "VARCHAR(120) DEFAULT 'Smart Casual'"),
             ("map_lat", "FLOAT"),

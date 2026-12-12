@@ -15,7 +15,7 @@ NIGHT GO is a social nightlife discovery, AI group-matching, and venue explorati
   - `services/matching_service.py`: Configurable AI compatibility engine (`location` 20%, `availability` 20%, `budget` 15%, `music` 15%, `venue` 10%, `social` 10%, `group_size` 10%) supporting both **Group-to-Person** and **Person-to-Group** matching without overriding host approval.
   - `services/reward_service.py`: Idempotent 10-member milestone snapshot & atomic ₹29.70 Shared Group Wallet ledger (`UserRewardClaim` DB uniqueness + retry reconciliation).
   - `providers/`: Clean abstract interfaces (`OTPProvider`, `KYCProvider`, `PaymentProvider`) supporting real **SMTP email OTP**, **Razorpay** (`RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET`), and clearly labeled sandbox adapters when credentials are not provided.
-- **Deployment (`api/index.py`, `vercel.json`)**: Ready for Vercel serverless deployment + managed PostgreSQL (`DATABASE_URL`).
+- **Deployment (`api/index.py`, `vercel.json`)**: Ready for Vercel serverless deployment + **TiDB Serverless / TiDB Cloud** (`mysql+pymysql://` with automatic TLS/SSL) or PostgreSQL (`DATABASE_URL`).
 
 ---
 
@@ -65,7 +65,9 @@ Default password for seeded accounts: `NightGo@2026`
 
 Without these environment variables set, NIGHT GO automatically runs honest, clearly labeled sandbox/dev adapters (never claiming real charges or external KYC verification):
 
-1. **`DATABASE_URL`**: Managed PostgreSQL URI (e.g. Neon, Supabase Postgres, RDS) for persistent multi-instance storage.
+1. **`DATABASE_URL` or TiDB Cloud Variables (`TIDB_HOST`, `TIDB_USER`, `TIDB_PASSWORD`, `TIDB_DB_NAME`)**:
+   - **TiDB Serverless / TiDB Cloud (recommended)**: Set `DATABASE_URL=mysql+pymysql://<USER>:<PASSWORD>@<HOST>:4000/<DB>` (or set the individual `TIDB_*` variables). Automatic TLS/SSL (`certifi`) and `pool_recycle=280` are built into `backend/config.py`.
+   - **PostgreSQL**: Set `DATABASE_URL=postgresql://...`.
 2. **`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`**: Required to send real signup & password-reset OTP emails.
 3. **`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`**: Required for live/test Razorpay checkout & HMAC signature verification on the ₹99 one-time participation fee.
 4. **SMS OTP / Aadhaar KYC / Selfie Liveness Provider**: Swap in your production Indian SMS/KYC vendor inside `backend/providers/`.

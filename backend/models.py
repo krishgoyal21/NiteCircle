@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from decimal import Decimal
 import uuid
+from sqlalchemy.dialects.mysql import MEDIUMTEXT
 from werkzeug.security import generate_password_hash, check_password_hash
 from extensions import db
 
@@ -27,7 +28,7 @@ class User(db.Model):
     bio = db.Column(db.Text, default="")
     city_area = db.Column(db.String(80), default="Hauz Khas, New Delhi")
     gender = db.Column(db.String(40), default="")
-    avatar_url = db.Column(db.String(500), default="")
+    avatar_url = db.Column(db.Text().with_variant(MEDIUMTEXT(), "mysql"), default="")
     interests = db.Column(db.JSON, default=list)
     preferences = db.Column(db.JSON, default=dict)
     nightlife_preferences = db.Column(
@@ -74,8 +75,11 @@ class User(db.Model):
         },
     )
 
-    # Risk / Anti-fraud signals
+    # Risk / Anti-fraud & Session signals
     device_fingerprint = db.Column(db.String(128), default="")
+    signup_ip = db.Column(db.String(64), default="")
+    last_login_ip = db.Column(db.String(64), default="")
+    last_login_at = db.Column(db.DateTime, nullable=True)
     risk_score = db.Column(db.Integer, default=0, nullable=False)
     risk_signals = db.Column(db.JSON, default=list)
     is_flagged = db.Column(db.Boolean, default=False, nullable=False)
@@ -174,12 +178,16 @@ class User(db.Model):
         }
 
     def to_admin_dict(self):
-        """Admin operational view (shows verification status & risk, never raw gov doc images)."""
+        """Admin operational view (shows verification status, session metadata & risk, never raw gov doc images)."""
         return {
             **self.to_self_dict(),
             "risk_score": self.risk_score,
             "risk_signals": self.risk_signals or [],
             "is_flagged": self.is_flagged,
+            "signup_ip": self.signup_ip,
+            "last_login_ip": self.last_login_ip,
+            "last_login_at": self.last_login_at.isoformat() if self.last_login_at else None,
+            "device_fingerprint": self.device_fingerprint,
             "verification": self.verification.to_admin_dict() if self.verification else None,
             "latest_payment": self.payments[0].to_dict() if self.payments else None,
         }
@@ -307,7 +315,7 @@ class Plan(db.Model):
     title = db.Column(db.String(160), nullable=False)
     activity_type = db.Column(db.String(64), nullable=False, index=True)
     description = db.Column(db.Text, nullable=False)
-    cover_image_url = db.Column(db.String(500), default="")
+    cover_image_url = db.Column(db.Text().with_variant(MEDIUMTEXT(), "mysql"), default="")
     event_date = db.Column(db.String(20), nullable=False, index=True)  # YYYY-MM-DD
     start_time = db.Column(db.String(20), nullable=False)  # HH:MM
     meeting_area = db.Column(db.String(120), nullable=False, index=True)

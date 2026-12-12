@@ -75,9 +75,17 @@ export const MemberProfilePage: React.FC = () => {
       <div className="nc-card-elevated p-6 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-center gap-4">
-            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#A855F7] to-[#EC4899] text-xl font-extrabold text-white">
-              {member.full_name.slice(0, 2).toUpperCase()}
-            </div>
+            {member.avatar_url ? (
+              <img
+                src={member.avatar_url}
+                alt={member.full_name}
+                className="h-16 w-16 shrink-0 rounded-2xl border border-[#A855F7]/40 object-cover"
+              />
+            ) : (
+              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#A855F7] to-[#EC4899] text-xl font-extrabold text-white">
+                {member.full_name.slice(0, 2).toUpperCase()}
+              </div>
+            )}
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-2xl font-extrabold text-white">{member.full_name}</h1>

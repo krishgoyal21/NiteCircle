@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import { openRazorpayCheckout } from "../utils/razorpay";
 import { Badge } from "./Badge";
 
 export const ActivationGateModal: React.FC<{
@@ -63,14 +64,31 @@ export const ActivationGateModal: React.FC<{
     setError("");
     setLoading(true);
     try {
-      const ord = await apiRequest<{ payment: any }>("/auth/payment/order", {
-        method: "POST",
-      });
+      const ord = await apiRequest<{ payment: any; razorpay_key_id?: string | null }>(
+        "/auth/payment/order",
+        { method: "POST" }
+      );
+      let verifyBody: any = {
+        provider_order_id: ord.payment.provider_order_id,
+      };
+      if (ord.razorpay_key_id && !ord.payment.provider_order_id.startsWith("sbx_")) {
+        const rzpRes = await openRazorpayCheckout({
+          keyId: ord.razorpay_key_id,
+          orderId: ord.payment.provider_order_id,
+          amountInr: ord.payment.amount_inr || 99,
+          userName: user?.full_name,
+          userEmail: user?.email,
+          userPhone: user?.phone,
+        });
+        verifyBody = {
+          provider_order_id: ord.payment.provider_order_id,
+          razorpay_payment_id: rzpRes.razorpay_payment_id,
+          razorpay_signature: rzpRes.razorpay_signature,
+        };
+      }
       await apiRequest("/auth/payment/verify", {
         method: "POST",
-        body: JSON.stringify({
-          provider_order_id: ord.payment.provider_order_id,
-        }),
+        body: JSON.stringify(verifyBody),
       });
       await refreshUser();
       await onActivated();

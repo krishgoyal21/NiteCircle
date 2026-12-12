@@ -8,8 +8,32 @@ import { PlanCard } from "../components/PlanCard";
 import { ActivationGateModal } from "../components/ActivationGateModal";
 import { StaggerGrid, StaggerItem, CardSkeletonGrid } from "../components/MotionPrimitives";
 
-const ACTIVITIES = ["", "Clubbing", "Night-out", "Dinner", "Parties", "Night drives", "Concerts", "Events", "Casual meetups"];
-const AREAS = ["", "Hauz Khas", "CyberHub", "Connaught Place", "Khan Market", "Saket", "Noida"];
+const ACTIVITIES = [
+  "",
+  "Club Night",
+  "Pub Night",
+  "Lounge Meetup",
+  "Rooftop Party",
+  "Live Music",
+  "Other Social Meetup",
+  "Clubbing",
+  "Dinner",
+  "Night drives",
+];
+const AREAS = [
+  "",
+  "Hauz Khas",
+  "Connaught Place",
+  "Aerocity",
+  "Saket",
+  "Greater Kailash",
+  "Dwarka",
+  "Cyber Hub",
+  "Sector 29",
+  "Noida",
+  "Greater Noida",
+];
+const MUSIC_OPTIONS = ["", "Bollywood", "EDM", "Punjabi", "Hip-hop", "Techno", "Live music"];
 
 export const FindPeoplePage: React.FC = () => {
   const { user } = useAuth();
@@ -28,6 +52,10 @@ export const FindPeoplePage: React.FC = () => {
     area: "",
     date: "",
     time: "",
+    time_window: "",
+    music: "",
+    budget_max: "",
+    access_preference: "",
     group_size: "",
     interest: "",
   });
@@ -58,7 +86,17 @@ export const FindPeoplePage: React.FC = () => {
 
   useEffect(() => {
     fetchPlans();
-  }, [filters.activity, filters.area, filters.date, filters.time, filters.group_size]);
+  }, [
+    filters.activity,
+    filters.area,
+    filters.date,
+    filters.time,
+    filters.time_window,
+    filters.music,
+    filters.budget_max,
+    filters.access_preference,
+    filters.group_size,
+  ]);
 
   const executeJoin = async (planId: number) => {
     setFeedback("");
@@ -162,29 +200,73 @@ export const FindPeoplePage: React.FC = () => {
           />
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-3">
+          <select
+            value={filters.time_window}
+            onChange={(e) => setFilters({ ...filters, time_window: e.target.value })}
+            className="nc-input w-36"
+          >
+            <option value="">All Upcoming</option>
+            <option value="tonight">Tonight</option>
+            <option value="tomorrow">Tomorrow</option>
+            <option value="weekend">This Weekend</option>
+          </select>
+          <select
+            value={filters.music}
+            onChange={(e) => setFilters({ ...filters, music: e.target.value })}
+            className="nc-input w-40"
+          >
+            {MUSIC_OPTIONS.map((m) => (
+              <option key={m} value={m}>
+                {m || "All Music Vibes"}
+              </option>
+            ))}
+          </select>
+          <select
+            value={filters.budget_max}
+            onChange={(e) => setFilters({ ...filters, budget_max: e.target.value })}
+            className="nc-input w-40"
+          >
+            <option value="">Any Budget</option>
+            <option value="1500">Under ₹1,500</option>
+            <option value="2500">Under ₹2,500</option>
+            <option value="4000">Under ₹4,000</option>
+          </select>
+          <select
+            value={filters.access_preference}
+            onChange={(e) => setFilters({ ...filters, access_preference: e.target.value })}
+            className="nc-input w-40"
+          >
+            <option value="">All Access Types</option>
+            <option value="mixed">Mixed Group</option>
+            <option value="women_only">Women-Only</option>
+            <option value="men_only">Men-Only</option>
+          </select>
           <input
             value={filters.interest}
             onChange={(e) => setFilters({ ...filters, interest: e.target.value })}
-            placeholder="Filter by interest (e.g. Jazz, Techno, Coffee)"
-            className="nc-input max-w-xs"
-          />
-          <input
-            type="number"
-            min={2}
-            max={25}
-            value={filters.group_size}
-            onChange={(e) => setFilters({ ...filters, group_size: e.target.value })}
-            placeholder="Min capacity"
-            className="nc-input w-36"
+            placeholder="Interest (Techno, Jazz...)"
+            className="nc-input w-44"
           />
           <button onClick={fetchPlans} className="nc-btn-secondary py-2 text-xs">
             Apply Search
           </button>
           <button
             onClick={() =>
-              setFilters({ q: "", activity: "", area: "", date: "", time: "", group_size: "", interest: "" })
+              setFilters({
+                q: "",
+                activity: "",
+                area: "",
+                date: "",
+                time: "",
+                time_window: "",
+                music: "",
+                budget_max: "",
+                access_preference: "",
+                group_size: "",
+                interest: "",
+              })
             }
-            className="text-xs text-slate-400 hover:text-white"
+            className="text-xs text-[#A6A3AF] hover:text-white"
           >
             Reset
           </button>

@@ -37,6 +37,7 @@ type AdminTab =
 export const AdminDashboardPage: React.FC = () => {
   const [tab, setTab] = useState<AdminTab>("overview");
   const [overview, setOverview] = useState<any>(null);
+  const [readiness, setReadiness] = useState<any>(null);
   const [users, setUsers] = useState<any[]>([]);
   const [verifs, setVerifs] = useState<any[]>([]);
   const [payments, setPayments] = useState<any[]>([]);
@@ -66,8 +67,12 @@ export const AdminDashboardPage: React.FC = () => {
     setError("");
     try {
       if (activeTab === "overview") {
-        const res = await apiRequest<any>("/admin/overview");
+        const [res, hRes] = await Promise.all([
+          apiRequest<any>("/admin/overview"),
+          apiRequest<any>("/health").catch(() => null),
+        ]);
         setOverview(res.overview);
+        if (hRes?.readiness) setReadiness(hRes.readiness);
       } else if (activeTab === "users") {
         const res = await apiRequest<any>(`/admin/users?q=${encodeURIComponent(userSearch)}`);
         setUsers(res.users || []);
@@ -255,26 +260,51 @@ export const AdminDashboardPage: React.FC = () => {
 
       {/* Overview */}
       {tab === "overview" && overview && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            ["Total Registrations", overview.total_registrations],
-            ["Paid Registrations (₹99)", overview.paid_registrations],
-            ["Approved / Pending / Rejected KYC", `${overview.approved_accounts} / ${overview.pending_verifications} / ${overview.rejected_verifications}`],
-            ["Active Groups (Approaching 10)", `${overview.active_groups} (${overview.groups_approaching_ten} near 10)`],
-            ["Completed 10-Member Milestones", overview.completed_milestones],
-            ["Total Rewards Credited", `₹${overview.total_rewards_credited_inr.toFixed(2)}`],
-            ["Outstanding Reward Liabilities", `₹${overview.reward_liabilities_inr.toFixed(2)}`],
-            ["Verified Venue Partners", overview.venue_partners],
-            ["Attributed Venue Visits", overview.attributed_visits],
-            ["Registration Gross Revenue", `₹${overview.registration_revenue_inr.toFixed(2)}`],
-            ["Venue Commission Earned", `₹${overview.venue_commission_inr.toFixed(2)}`],
-            ["Open Reports / Tickets", `${overview.open_reports} reports · ${overview.open_tickets} tickets`],
-          ].map(([label, val]) => (
-            <div key={String(label)} className="nc-card p-5">
-              <div className="text-xs text-slate-400">{label}</div>
-              <div className="mt-2 text-2xl font-extrabold text-white">{val}</div>
+        <div className="space-y-4">
+          {readiness && (
+            <div className="nc-card flex flex-wrap items-center justify-between gap-3 p-4 text-xs">
+              <span className="font-bold text-white">Launch Environment Readiness:</span>
+              <div className="flex flex-wrap gap-2">
+                <Badge
+                  variant={
+                    readiness.database === "postgresql" || readiness.database === "tidb"
+                      ? "success"
+                      : "warning"
+                  }
+                >
+                  DB: {readiness.database}
+                </Badge>
+                <Badge variant={readiness.email_otp === "smtp_live" ? "success" : "warning"}>
+                  Email OTP: {readiness.email_otp}
+                </Badge>
+                <Badge variant={readiness.payments === "razorpay_configured" ? "success" : "warning"}>
+                  Payments: {readiness.payments}
+                </Badge>
+                <Badge variant="neutral">KYC: {readiness.kyc}</Badge>
+              </div>
             </div>
-          ))}
+          )}
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              ["Total Registrations", overview.total_registrations],
+              ["Paid Registrations (₹99)", overview.paid_registrations],
+              ["Approved / Pending / Rejected KYC", `${overview.approved_accounts} / ${overview.pending_verifications} / ${overview.rejected_verifications}`],
+              ["Active Groups (Approaching 10)", `${overview.active_groups} (${overview.groups_approaching_ten} near 10)`],
+              ["Completed 10-Member Milestones", overview.completed_milestones],
+              ["Total Rewards Credited", `₹${overview.total_rewards_credited_inr.toFixed(2)}`],
+              ["Outstanding Reward Liabilities", `₹${overview.reward_liabilities_inr.toFixed(2)}`],
+              ["Verified Venue Partners", overview.venue_partners],
+              ["Attributed Venue Visits", overview.attributed_visits],
+              ["Registration Gross Revenue", `₹${overview.registration_revenue_inr.toFixed(2)}`],
+              ["Venue Commission Earned", `₹${overview.venue_commission_inr.toFixed(2)}`],
+              ["Open Reports / Tickets", `${overview.open_reports} reports · ${overview.open_tickets} tickets`],
+            ].map(([label, val]) => (
+              <div key={String(label)} className="nc-card p-5">
+                <div className="text-xs text-slate-400">{label}</div>
+                <div className="mt-2 text-2xl font-extrabold text-white">{val}</div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 

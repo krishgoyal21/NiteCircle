@@ -490,3 +490,50 @@ def test_matching_engine_polls_attendance_access_and_reservations(client):
     assert dec_r.status_code == 200
     assert dec_r.get_json()["reservation"]["status"] == "confirmed"
 
+
+def test_health_readiness_headers_and_webhook_security(client):
+    h = client.get("/api/health")
+    assert h.status_code == 200
+    assert h.headers.get("X-Content-Type-Options") == "nosniff"
+    assert h.headers.get("X-Frame-Options") == "SAMEORIGIN"
+    body = h.get_json()
+    assert body["service"] == "nightgo-api"
+    assert "readiness" in body
+    assert body["readiness"]["payments"] in {"sandbox_test", "razorpay_configured"}
+
+    # Webhook without configured secret cleanly returns 503 instead of silently passing
+    wh = client.post("/api/auth/payment/webhook", json={"event": "payment.captured"})
+    assert wh.status_code == 503
+
+
+def test_tidb_uri_normalization_ssl_and_mysql_ddl(monkeypatch):
+    import importlib
+    import config
+    from sqlalchemy.dialects import mysql
+    from sqlalchemy.schema import CreateTable
+
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("TIDB_HOST", "gateway01.ap-southeast-1.prod.aws.tidbcloud.com")
+    monkeypatch.setenv("TIDB_PORT", "4000")
+    monkeypatch.setenv("TIDB_USER", "2abc.root")
+    monkeypatch.setenv("TIDB_PASSWORD", "p@ss#word")
+    monkeypatch.setenv("TIDB_DB_NAME", "nightgo")
+    importlib.reload(config)
+
+    assert config.Config.SQLALCHEMY_DATABASE_URI.startswith("mysql+pymysql://2abc.root:p%40ss%23word@gateway01.ap-southeast-1.prod.aws.tidbcloud.com:4000/nightgo")
+    assert "ssl" in config.Config.SQLALCHEMY_ENGINE_OPTIONS.get("connect_args", {})
+
+    # Verify SQLAlchemy compiles all core tables to valid MySQL/TiDB DDL with PyMySQL installed
+    from extensions import db
+    for table in db.metadata.sorted_tables:
+        ddl = str(CreateTable(table).compile(dialect=mysql.dialect()))
+        assert "CREATE TABLE" in ddl
+
+    # Restore clean Config state
+    monkeypatch.delenv("TIDB_HOST", raising=False)
+    monkeypatch.delenv("TIDB_USER", raising=False)
+    monkeypatch.delenv("TIDB_PASSWORD", raising=False)
+    importlib.reload(config)
+
+
+

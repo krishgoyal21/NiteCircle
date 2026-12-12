@@ -251,6 +251,35 @@ export const VenueDetailPage: React.FC = () => {
               </div>
             </div>
           </div>
+
+          {/* Interactive Map Embed */}
+          <div className="overflow-hidden rounded-xl border border-white/10 bg-[#111017]">
+            <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-2.5 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-white">
+                <MapPin className="h-3.5 w-3.5 text-[#A855F7]" /> Venue Map Location · {venue.area}
+              </span>
+              {venue.map_url && (
+                <a
+                  href={venue.map_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C084FC] hover:underline"
+                >
+                  Open Full Map <ExternalLink className="h-3 w-3" />
+                </a>
+              )}
+            </div>
+            <iframe
+              title={`${venue.name} Map`}
+              loading="lazy"
+              className="h-56 w-full border-0 grayscale-[25%] invert-[92%] hue-rotate-180"
+              src={`https://maps.google.com/maps?q=${encodeURIComponent(
+                venue.map_lat && venue.map_lng
+                  ? `${venue.map_lat},${venue.map_lng}`
+                  : `${venue.name}, ${venue.address}`
+              )}&z=15&output=embed`}
+            />
+          </div>
         </div>
       </div>
 

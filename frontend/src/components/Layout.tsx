@@ -275,9 +275,17 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           {user ? (
             <div className="space-y-3">
               <div className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.03] p-2.5">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 via-fuchsia-600 to-blue-600 text-xs font-bold text-white shadow">
-                  {user.full_name.slice(0, 2).toUpperCase()}
-                </div>
+                {user.avatar_url ? (
+                  <img
+                    src={user.avatar_url}
+                    alt={user.full_name}
+                    className="h-9 w-9 shrink-0 rounded-full border border-[#A855F7]/40 object-cover"
+                  />
+                ) : (
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#A855F7] to-[#EC4899] text-xs font-bold text-white shadow">
+                    {user.full_name.slice(0, 2).toUpperCase()}
+                  </div>
+                )}
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-xs font-bold text-white">{user.full_name}</div>
                   <div className="flex items-center gap-1 text-[11px] text-slate-400">
