@@ -194,7 +194,7 @@ export const LoginPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="mt-5 border-t border-white/10 pt-4">
+          <div className="mt-5 space-y-2.5 border-t border-white/10 pt-4">
             <Link
               to="/become-partner"
               className="group flex items-center justify-between rounded-xl border border-cyan-500/30 bg-cyan-500/10 p-3 text-xs transition hover:border-cyan-400"
@@ -203,6 +203,15 @@ export const LoginPage: React.FC = () => {
                 <Building2 className="h-4 w-4" /> Own a Delhi NCR Venue?
               </span>
               <ArrowRight className="h-4 w-4 text-cyan-300 transition group-hover:translate-x-1" />
+            </Link>
+            <Link
+              to="/admin-login"
+              className="group flex items-center justify-between rounded-xl border border-violet-500/30 bg-violet-500/10 p-3 text-xs transition hover:border-violet-400"
+            >
+              <span className="flex items-center gap-2 font-semibold text-violet-200">
+                <ShieldCheck className="h-4 w-4 text-[#C084FC]" /> Platform Admin? Open Admin Login
+              </span>
+              <ArrowRight className="h-4 w-4 text-violet-300 transition group-hover:translate-x-1" />
             </Link>
           </div>
         </SpotlightCard>

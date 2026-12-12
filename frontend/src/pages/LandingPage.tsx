@@ -185,7 +185,14 @@ export const LandingPage: React.FC = () => {
             </Link>
           </nav>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
+            <Link
+              to="/admin-login"
+              className="hidden items-center gap-1.5 rounded-lg border border-[#A855F7]/30 bg-[#A855F7]/10 px-2.5 py-1.5 text-xs font-semibold text-[#C084FC] transition hover:border-[#A855F7]/60 hover:text-white sm:inline-flex"
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Admin Login
+            </Link>
             <Link
               to="/login"
               className="px-2.5 py-1.5 text-xs font-medium text-[#A6A3AF] transition hover:text-white sm:text-sm"
