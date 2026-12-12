@@ -182,8 +182,8 @@ export const AdminLoginPage: React.FC = () => {
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-slate-200">Admin ID</label>
-              <div className="relative">
-                <KeyRound className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#A6A3AF]" />
+              <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-[#111017] px-3.5 py-2.5 transition duration-200 focus-within:border-[#A855F7]/70 focus-within:bg-[#09090D] focus-within:ring-2 focus-within:ring-[#A855F7]/20">
+                <KeyRound className="h-4 w-4 shrink-0 text-[#A6A3AF]" />
                 <input
                   type="text"
                   required
@@ -191,7 +191,7 @@ export const AdminLoginPage: React.FC = () => {
                   value={adminId}
                   onChange={(e) => setAdminId(e.target.value)}
                   placeholder="Enter Admin ID"
-                  className="nc-input pl-11"
+                  className="min-w-0 flex-1 bg-transparent text-base text-white placeholder-[#A6A3AF]/60 outline-none sm:text-sm"
                 />
               </div>
             </div>
@@ -207,8 +207,8 @@ export const AdminLoginPage: React.FC = () => {
                   Forgot password?
                 </button>
               </div>
-              <div className="relative">
-                <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#A6A3AF]" />
+              <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-[#111017] px-3.5 py-2.5 transition duration-200 focus-within:border-[#A855F7]/70 focus-within:bg-[#09090D] focus-within:ring-2 focus-within:ring-[#A855F7]/20">
+                <Lock className="h-4 w-4 shrink-0 text-[#A6A3AF]" />
                 <input
                   type={showPass ? "text" : "password"}
                   required
@@ -216,12 +216,12 @@ export const AdminLoginPage: React.FC = () => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter Admin Password"
-                  className="nc-input pr-11 pl-11"
+                  className="min-w-0 flex-1 bg-transparent text-base text-white placeholder-[#A6A3AF]/60 outline-none sm:text-sm"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPass(!showPass)}
-                  className="absolute top-1/2 right-3 -translate-y-1/2 text-slate-400 hover:text-white"
+                  className="shrink-0 text-slate-400 transition hover:text-white"
                   aria-label="Toggle password visibility"
                 >
                   {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
