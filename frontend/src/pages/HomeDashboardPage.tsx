@@ -2,19 +2,19 @@ import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
-  Compass,
   MapPin,
   PlusCircle,
   Wallet,
-  Award,
   Bell,
   Users,
-  ArrowRight,
+  Search,
   Sparkles,
+  Tag,
+  Crown,
 } from "lucide-react";
-import { apiRequest, getCachedData, prefetchApi } from "../api/client";
+import { apiRequest, getCachedData } from "../api/client";
 import { useAuth } from "../context/AuthContext";
-import { Plan, Venue } from "../types";
+import { Plan, Venue, Offer, PublicUser } from "../types";
 import { Badge } from "../components/Badge";
 import { PlanCard } from "../components/PlanCard";
 import { VenueCard } from "../components/VenueCard";
@@ -24,35 +24,73 @@ import {
   AnimatedNumber,
   MilestoneRing,
   LivePulse,
-  StaggerGrid,
-  StaggerItem,
   CardSkeletonGrid,
 } from "../components/MotionPrimitives";
+
+const NCR_AREAS = [
+  "",
+  "Hauz Khas",
+  "Connaught Place",
+  "Aerocity",
+  "Saket",
+  "Greater Kailash",
+  "Dwarka",
+  "Cyber Hub",
+  "Sector 29",
+  "Noida",
+  "Greater Noida",
+];
+
+const MUSIC_FILTERS = ["", "Bollywood", "EDM", "Punjabi", "Hip-hop", "Techno", "Live music"];
 
 export const HomeDashboardPage: React.FC = () => {
   const { user, unreadNotifications } = useAuth();
   const [plans, setPlans] = useState<Plan[]>(() => getCachedData("/plans")?.plans || []);
-  const [myGroups, setMyGroups] = useState<Plan[]>(
-    () => getCachedData("/plans/my-groups")?.groups || []
-  );
+  const [recommended, setRecommended] = useState<Plan[]>([]);
+  const [people, setPeople] = useState<PublicUser[]>([]);
+  const [myGroups, setMyGroups] = useState<Plan[]>(() => getCachedData("/plans/my-groups")?.groups || []);
   const [venues, setVenues] = useState<Venue[]>(() => getCachedData("/venues")?.venues || []);
+  const [offers, setOffers] = useState<Offer[]>(() => getCachedData("/venues/offers")?.offers || []);
   const [wallet, setWallet] = useState<any>(() => getCachedData("/wallet")?.wallet || null);
   const [initialLoading, setInitialLoading] = useState(() => !getCachedData("/plans"));
+
+  // Discovery search & filters
+  const [searchQ, setSearchQ] = useState("");
+  const [timeWindow, setTimeWindow] = useState<"" | "tonight" | "tomorrow" | "weekend">("");
+  const [areaFilter, setAreaFilter] = useState("");
+  const [musicFilter, setMusicFilter] = useState("");
+  const [budgetMax, setBudgetMax] = useState<string>("");
+  const [groupType, setGroupType] = useState("");
+
   const [joiningId, setJoiningId] = useState<number | null>(null);
   const [pendingJoinPlanId, setPendingJoinPlanId] = useState<number | null>(null);
   const [feedback, setFeedback] = useState("");
 
   const loadData = async () => {
+    const params = new URLSearchParams();
+    if (searchQ.trim()) params.set("q", searchQ.trim());
+    if (timeWindow) params.set("time_window", timeWindow);
+    if (areaFilter) params.set("area", areaFilter);
+    if (musicFilter) params.set("music", musicFilter);
+    if (budgetMax) params.set("budget_max", budgetMax);
+    if (groupType) params.set("activity", groupType);
+
     try {
-      const [pRes, gRes, vRes, wRes] = await Promise.all([
-        apiRequest<{ plans: Plan[] }>("/plans"),
+      const [pRes, recRes, pplRes, gRes, vRes, oRes, wRes] = await Promise.all([
+        apiRequest<{ plans: Plan[] }>(`/plans?${params.toString()}`),
+        apiRequest<{ plans: Plan[] }>("/plans/recommended").catch(() => ({ plans: [] })),
+        apiRequest<{ people: PublicUser[] }>("/plans/people-to-connect").catch(() => ({ people: [] })),
         apiRequest<{ groups: Plan[] }>("/plans/my-groups"),
-        apiRequest<{ venues: Venue[] }>("/venues"),
+        apiRequest<{ venues: Venue[] }>(`/venues${searchQ ? `?q=${encodeURIComponent(searchQ)}` : ""}`),
+        apiRequest<{ offers: Offer[] }>("/venues/offers").catch(() => ({ offers: [] })),
         apiRequest<{ wallet: any }>("/wallet"),
       ]);
       setPlans(pRes.plans || []);
+      setRecommended(recRes.plans || []);
+      setPeople(pplRes.people || []);
       setMyGroups(gRes.groups || []);
       setVenues(vRes.venues || []);
+      setOffers(oRes.offers || []);
       setWallet(wRes.wallet);
     } catch {
     } finally {
@@ -62,7 +100,7 @@ export const HomeDashboardPage: React.FC = () => {
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [timeWindow, areaFilter, musicFilter, budgetMax, groupType]);
 
   const executeJoin = async (planId: number) => {
     setFeedback("");
@@ -90,29 +128,29 @@ export const HomeDashboardPage: React.FC = () => {
     await executeJoin(planId);
   };
 
-  const suggestedActivities = [
-    "Night-out",
-    "Clubbing",
-    "Dinner",
-    "Night drives",
-    "Concerts",
-    "Casual meetups",
-  ];
-
   const highestGroupCount = myGroups.reduce(
     (max, g) => Math.max(max, g.current_member_count || 0),
     0
   );
 
+  const filteredPeople = searchQ.trim()
+    ? people.filter(
+        (p) =>
+          p.full_name.toLowerCase().includes(searchQ.toLowerCase()) ||
+          p.city_area.toLowerCase().includes(searchQ.toLowerCase()) ||
+          p.interests.some((i) => i.toLowerCase().includes(searchQ.toLowerCase()))
+      )
+    : people;
+
   return (
     <div className="space-y-8">
-      {/* Personalized Welcome Banner */}
+      {/* A. Header & Quick Actions */}
       <div className="nc-card-elevated nc-shimmer flex flex-col justify-between gap-5 p-6 sm:flex-row sm:items-center">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
             {user?.is_eligible_member ? (
               <Badge variant="verified" icon="shield">
-                Verified Group Member
+                Verified NIGHT GO Member
               </Badge>
             ) : (
               <Badge variant="violet" icon="sparkles">
@@ -122,33 +160,41 @@ export const HomeDashboardPage: React.FC = () => {
             <LivePulse label={user?.city_area || "Delhi NCR"} color="violet" />
           </div>
           <h1 className="mt-3 text-2xl font-extrabold text-white sm:text-3xl">
-            Good evening, {user?.full_name.split(" ")[0]}
+            Discover Tonight, {user?.full_name.split(" ")[0]}
           </h1>
-          <p className="mt-1 text-sm text-slate-300">
-            Find People. Build Groups. Make Plans. Discover Places across Delhi NCR.
+          <p className="mt-1 text-sm text-[#A6A3AF]">
+            Find Your People. Find Your Place. Go Out across Delhi NCR.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <Link to="/notifications" className="nc-btn-secondary py-2.5 text-xs">
-            <Bell className="h-4 w-4 text-violet-400" />
-            Notifications {unreadNotifications > 0 ? `(${unreadNotifications})` : ""}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link to="/host-dashboard" className="nc-btn-secondary py-2 text-xs">
+            <Crown className="h-4 w-4 text-[#C084FC]" />
+            Host Dashboard
           </Link>
-          <Link to="/create-plan" className="nc-btn-primary nc-shimmer py-2.5 text-xs sm:text-sm">
+          <Link to="/venues" className="nc-btn-secondary py-2 text-xs">
+            <MapPin className="h-4 w-4 text-[#EC4899]" />
+            Explore Places
+          </Link>
+          <Link to="/notifications" className="nc-btn-secondary py-2 text-xs">
+            <Bell className="h-4 w-4 text-[#A855F7]" />
+            {unreadNotifications > 0 ? `Alerts (${unreadNotifications})` : "Alerts"}
+          </Link>
+          <Link to="/create-plan" className="nc-btn-primary py-2.5 text-xs sm:text-sm">
             <PlusCircle className="h-4 w-4" />
-            Quick Create Plan
+            Create a Plan
           </Link>
         </div>
       </div>
 
       {user && !user.otp_verified && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-violet-500/35 bg-violet-500/10 px-5 py-3.5 text-xs">
-          <span className="flex items-center gap-2 text-violet-100">
-            <Sparkles className="h-4 w-4 text-violet-300" />
-            Confirm your email OTP to secure your account while exploring.
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#A855F7]/35 bg-[#A855F7]/10 px-5 py-3.5 text-xs">
+          <span className="flex items-center gap-2 text-white">
+            <Sparkles className="h-4 w-4 text-[#C084FC]" />
+            Verify your OTP &amp; complete your 18+ nightlife preferences to boost AI group matches.
           </span>
-          <Link to="/otp-verify" className="nc-btn-primary py-1.5 text-xs">
-            Verify Email OTP →
+          <Link to="/onboarding" className="nc-btn-primary py-1.5 text-xs">
+            Continue Onboarding →
           </Link>
         </div>
       )}
@@ -157,188 +203,311 @@ export const HomeDashboardPage: React.FC = () => {
         <motion.div
           initial={{ opacity: 0, y: -6 }}
           animate={{ opacity: 1, y: 0 }}
-          className="rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-3 text-xs text-emerald-100"
+          className="rounded-xl border border-[#22C55E]/40 bg-[#22C55E]/15 px-4 py-3 text-xs text-white"
         >
           {feedback}
         </motion.div>
       )}
 
-      {/* Two Visually Prominent Primary Actions */}
-      <div className="grid gap-5 md:grid-cols-2">
-        <SpotlightCard
-          className="border-violet-500/40 bg-gradient-to-br from-violet-900/35 via-[#121830] to-[#0B0F1F] p-6"
-          glowColor="rgba(168, 85, 247, 0.28)"
+      {/* B & D. Search & Discovery Filters */}
+      <div className="nc-card space-y-4 p-5">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            loadData();
+          }}
+          className="flex flex-col gap-3 sm:flex-row"
         >
-          <Link to="/plans" onMouseEnter={() => prefetchApi("/plans")} className="group block">
-            <div className="flex items-center justify-between">
-              <span className="rounded-full bg-violet-500/20 px-3 py-1 text-xs font-bold text-violet-200">
-                Primary Journey 1
-              </span>
-              <Compass className="h-7 w-7 text-violet-300 transition duration-300 group-hover:rotate-45" />
-            </div>
-            <h2 className="mt-4 text-2xl font-extrabold text-white">Find Your People</h2>
-            <p className="mt-1.5 text-sm text-slate-300">
-              Browse verified social plans in Delhi NCR. Join 2–9 member hangouts or hit 10 members
-              for ₹29.70 cashback.
-            </p>
-            <div className="mt-4 inline-flex items-center gap-1.5 text-xs font-bold text-violet-300">
-              Explore Social Plans{" "}
-              <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
-            </div>
-          </Link>
-        </SpotlightCard>
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-[#A6A3AF]" />
+            <input
+              value={searchQ}
+              onChange={(e) => setSearchQ(e.target.value)}
+              placeholder="Search people, groups, venues, music or Delhi NCR areas..."
+              className="nc-input pl-10"
+            />
+          </div>
+          <button type="submit" className="nc-btn-primary px-5">
+            Search Discover
+          </button>
+        </form>
 
-        <SpotlightCard
-          className="border-cyan-500/35 bg-gradient-to-br from-cyan-900/25 via-[#121830] to-[#0B0F1F] p-6"
-          glowColor="rgba(6, 182, 212, 0.25)"
-        >
-          <Link to="/venues" onMouseEnter={() => prefetchApi("/venues")} className="group block">
-            <div className="flex items-center justify-between">
-              <span className="rounded-full bg-cyan-500/20 px-3 py-1 text-xs font-bold text-cyan-200">
-                Primary Journey 2
-              </span>
-              <MapPin className="h-7 w-7 text-cyan-300 transition duration-300 group-hover:scale-110" />
-            </div>
-            <h2 className="mt-4 text-2xl font-extrabold text-white">Explore Places</h2>
-            <p className="mt-1.5 text-sm text-slate-300">
-              Independent venue discovery—check verified partner offers, late-night hours, entry
-              rules & group suitability anytime.
-            </p>
-            <div className="mt-4 inline-flex items-center gap-1.5 text-xs font-bold text-cyan-300">
-              Browse Delhi NCR Venues{" "}
-              <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
-            </div>
-          </Link>
-        </SpotlightCard>
+        <div className="flex flex-wrap items-center gap-2">
+          {[
+            { id: "", label: "All Dates" },
+            { id: "tonight", label: "Tonight" },
+            { id: "tomorrow", label: "Tomorrow" },
+            { id: "weekend", label: "Weekend" },
+          ].map((tw) => (
+            <button
+              key={tw.label}
+              type="button"
+              onClick={() => setTimeWindow(tw.id as any)}
+              className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                timeWindow === tw.id
+                  ? "border-[#A855F7] bg-[#A855F7]/20 text-white"
+                  : "border-white/10 bg-[#111017] text-[#A6A3AF] hover:text-white"
+              }`}
+            >
+              {tw.label}
+            </button>
+          ))}
+
+          <select
+            value={areaFilter}
+            onChange={(e) => setAreaFilter(e.target.value)}
+            className="rounded-full border border-white/10 bg-[#111017] px-3 py-1 text-xs text-white outline-none"
+          >
+            <option value="">All Delhi NCR Locations</option>
+            {NCR_AREAS.filter(Boolean).map((a) => (
+              <option key={a} value={a}>{a}</option>
+            ))}
+          </select>
+
+          <select
+            value={musicFilter}
+            onChange={(e) => setMusicFilter(e.target.value)}
+            className="rounded-full border border-white/10 bg-[#111017] px-3 py-1 text-xs text-white outline-none"
+          >
+            <option value="">Any Music</option>
+            {MUSIC_FILTERS.filter(Boolean).map((m) => (
+              <option key={m} value={m}>{m}</option>
+            ))}
+          </select>
+
+          <select
+            value={budgetMax}
+            onChange={(e) => setBudgetMax(e.target.value)}
+            className="rounded-full border border-white/10 bg-[#111017] px-3 py-1 text-xs text-white outline-none"
+          >
+            <option value="">Any Budget</option>
+            <option value="1500">Under ₹1,500</option>
+            <option value="2500">Under ₹2,500</option>
+            <option value="4000">Under ₹4,000</option>
+          </select>
+
+          <select
+            value={groupType}
+            onChange={(e) => setGroupType(e.target.value)}
+            className="rounded-full border border-white/10 bg-[#111017] px-3 py-1 text-xs text-white outline-none"
+          >
+            <option value="">All Categories</option>
+            <option value="Club Night">Club Night</option>
+            <option value="Pub Night">Pub Night</option>
+            <option value="Lounge Meetup">Lounge Meetup</option>
+            <option value="Rooftop Party">Rooftop Party</option>
+            <option value="Live Music">Live Music</option>
+          </select>
+        </div>
       </div>
 
-      {/* Wallet & Reward Milestone + Current Group Membership */}
+      {/* KPI Summary Row */}
       <div className="grid gap-4 sm:grid-cols-3">
-        <div className="nc-holo-card nc-shimmer relative overflow-hidden rounded-2xl p-5">
-          <div className="flex items-center justify-between text-xs text-violet-200">
-            <span>Promotional Wallet Balance</span>
-            <Wallet className="h-4 w-4 text-emerald-300" />
+        <SpotlightCard className="p-5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-[#A6A3AF]">My Active Groups</span>
+            <Users className="h-4 w-4 text-[#C084FC]" />
           </div>
-          <div className="mt-2 text-3xl font-extrabold text-white">
-            <AnimatedNumber value={wallet?.available_credit_inr ?? 0} decimals={2} prefix="₹" />
+          <div className="mt-2 text-2xl font-bold text-white">
+            <AnimatedNumber value={myGroups.length} />
           </div>
-          <Link
-            to="/wallet"
-            className="mt-2 inline-block text-xs font-semibold text-violet-200 hover:underline"
-          >
-            View Reward Ledger →
+          <Link to="/my-groups" className="mt-2 inline-block text-xs text-[#C084FC] hover:underline">
+            View memberships &amp; chats →
           </Link>
-        </div>
-
-        <SpotlightCard className="flex items-center justify-between gap-4 p-5">
-          <div>
-            <div className="flex items-center gap-1.5 text-xs text-slate-400">
-              <Award className="h-4 w-4 text-violet-400" />
-              One-Time ₹29.70 Milestone
-            </div>
-            <div className="mt-2 text-base font-bold text-white">
-              {wallet?.has_claimed_one_time_reward
-                ? "Achieved & Credited"
-                : "In Progress (0/1 Claimed)"}
-            </div>
-            <p className="mt-1 text-[11px] text-slate-400">
-              Triggered once when any group hits 10 eligible members.
-            </p>
-          </div>
-          <MilestoneRing
-            current={wallet?.has_claimed_one_time_reward ? 10 : Math.min(10, highestGroupCount)}
-            target={10}
-            size={68}
-          />
         </SpotlightCard>
 
         <SpotlightCard className="p-5">
-          <div className="flex items-center justify-between text-xs text-slate-400">
-            <span>Active Group Memberships</span>
-            <Users className="h-4 w-4 text-cyan-400" />
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-[#A6A3AF]">10-Member Milestone</span>
+            <MilestoneRing current={Math.min(10, highestGroupCount)} target={10} size={44} />
           </div>
-          <div className="mt-2 text-3xl font-extrabold text-white">
-            <AnimatedNumber value={myGroups.length} />
+          <div className="mt-1 text-lg font-bold text-white">
+            {highestGroupCount >= 10
+              ? "Milestone Achieved"
+              : `${Math.min(10, highestGroupCount)} / 10 Members`}
           </div>
-          <Link
-            to="/my-groups"
-            className="mt-2 inline-block text-xs font-semibold text-cyan-300 hover:underline"
-          >
-            Open My Groups & Chats →
+          <p className="mt-1 text-[11px] text-[#A6A3AF]">
+            ₹29.70 promotional credit once per verified account
+          </p>
+        </SpotlightCard>
+
+        <SpotlightCard className="p-5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-[#A6A3AF]">Shared Group Wallet</span>
+            <Wallet className="h-4 w-4 text-[#22C55E]" />
+          </div>
+          <div className="mt-2 text-2xl font-bold text-[#22C55E]">
+            <AnimatedNumber
+              value={wallet?.available_credit_inr ?? 0}
+              prefix="₹"
+              decimals={2}
+            />
+          </div>
+          <Link to="/wallet" className="mt-2 inline-block text-xs text-[#22C55E] hover:underline">
+            View wallet &amp; QR redemptions →
           </Link>
         </SpotlightCard>
       </div>
 
-      {/* Suggested Social Activities */}
-      <div>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-white">Suggested Social Activities</h2>
-          <Link to="/plans" className="text-xs font-semibold text-violet-300 hover:underline">
-            Filter all plans →
+      {/* E1. AI Recommended Groups */}
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#C084FC]">
+              <Sparkles className="h-3.5 w-3.5 text-[#EC4899]" /> AI Person-to-Group Matching
+            </div>
+            <h2 className="text-xl font-bold text-white">Recommended Groups For You</h2>
+          </div>
+          <span className="text-[11px] text-[#A6A3AF]">
+            Based on your music, budget &amp; Delhi NCR zone (not a trust score)
+          </span>
+        </div>
+
+        {initialLoading ? (
+          <CardSkeletonGrid count={3} />
+        ) : (
+          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {(recommended.length > 0 ? recommended : plans).slice(0, 6).map((plan) => (
+              <PlanCard
+                key={plan.id}
+                plan={plan}
+                onJoin={handleJoin}
+                joiningId={joiningId}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* E2. People You May Connect With */}
+      {filteredPeople.length > 0 && (
+        <section className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-xl font-bold text-white">People You May Connect With</h2>
+              <p className="text-xs text-[#A6A3AF]">
+                Verified social discovery across Delhi NCR — invite or plan a group night out
+              </p>
+            </div>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {filteredPeople.slice(0, 4).map((person) => (
+              <Link
+                key={person.id}
+                to={`/members/${person.id}`}
+                className="nc-card flex flex-col justify-between p-4 hover:-translate-y-0.5"
+              >
+                <div>
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#A855F7] to-[#EC4899] text-xs font-bold text-white">
+                      {person.full_name.slice(0, 2).toUpperCase()}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-bold text-white">{person.full_name}</div>
+                      <div className="truncate text-[11px] text-[#A6A3AF]">{person.city_area}</div>
+                    </div>
+                  </div>
+                  {person.match && (
+                    <div className="mt-3 rounded-lg border border-[#A855F7]/25 bg-[#A855F7]/10 px-2.5 py-1 text-[11px] font-semibold text-[#C084FC]">
+                      {person.match.explanation}
+                    </div>
+                  )}
+                  <div className="mt-3 flex flex-wrap gap-1">
+                    {person.interests.slice(0, 3).map((tag) => (
+                      <span
+                        key={tag}
+                        className="rounded-md bg-[#111017] px-2 py-0.5 text-[10px] text-[#A6A3AF]"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <div className="mt-3 border-t border-white/[0.06] pt-2.5 text-[11px] font-semibold text-[#C084FC]">
+                  View Verified Profile →
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* E3. Trending & Filtered Nightlife Plans */}
+      <section className="space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-xl font-bold text-white">Groups Near You &amp; Trending Plans</h2>
+            <p className="text-xs text-[#A6A3AF]">
+              Browse verified social groups — venue visits are optional
+            </p>
+          </div>
+          <Link to="/plans" className="text-xs font-semibold text-[#C084FC] hover:underline">
+            View all →
           </Link>
         </div>
-        <div className="flex flex-wrap gap-2.5">
-          {suggestedActivities.map((act) => (
-            <motion.div key={act} whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.96 }}>
-              <Link
-                to={`/plans?activity=${encodeURIComponent(act)}`}
-                className="inline-block rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2 text-xs font-semibold text-slate-200 backdrop-blur-md transition hover:border-violet-400/60 hover:bg-violet-500/15 hover:text-white"
-              >
-                {act}
-              </Link>
-            </motion.div>
+
+        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          {plans.slice(0, 6).map((plan) => (
+            <PlanCard key={`all-${plan.id}`} plan={plan} onJoin={handleJoin} joiningId={joiningId} />
           ))}
         </div>
-      </div>
+      </section>
 
-      {/* Nearby & Trending Groups */}
-      <div>
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-white">Trending & Upcoming Plans in Delhi NCR</h2>
-          <Link to="/plans" className="text-xs font-semibold text-violet-300 hover:underline">
-            See all plans →
-          </Link>
+      {/* E4. Recommended Venues & Exclusive Offers */}
+      <section className="space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-xl font-bold text-white">Recommended Places &amp; Partner Offers</h2>
+            <p className="text-xs text-[#A6A3AF]">
+              Verified partner venues vs. general Delhi NCR directory info
+            </p>
+          </div>
+          <div className="flex gap-4">
+            <Link to="/offers" className="text-xs font-semibold text-[#EC4899] hover:underline">
+              All Offers →
+            </Link>
+            <Link to="/venues" className="text-xs font-semibold text-[#C084FC] hover:underline">
+              All Places →
+            </Link>
+          </div>
         </div>
-        {initialLoading ? (
-          <CardSkeletonGrid count={3} />
-        ) : (
-          <StaggerGrid className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {plans.slice(0, 3).map((plan) => (
-              <StaggerItem key={plan.id}>
-                <PlanCard plan={plan} onJoin={handleJoin} joiningId={joiningId} />
-              </StaggerItem>
-            ))}
-          </StaggerGrid>
-        )}
-      </div>
 
-      {/* Explore Places Preview */}
-      <div>
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-white">Explore Places (Independent Discovery)</h2>
-          <Link to="/venues" className="text-xs font-semibold text-cyan-300 hover:underline">
-            All venues →
-          </Link>
-        </div>
-        {initialLoading ? (
-          <CardSkeletonGrid count={3} />
-        ) : (
-          <StaggerGrid className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {venues.slice(0, 3).map((v) => (
-              <StaggerItem key={v.id}>
-                <VenueCard venue={v} />
-              </StaggerItem>
+        {offers.length > 0 && (
+          <div className="grid gap-4 md:grid-cols-2">
+            {offers.slice(0, 2).map((o) => (
+              <Link
+                key={o.id}
+                to={`/venues/${o.venue_id}`}
+                className="nc-holo-card flex items-center justify-between gap-4 rounded-2xl p-4"
+              >
+                <div>
+                  <Badge variant="success">Partner Offer</Badge>
+                  <div className="mt-2 text-sm font-bold text-white">{o.title}</div>
+                  <div className="mt-0.5 text-xs text-[#A6A3AF]">
+                    {o.venue_name} · Min group {o.min_group_size}+
+                  </div>
+                </div>
+                <Tag className="h-5 w-5 shrink-0 text-[#EC4899]" />
+              </Link>
             ))}
-          </StaggerGrid>
+          </div>
         )}
-      </div>
+
+        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          {venues.slice(0, 3).map((venue) => (
+            <VenueCard key={venue.id} venue={venue} />
+          ))}
+        </div>
+      </section>
 
       <ActivationGateModal
         open={pendingJoinPlanId !== null}
-        actionLabel="Join Group"
         onClose={() => setPendingJoinPlanId(null)}
+        actionLabel="join this group"
         onActivated={async () => {
-          if (pendingJoinPlanId) await executeJoin(pendingJoinPlanId);
+          if (pendingJoinPlanId) {
+            await executeJoin(pendingJoinPlanId);
+          }
         }}
       />
     </div>

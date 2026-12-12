@@ -8,13 +8,13 @@ export const AmbientBackdrop: React.FC = () => {
   return (
     <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
       <div className="nc-grid-bg absolute inset-0 opacity-70" />
-      <div className="absolute -left-32 -top-32 h-[540px] w-[540px] rounded-full bg-indigo-900/20 blur-[150px]" />
-      <div className="absolute -right-32 top-1/3 h-[480px] w-[480px] rounded-full bg-violet-900/15 blur-[150px]" />
+      <div className="absolute -left-32 -top-32 h-[540px] w-[540px] rounded-full bg-[#A855F7]/15 blur-[150px]" />
+      <div className="absolute -right-32 top-1/3 h-[480px] w-[480px] rounded-full bg-[#EC4899]/10 blur-[150px]" />
     </div>
   );
 };
 
-/** Bespoke sculpted NiteCircle Eclipse-Orbit & Polaris Star crest */
+/** Bespoke sculpted NIGHT GO Eclipse-Orbit & Polaris Star crest */
 export const BrandCrest: React.FC<{ size?: number; animated?: boolean }> = ({
   size = 44,
   animated = false,
@@ -27,29 +27,29 @@ export const BrandCrest: React.FC<{ size?: number; animated?: boolean }> = ({
       viewBox="0 0 64 64"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className="shrink-0 drop-shadow-[0_4px_14px_rgba(124,58,237,0.35)]"
+      className="shrink-0 drop-shadow-[0_4px_14px_rgba(168,85,247,0.35)]"
       whileHover={{ scale: 1.06, rotate: 3 }}
       transition={{ type: "spring", stiffness: 360, damping: 22 }}
     >
       <defs>
         <linearGradient id={`${uid}-bg`} x1="2" y1="2" x2="62" y2="62" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#131932" />
-          <stop offset="1" stopColor="#070A14" />
+          <stop stopColor="#191620" />
+          <stop offset="1" stopColor="#09090D" />
         </linearGradient>
         <linearGradient id={`${uid}-rim`} x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#C4B5FD" stopOpacity="0.65" />
-          <stop offset="0.5" stopColor="#60A5FA" stopOpacity="0.3" />
+          <stop stopColor="#C084FC" stopOpacity="0.7" />
+          <stop offset="0.5" stopColor="#EC4899" stopOpacity="0.4" />
           <stop offset="1" stopColor="#FFFFFF" stopOpacity="0.12" />
         </linearGradient>
         <linearGradient id={`${uid}-moon`} x1="14" y1="13" x2="46" y2="49" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#F5F3FF" />
-          <stop offset="0.48" stopColor="#8B5CF6" />
-          <stop offset="1" stopColor="#38BDF8" />
+          <stop stopColor="#FFFFFF" />
+          <stop offset="0.48" stopColor="#A855F7" />
+          <stop offset="1" stopColor="#EC4899" />
         </linearGradient>
         <linearGradient id={`${uid}-orbit`} x1="10" y1="12" x2="54" y2="52" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#DDD6FE" />
-          <stop offset="0.5" stopColor="#818CF8" />
-          <stop offset="1" stopColor="#38BDF8" />
+          <stop stopColor="#C084FC" />
+          <stop offset="0.5" stopColor="#A855F7" />
+          <stop offset="1" stopColor="#EC4899" />
         </linearGradient>
       </defs>
 
@@ -126,7 +126,7 @@ export const LaunchSplash: React.FC = () => {
 
   useEffect(() => {
     const start = performance.now();
-    const duration = 1750;
+    const duration = 1200;
     const timer = setInterval(() => {
       const elapsed = performance.now() - start;
       const eased = Math.min(1, elapsed / duration);
@@ -144,10 +144,10 @@ export const LaunchSplash: React.FC = () => {
       {visible && (
         <motion.div
           initial={{ opacity: 1 }}
-          exit={{ opacity: 0, y: -18 }}
-          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+          exit={{ opacity: 0, y: -14 }}
+          transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
           onClick={() => setVisible(false)}
-          className="fixed inset-0 z-[100] flex cursor-pointer flex-col items-center justify-center bg-[#060811]"
+          className="fixed inset-0 z-[100] flex cursor-pointer flex-col items-center justify-center bg-[#09090D]"
         >
           <div className="flex flex-col items-center px-6 text-center">
             <BrandCrest size={72} animated />
@@ -155,26 +155,26 @@ export const LaunchSplash: React.FC = () => {
             <motion.div
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45, delay: 0.25 }}
+              transition={{ duration: 0.4, delay: 0.15 }}
               className="mt-5"
             >
-              <div className="text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">
-                NiteCircle
+              <div className="text-2xl font-extrabold tracking-[-0.03em] text-white sm:text-3xl">
+                NIGHT GO
               </div>
-              <div className="mt-1 text-[11px] font-medium uppercase tracking-[0.26em] text-slate-400">
-                Delhi NCR
+              <div className="mt-1 text-[11px] font-medium uppercase tracking-[0.22em] text-[#A6A3AF]">
+                Find Your People · Find Your Place · Go Out
               </div>
             </motion.div>
 
-            <div className="mt-8 w-52">
+            <div className="mt-7 w-56">
               <div className="h-[2px] w-full overflow-hidden rounded-full bg-white/10">
                 <div
-                  className="h-full bg-gradient-to-r from-violet-500 to-indigo-400 transition-all duration-75"
+                  className="h-full bg-gradient-to-r from-[#A855F7] via-[#C084FC] to-[#EC4899] transition-all duration-75"
                   style={{ width: `${pct}%` }}
                 />
               </div>
-              <div className="mt-2.5 flex justify-between text-[10px] font-medium tracking-wider text-slate-500">
-                <span>NITECIRCLE</span>
+              <div className="mt-2.5 flex justify-between text-[10px] font-medium tracking-wider text-[#A6A3AF]">
+                <span>DELHI NCR PILOT</span>
                 <span className="tabular-nums">{pct}%</span>
               </div>
             </div>
@@ -185,7 +185,7 @@ export const LaunchSplash: React.FC = () => {
   );
 };
 
-/** Composed 1.1s smooth transition curtain & top hairline progress on route navigation */
+/** Sleek non-blocking hairline progress bar on route navigation */
 export const RouteTransitionLayer: React.FC = () => {
   const location = useLocation();
   const firstRender = useRef(true);
@@ -197,50 +197,21 @@ export const RouteTransitionLayer: React.FC = () => {
       return;
     }
     setTransitioning(true);
-    const t = setTimeout(() => setTransitioning(false), 1050);
+    const t = setTimeout(() => setTransitioning(false), 450);
     return () => clearTimeout(t);
   }, [location.pathname]);
 
   return (
     <AnimatePresence>
       {transitioning && (
-        <>
-          {/* Top hairline loader */}
-          <motion.div
-            initial={{ scaleX: 0, opacity: 1 }}
-            animate={{ scaleX: 1, opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.95, ease: [0.22, 1, 0.36, 1] }}
-            style={{ transformOrigin: "left" }}
-            className="fixed inset-x-0 top-0 z-[95] h-[2px] bg-gradient-to-r from-violet-500 via-indigo-400 to-blue-400"
-          />
-          {/* Smooth dark architectural veil (1.05s intentional pace) */}
-          <motion.div
-            initial={{ opacity: 0.85 }}
-            animate={{ opacity: 0.85 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.32, ease: "easeOut" }}
-            className="fixed inset-0 z-[90] flex flex-col items-center justify-center bg-[#060811]/92 backdrop-blur-md"
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.94 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.25 }}
-              className="flex flex-col items-center gap-3"
-            >
-              <BrandCrest size={42} animated />
-              <div className="h-[2px] w-28 overflow-hidden rounded-full bg-white/10">
-                <motion.div
-                  initial={{ x: "-100%" }}
-                  animate={{ x: "0%" }}
-                  transition={{ duration: 0.95, ease: [0.22, 1, 0.36, 1] }}
-                  className="h-full w-full bg-gradient-to-r from-violet-500 to-indigo-400"
-                />
-              </div>
-            </motion.div>
-          </motion.div>
-        </>
+        <motion.div
+          initial={{ scaleX: 0, opacity: 1 }}
+          animate={{ scaleX: 1, opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+          style={{ transformOrigin: "left" }}
+          className="fixed inset-x-0 top-0 z-[95] h-[2.5px] bg-gradient-to-r from-[#A855F7] via-[#C084FC] to-[#EC4899]"
+        />
       )}
     </AnimatePresence>
   );

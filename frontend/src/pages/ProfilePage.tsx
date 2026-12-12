@@ -1,20 +1,65 @@
-import React, { useState } from "react";
-import { UserCheck, Shield, Trash2 } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  UserCheck,
+  Shield,
+  Trash2,
+  Music,
+  CreditCard,
+  Bookmark,
+  Bell,
+  Flag,
+  Ban,
+} from "lucide-react";
 import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { Badge } from "../components/Badge";
 import { ActionModal } from "../components/MotionPrimitives";
 
+const MUSIC_OPTIONS = ["Bollywood", "EDM", "Punjabi", "Hip-hop", "Techno", "Live music"];
+const VENUE_OPTIONS = ["Clubs", "Pubs", "Lounges", "Rooftop parties"];
+
 export const ProfilePage: React.FC = () => {
   const { user, refreshUser } = useAuth();
+  const [tab, setTab] = useState<"profile" | "preferences" | "payments" | "saved" | "safety">("profile");
+
   const [bio, setBio] = useState(user?.bio || "");
   const [cityArea, setCityArea] = useState(user?.city_area || "");
+  const [gender, setGender] = useState(user?.gender || "");
   const [interestsText, setInterestsText] = useState((user?.interests || []).join(", "));
+
+  // Privacy & Notification settings
+  const [showAge, setShowAge] = useState(user?.privacy_settings?.show_age ?? true);
   const [showArea, setShowArea] = useState(user?.privacy_settings?.show_city_area ?? true);
   const [showInterests, setShowInterests] = useState(user?.privacy_settings?.show_interests ?? true);
+  const [showJoined, setShowJoined] = useState(user?.privacy_settings?.show_joined_groups ?? true);
+  const [notifEmail, setNotifEmail] = useState(user?.notification_settings?.email ?? true);
+  const [notifRecs, setNotifRecs] = useState(user?.notification_settings?.recommendations ?? true);
+
+  // Nightlife preferences
+  const [musicGenres, setMusicGenres] = useState<string[]>(user?.nightlife_preferences?.music_genres || []);
+  const [venueTypes, setVenueTypes] = useState<string[]>(user?.nightlife_preferences?.venue_types || []);
+  const [budget, setBudget] = useState<number>(user?.nightlife_preferences?.budget_per_night_inr || 2000);
+  const [groupSize, setGroupSize] = useState<string>(user?.nightlife_preferences?.preferred_group_size || "5-8");
+  const [socialStyle, setSocialStyle] = useState<string>(user?.nightlife_preferences?.social_style || "Relaxed Social & Live Gigs");
+  const [availability, setAvailability] = useState<string>(user?.nightlife_preferences?.availability || "Weekend");
+
+  // Extra data
+  const [payments, setPayments] = useState<any[]>([]);
+  const [savedVenues, setSavedVenues] = useState<any[]>([]);
+  const [blockedUsers, setBlockedUsers] = useState<any[]>([]);
+  const [myReports, setMyReports] = useState<any[]>([]);
+
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
   const [deleteOpen, setDeleteOpen] = useState(false);
+
+  useEffect(() => {
+    apiRequest<{ payments: any[] }>("/auth/payments").then((r) => setPayments(r.payments || [])).catch(() => {});
+    apiRequest<{ venues: any[] }>("/venues/saved").then((r) => setSavedVenues(r.venues || [])).catch(() => {});
+    apiRequest<{ blocked_users: any[] }>("/safety/blocks").then((r) => setBlockedUsers(r.blocked_users || [])).catch(() => {});
+    apiRequest<{ reports: any[] }>("/safety/my-reports").then((r) => setMyReports(r.reports || [])).catch(() => {});
+  }, []);
 
   const saveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -26,22 +71,40 @@ export const ProfilePage: React.FC = () => {
         body: JSON.stringify({
           bio,
           city_area: cityArea,
+          gender,
           interests: interestsText.split(",").map((s) => s.trim()).filter(Boolean),
           privacy_settings: {
+            show_age: showAge,
             show_city_area: showArea,
             show_interests: showInterests,
+            show_joined_groups: showJoined,
+          },
+          notification_settings: {
+            email: notifEmail,
+            recommendations: notifRecs,
+            in_app: true,
+          },
+          nightlife_preferences: {
+            music_genres: musicGenres,
+            venue_types: venueTypes,
+            budget_per_night_inr: Number(budget),
+            preferred_group_size: groupSize,
+            social_style: socialStyle,
+            availability,
+            preferred_areas: [cityArea.split(",")[0]],
           },
         }),
       });
       await refreshUser();
-      setFeedback("Profile & privacy preferences updated.");
+      setFeedback("Profile, nightlife preferences, and privacy settings updated.");
     } catch (err: any) {
       setError(err.message);
     }
   };
 
-  const requestDeletion = () => {
-    setDeleteOpen(true);
+  const unblock = async (blockedId: number) => {
+    await apiRequest(`/safety/unblock/${blockedId}`, { method: "DELETE" });
+    setBlockedUsers((prev) => prev.filter((b) => b.blocked_user?.id !== blockedId));
   };
 
   const confirmDeletion = async (reason: string) => {
@@ -53,31 +116,61 @@ export const ProfilePage: React.FC = () => {
     setFeedback("Account deletion request submitted to compliance & support.");
   };
 
+  const toggleArr = (arr: string[], setArr: (v: string[]) => void, val: string) => {
+    setArr(arr.includes(val) ? arr.filter((x) => x !== val) : [...arr, val]);
+  };
+
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="mx-auto max-w-4xl space-y-6">
       <div className="nc-card-elevated flex flex-wrap items-center justify-between gap-4 p-6">
         <div className="flex items-center gap-4">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 to-blue-600 text-lg font-extrabold text-white">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#A855F7] to-[#EC4899] text-lg font-extrabold text-white">
             {user?.full_name.slice(0, 2).toUpperCase()}
           </div>
           <div>
             <h1 className="text-xl font-extrabold text-white">{user?.full_name}</h1>
-            <div className="text-xs text-slate-400">
+            <div className="text-xs text-[#A6A3AF]">
               {user?.email} · {user?.phone}
             </div>
-            <div className="mt-1.5 flex gap-2">
+            <div className="mt-1.5 flex flex-wrap gap-2">
               <Badge variant={user?.is_eligible_member ? "verified" : "pending"} icon="shield">
                 {user?.verification_badge}
               </Badge>
               <Badge variant="neutral">Status: {user?.account_status}</Badge>
+              <Link to="/onboarding" className="text-[11px] font-semibold text-[#C084FC] hover:underline">
+                Onboarding Wizard →
+              </Link>
             </div>
           </div>
         </div>
-        <UserCheck className="h-6 w-6 text-violet-400" />
+        <UserCheck className="h-6 w-6 text-[#A855F7]" />
+      </div>
+
+      {/* Section Navigation Tabs */}
+      <div className="flex flex-wrap gap-2">
+        {[
+          { id: "profile", label: "Profile & Privacy" },
+          { id: "preferences", label: "Nightlife Preferences" },
+          { id: "payments", label: "₹99 Payment History" },
+          { id: "saved", label: `Saved Venues (${savedVenues.length})` },
+          { id: "safety", label: "Blocked & Reports" },
+        ].map((t) => (
+          <button
+            key={t.id}
+            onClick={() => setTab(t.id as any)}
+            className={`rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+              tab === t.id
+                ? "border-[#A855F7] bg-[#A855F7]/20 text-white"
+                : "border-white/10 bg-[#111017] text-[#A6A3AF] hover:text-white"
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
       </div>
 
       {feedback && (
-        <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-200">
+        <div className="rounded-xl border border-[#22C55E]/40 bg-[#22C55E]/15 p-3 text-xs text-white">
           {feedback}
         </div>
       )}
@@ -87,57 +180,258 @@ export const ProfilePage: React.FC = () => {
         </div>
       )}
 
-      <form onSubmit={saveProfile} className="nc-card space-y-4 p-6">
-        <h2 className="text-base font-bold text-white">Profile & Privacy Settings</h2>
-        <div>
-          <label className="mb-1 block text-xs text-slate-400">Delhi NCR City Area</label>
-          <input value={cityArea} onChange={(e) => setCityArea(e.target.value)} className="nc-input" />
-        </div>
-        <div>
-          <label className="mb-1 block text-xs text-slate-400">Bio</label>
-          <textarea rows={3} value={bio} onChange={(e) => setBio(e.target.value)} className="nc-input" />
-        </div>
-        <div>
-          <label className="mb-1 block text-xs text-slate-400">Interests (comma-separated)</label>
-          <input
-            value={interestsText}
-            onChange={(e) => setInterestsText(e.target.value)}
-            className="nc-input"
-          />
-        </div>
-
-        <div className="space-y-2 rounded-xl border border-slate-800 bg-[#080C1A] p-4 text-xs text-slate-300">
-          <div className="flex items-center gap-2 font-bold text-white">
-            <Shield className="h-4 w-4 text-violet-400" /> Privacy Controls
+      {tab === "profile" && (
+        <form onSubmit={saveProfile} className="nc-card space-y-4 p-6">
+          <h2 className="text-base font-bold text-white">Personal Profile, Privacy &amp; Notifications</h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs text-[#A6A3AF]">Delhi NCR City Area</label>
+              <input value={cityArea} onChange={(e) => setCityArea(e.target.value)} className="nc-input" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs text-[#A6A3AF]">Gender (Voluntary)</label>
+              <select value={gender} onChange={(e) => setGender(e.target.value)} className="nc-input">
+                <option value="">Prefer not to specify</option>
+                <option value="Female">Female</option>
+                <option value="Male">Male</option>
+                <option value="Non-binary">Non-binary</option>
+              </select>
+            </div>
           </div>
-          <label className="flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" checked={showArea} onChange={(e) => setShowArea(e.target.checked)} />
-            Show my neighborhood area on public plans
-          </label>
-          <label className="flex items-center gap-2 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={showInterests}
-              onChange={(e) => setShowInterests(e.target.checked)}
-            />
-            Show my interests to verified group members
-          </label>
-        </div>
+          <div>
+            <label className="mb-1 block text-xs text-[#A6A3AF]">Bio</label>
+            <textarea rows={3} value={bio} onChange={(e) => setBio(e.target.value)} className="nc-input" />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs text-[#A6A3AF]">Interests (comma-separated)</label>
+            <input value={interestsText} onChange={(e) => setInterestsText(e.target.value)} className="nc-input" />
+          </div>
 
-        <button type="submit" className="nc-btn-primary">
-          Save Changes
-        </button>
-      </form>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2 rounded-xl border border-white/10 bg-[#111017] p-4 text-xs text-[#A6A3AF]">
+              <div className="flex items-center gap-2 font-bold text-white">
+                <Shield className="h-4 w-4 text-[#A855F7]" /> Privacy Controls
+              </div>
+              <label className="flex cursor-pointer items-center gap-2">
+                <input type="checkbox" checked={showAge} onChange={(e) => setShowAge(e.target.checked)} />
+                Show my age on my verified profile
+              </label>
+              <label className="flex cursor-pointer items-center gap-2">
+                <input type="checkbox" checked={showArea} onChange={(e) => setShowArea(e.target.checked)} />
+                Show my neighborhood area publicly
+              </label>
+              <label className="flex cursor-pointer items-center gap-2">
+                <input type="checkbox" checked={showInterests} onChange={(e) => setShowInterests(e.target.checked)} />
+                Show my music &amp; social interests
+              </label>
+              <label className="flex cursor-pointer items-center gap-2">
+                <input type="checkbox" checked={showJoined} onChange={(e) => setShowJoined(e.target.checked)} />
+                Show public groups I&apos;ve joined
+              </label>
+            </div>
+
+            <div className="space-y-2 rounded-xl border border-white/10 bg-[#111017] p-4 text-xs text-[#A6A3AF]">
+              <div className="flex items-center gap-2 font-bold text-white">
+                <Bell className="h-4 w-4 text-[#EC4899]" /> Notification Preferences
+              </div>
+              <label className="flex cursor-pointer items-center gap-2">
+                <input type="checkbox" checked={notifEmail} onChange={(e) => setNotifEmail(e.target.checked)} />
+                Email OTP &amp; security notifications
+              </label>
+              <label className="flex cursor-pointer items-center gap-2">
+                <input type="checkbox" checked={notifRecs} onChange={(e) => setNotifRecs(e.target.checked)} />
+                AI group match &amp; venue offer alerts
+              </label>
+            </div>
+          </div>
+
+          <button type="submit" className="nc-btn-primary">
+            Save Profile Changes
+          </button>
+        </form>
+      )}
+
+      {tab === "preferences" && (
+        <form onSubmit={saveProfile} className="nc-card space-y-5 p-6">
+          <div className="flex items-center gap-2 text-base font-bold text-white">
+            <Music className="h-4 w-4 text-[#C084FC]" /> Nightlife Preferences (Powers AI Matching)
+          </div>
+          <div>
+            <label className="mb-2 block text-xs text-[#A6A3AF]">Music Genres</label>
+            <div className="flex flex-wrap gap-2">
+              {MUSIC_OPTIONS.map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => toggleArr(musicGenres, setMusicGenres, m)}
+                  className={`rounded-full border px-3 py-1.5 text-xs font-medium ${
+                    musicGenres.includes(m) ? "border-[#A855F7] bg-[#A855F7]/20 text-white" : "border-white/10 text-[#A6A3AF]"
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <label className="mb-2 block text-xs text-[#A6A3AF]">Venue Types</label>
+            <div className="flex flex-wrap gap-2">
+              {VENUE_OPTIONS.map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => toggleArr(venueTypes, setVenueTypes, v)}
+                  className={`rounded-full border px-3 py-1.5 text-xs font-medium ${
+                    venueTypes.includes(v) ? "border-[#EC4899] bg-[#EC4899]/20 text-white" : "border-white/10 text-[#A6A3AF]"
+                  }`}
+                >
+                  {v}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs text-[#A6A3AF]">Budget Per Night (₹)</label>
+              <input type="number" min={500} step={250} value={budget} onChange={(e) => setBudget(Number(e.target.value))} className="nc-input" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs text-[#A6A3AF]">Preferred Group Size</label>
+              <select value={groupSize} onChange={(e) => setGroupSize(e.target.value)} className="nc-input">
+                <option value="2-4">Cozy (2–4)</option>
+                <option value="5-8">Balanced (5–8)</option>
+                <option value="8-10">Large (8–10+)</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs text-[#A6A3AF]">Social Style</label>
+              <select value={socialStyle} onChange={(e) => setSocialStyle(e.target.value)} className="nc-input">
+                <option value="High-Energy Club & Rooftop">High-Energy Club &amp; Rooftop</option>
+                <option value="Relaxed Social & Live Gigs">Relaxed Social &amp; Live Gigs</option>
+                <option value="Networking & Conversations">Networking &amp; Conversations</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs text-[#A6A3AF]">Availability</label>
+              <select value={availability} onChange={(e) => setAvailability(e.target.value)} className="nc-input">
+                <option value="Tonight">Tonight</option>
+                <option value="Tomorrow">Tomorrow</option>
+                <option value="Weekend">Weekend</option>
+                <option value="Flexible">Flexible</option>
+              </select>
+            </div>
+          </div>
+          <button type="submit" className="nc-btn-primary">Update Nightlife Preferences</button>
+        </form>
+      )}
+
+      {tab === "payments" && (
+        <div className="nc-card space-y-4 p-6">
+          <div className="flex items-center justify-between">
+            <h2 className="flex items-center gap-2 text-base font-bold text-white">
+              <CreditCard className="h-4 w-4 text-[#22C55E]" /> ₹99 Participation Payment History
+            </h2>
+            <Link to="/payment" className="nc-btn-secondary py-1.5 text-xs">
+              Payment Status
+            </Link>
+          </div>
+          <p className="text-xs text-[#A6A3AF]">
+            This is kept completely separate from your promotional Shared Group Wallet. Once verified and paid, you are never charged repeatedly.
+          </p>
+          {payments.length === 0 ? (
+            <p className="text-xs text-[#A6A3AF]">No payment transactions yet (exploring is free).</p>
+          ) : (
+            <div className="space-y-2.5">
+              {payments.map((p) => (
+                <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#111017] p-3.5 text-xs">
+                  <div>
+                    <div className="font-mono font-bold text-white">{p.provider_order_id}</div>
+                    <div className="text-[11px] text-[#A6A3AF]">
+                      {p.provider_name} · {p.provider_payment_id || "Pending"} · {p.created_at.slice(0, 10)}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="font-bold text-white">₹{p.amount_inr.toFixed(2)}</div>
+                    <Badge variant={p.status === "paid" ? "success" : "warning"}>{p.status}</Badge>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === "saved" && (
+        <div className="nc-card space-y-4 p-6">
+          <h2 className="flex items-center gap-2 text-base font-bold text-white">
+            <Bookmark className="h-4 w-4 text-[#EC4899]" /> Saved Delhi NCR Places
+          </h2>
+          {savedVenues.length === 0 ? (
+            <p className="text-xs text-[#A6A3AF]">
+              No saved venues yet. Bookmark any venue on the <Link to="/venues" className="text-[#C084FC] underline">Places</Link> page.
+            </p>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {savedVenues.map((v) => (
+                <Link key={v.id} to={`/venues/${v.id}`} className="rounded-xl border border-white/10 bg-[#111017] p-4 text-xs hover:border-[#A855F7]/40">
+                  <div className="font-bold text-white">{v.name}</div>
+                  <div className="text-[#A6A3AF]">{v.area} · {v.category}</div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === "safety" && (
+        <div className="space-y-4">
+          <div className="nc-card space-y-3 p-6">
+            <h2 className="flex items-center gap-2 text-base font-bold text-white">
+              <Ban className="h-4 w-4 text-rose-400" /> Blocked Users ({blockedUsers.length})
+            </h2>
+            {blockedUsers.length === 0 ? (
+              <p className="text-xs text-[#A6A3AF]">You have not blocked any accounts.</p>
+            ) : (
+              blockedUsers.map((b) => (
+                <div key={b.id} className="flex items-center justify-between rounded-xl border border-white/10 bg-[#111017] p-3 text-xs">
+                  <span className="font-semibold text-white">{b.blocked_user?.full_name || "User"}</span>
+                  <button onClick={() => unblock(b.blocked_user?.id)} className="nc-btn-secondary py-1 text-xs">
+                    Unblock
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="nc-card space-y-3 p-6">
+            <h2 className="flex items-center gap-2 text-base font-bold text-white">
+              <Flag className="h-4 w-4 text-[#F59E0B]" /> Report History ({myReports.length})
+            </h2>
+            {myReports.length === 0 ? (
+              <p className="text-xs text-[#A6A3AF]">No submitted safety reports.</p>
+            ) : (
+              myReports.map((r) => (
+                <div key={r.id} className="flex items-center justify-between rounded-xl border border-white/10 bg-[#111017] p-3 text-xs">
+                  <div>
+                    <div className="font-semibold text-white">{r.reason}</div>
+                    <div className="text-[11px] text-[#A6A3AF]">Target: {r.target_type} #{r.target_id}</div>
+                  </div>
+                  <Badge variant="warning">{r.status}</Badge>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="nc-card flex flex-wrap items-center justify-between gap-4 border-rose-500/30 p-6">
         <div>
           <h3 className="text-sm font-bold text-rose-200">Account Deletion Request</h3>
-          <p className="mt-1 text-xs text-slate-400">
-            Submit a formal deletion request. Financial ledger audit records remain anonymized as
-            required by law.
+          <p className="mt-1 text-xs text-[#A6A3AF]">
+            Submit a formal DPDP-compliant deletion request. Financial ledger audit records remain anonymized as required by law.
           </p>
         </div>
-        <button onClick={requestDeletion} className="nc-btn-secondary border-rose-500/40 text-xs text-rose-300">
+        <button onClick={() => setDeleteOpen(true)} className="nc-btn-secondary border-rose-500/40 text-xs text-rose-300">
           <Trash2 className="h-3.5 w-3.5" /> Request Account Deletion
         </button>
       </div>
@@ -146,7 +440,7 @@ export const ProfilePage: React.FC = () => {
         open={deleteOpen}
         title="Request Account Deletion"
         description="Please share a brief reason. Anonymized reward ledger audit records remain retained as required by law."
-        placeholder="Reason for leaving NiteCircle..."
+        placeholder="Reason for leaving NIGHT GO..."
         confirmLabel="Submit Deletion Request"
         danger
         onClose={() => setDeleteOpen(false)}

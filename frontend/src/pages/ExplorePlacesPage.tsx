@@ -14,6 +14,7 @@ export const ExplorePlacesPage: React.FC = () => {
   const [filters, setFilters] = useState({
     q: "",
     area: searchParams.get("area") || "",
+    category: "",
     ambience: "",
     activity: "",
     late_night: false,
@@ -25,6 +26,7 @@ export const ExplorePlacesPage: React.FC = () => {
     const qs = new URLSearchParams();
     if (filters.q) qs.set("q", filters.q);
     if (filters.area) qs.set("area", filters.area);
+    if (filters.category) qs.set("category", filters.category);
     if (filters.ambience) qs.set("ambience", filters.ambience);
     if (filters.activity) qs.set("activity", filters.activity);
     if (filters.late_night) qs.set("late_night", "true");
@@ -50,7 +52,7 @@ export const ExplorePlacesPage: React.FC = () => {
 
   useEffect(() => {
     loadVenues();
-  }, [filters.area, filters.late_night, filters.has_offers, filters.partner_only]);
+  }, [filters.area, filters.category, filters.late_night, filters.has_offers, filters.partner_only]);
 
   const verifiedPartners = venues.filter((v) => v.partner_status === "verified_partner");
   const generalVenues = venues.filter((v) => v.partner_status !== "verified_partner");
@@ -92,21 +94,32 @@ export const ExplorePlacesPage: React.FC = () => {
             className="nc-input"
           >
             <option value="">All Delhi NCR Areas</option>
-            <option value="Hauz">Hauz Khas</option>
-            <option value="CyberHub">CyberHub, Gurugram</option>
-            <option value="Connaught">Connaught Place</option>
-            <option value="Khan">Khan Market</option>
+            <option value="Hauz Khas">Hauz Khas</option>
+            <option value="Connaught Place">Connaught Place</option>
+            <option value="Aerocity">Aerocity</option>
+            <option value="Saket">Saket</option>
+            <option value="Greater Kailash">Greater Kailash</option>
+            <option value="Dwarka">Dwarka</option>
+            <option value="Cyber Hub">Cyber Hub, Gurugram</option>
+            <option value="Sector 29">Sector 29, Gurugram</option>
+            <option value="Noida">Noida / Greater Noida</option>
+          </select>
+          <select
+            value={filters.category}
+            onChange={(e) => setFilters({ ...filters, category: e.target.value })}
+            className="nc-input"
+          >
+            <option value="">All Place Categories</option>
+            <option value="Nightclubs">Nightclubs</option>
+            <option value="Pubs">Pubs</option>
+            <option value="Lounges">Lounges</option>
+            <option value="Rooftop">Rooftop Restaurants</option>
+            <option value="Live music">Live Music Venues</option>
           </select>
           <input
             value={filters.ambience}
             onChange={(e) => setFilters({ ...filters, ambience: e.target.value })}
             placeholder="Ambience (Rooftop, Jazz...)"
-            className="nc-input"
-          />
-          <input
-            value={filters.activity}
-            onChange={(e) => setFilters({ ...filters, activity: e.target.value })}
-            placeholder="Activity (Clubbing, Dinner...)"
             className="nc-input"
           />
         </div>

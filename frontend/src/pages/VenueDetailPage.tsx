@@ -1,7 +1,20 @@
 import React, { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
-import { MapPin, Clock, Phone, ExternalLink, QrCode, Tag, AlertCircle } from "lucide-react";
+import {
+  MapPin,
+  Clock,
+  Phone,
+  ExternalLink,
+  QrCode,
+  Tag,
+  AlertCircle,
+  Bookmark,
+  Star,
+  Calendar,
+  Music,
+  ShieldCheck,
+} from "lucide-react";
 import { apiRequest, getCachedData } from "../api/client";
 import { Venue } from "../types";
 import { useAuth } from "../context/AuthContext";
@@ -18,25 +31,52 @@ export const VenueDetailPage: React.FC = () => {
   );
   const [selectedPlanId, setSelectedPlanId] = useState<string>("");
   const [visitCode, setVisitCode] = useState<any>(null);
+  const [isSaved, setIsSaved] = useState<boolean>(!!cachedVenue?.is_saved);
+
+  // Table reservation form
+  const [resForm, setResForm] = useState({
+    reservation_date: new Date().toISOString().split("T")[0],
+    reservation_time: "21:00",
+    party_size: 6,
+    plan_id: "",
+    special_notes: "",
+  });
+  const [resFeedback, setResFeedback] = useState("");
+
+  // Review form
+  const [revForm, setRevForm] = useState({ rating: 5, title: "", comment: "" });
+  const [revFeedback, setRevFeedback] = useState("");
+
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(!cachedVenue);
 
-  useEffect(() => {
-    apiRequest<{ venue: Venue }>(`/venues/${id}`)
-      .then((res) => {
-        setVenue(res.venue);
-        if (res.venue.active_offers?.[0]) {
-          setSelectedOfferId(String(res.venue.active_offers[0].id));
-        }
-      })
-      .finally(() => setLoading(false));
+  const loadVenue = async () => {
+    try {
+      const res = await apiRequest<{ venue: Venue }>(`/venues/${id}`);
+      setVenue(res.venue);
+      setIsSaved(!!res.venue.is_saved);
+      if (res.venue.active_offers?.[0] && !selectedOfferId) {
+        setSelectedOfferId(String(res.venue.active_offers[0].id));
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
 
+  useEffect(() => {
+    loadVenue();
     if (user) {
       apiRequest<{ groups: any[] }>("/plans/my-groups")
         .then((res) => setMyGroups(res.groups || []))
         .catch(() => {});
     }
   }, [id, user]);
+
+  const toggleSave = async () => {
+    if (!user) return;
+    const res = await apiRequest<{ saved: boolean }>(`/venues/${id}/save`, { method: "POST" });
+    setIsSaved(res.saved);
+  };
 
   const generateCode = async () => {
     setError("");
@@ -54,7 +94,46 @@ export const VenueDetailPage: React.FC = () => {
     }
   };
 
-  if (loading) return <div className="py-12 text-center text-sm text-slate-400">Loading venue...</div>;
+  const submitReservation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setResFeedback("");
+    try {
+      const res = await apiRequest<{ reservation: any }>(`/venues/${id}/reserve`, {
+        method: "POST",
+        body: JSON.stringify({
+          ...resForm,
+          party_size: Number(resForm.party_size),
+          plan_id: resForm.plan_id ? Number(resForm.plan_id) : null,
+        }),
+      });
+      setResFeedback(
+        `Reservation request ${res.reservation.reservation_uid} sent! Status: ${res.reservation.status}.`
+      );
+      setResForm({ ...resForm, special_notes: "" });
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
+  const submitReview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setRevFeedback("");
+    try {
+      const res = await apiRequest<{ venue: Venue }>(`/venues/${id}/reviews`, {
+        method: "POST",
+        body: JSON.stringify(revForm),
+      });
+      setVenue(res.venue);
+      setRevForm({ rating: 5, title: "", comment: "" });
+      setRevFeedback("Review published!");
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
+  if (loading) return <div className="py-12 text-center text-sm text-[#A6A3AF]">Loading venue...</div>;
   if (!venue) return <div className="py-12 text-center text-sm text-rose-300">Venue not found.</div>;
 
   const isPartner = venue.partner_status === "verified_partner";
@@ -62,7 +141,7 @@ export const VenueDetailPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div className="nc-card-elevated overflow-hidden">
-        <div className="relative h-56 w-full bg-gradient-to-br from-violet-950 via-slate-900 to-blue-950">
+        <div className="relative h-60 w-full bg-gradient-to-br from-[#191620] via-[#111017] to-[#09090D]">
           {venue.gallery_urls?.[0] && (
             <img
               src={venue.gallery_urls[0]}
@@ -73,10 +152,26 @@ export const VenueDetailPage: React.FC = () => {
               }}
             />
           )}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0D1224] via-transparent to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#09090D] via-[#09090D]/30 to-transparent" />
+          <div className="absolute right-5 top-5">
+            {user && (
+              <button
+                onClick={toggleSave}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold backdrop-blur-md transition ${
+                  isSaved
+                    ? "border-[#EC4899] bg-[#EC4899]/20 text-white"
+                    : "border-white/20 bg-[#09090D]/70 text-[#A6A3AF] hover:text-white"
+                }`}
+              >
+                <Bookmark className="h-3.5 w-3.5" />
+                {isSaved ? "Saved Venue" : "Save Place"}
+              </button>
+            )}
+          </div>
           <div className="absolute bottom-5 left-6 right-6 flex flex-wrap items-end justify-between gap-3">
             <div>
               <div className="flex flex-wrap gap-2">
+                <Badge variant="violet">{venue.category || "Lounge"}</Badge>
                 {isPartner ? (
                   <Badge variant="partner" icon="partner">
                     Verified Partner Venue
@@ -90,97 +185,176 @@ export const VenueDetailPage: React.FC = () => {
               </div>
               <h1 className="mt-2 text-2xl font-extrabold text-white sm:text-3xl">{venue.name}</h1>
             </div>
-            <div className="text-sm font-bold text-slate-200">{venue.price_band}</div>
+            <div className="text-right">
+              <div className="text-sm font-bold text-white">{venue.price_band}</div>
+              {venue.avg_rating && (
+                <div className="inline-flex items-center gap-1 text-xs text-[#F59E0B]">
+                  <Star className="h-3.5 w-3.5 fill-current" /> {venue.avg_rating} ({venue.review_count})
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
-        <div className="p-6 space-y-5">
-          <p className="text-sm leading-relaxed text-slate-300">{venue.description}</p>
+        <div className="space-y-5 p-6">
+          <p className="text-sm leading-relaxed text-[#A6A3AF]">{venue.description}</p>
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 text-xs">
-            <div className="rounded-xl border border-slate-800 bg-[#080C1A] p-3.5">
-              <div className="flex items-center gap-1.5 text-slate-400">
-                <MapPin className="h-3.5 w-3.5 text-violet-400" /> Address
+          <div className="grid gap-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-xl border border-white/10 bg-[#111017] p-3.5">
+              <div className="flex items-center gap-1.5 text-[#A6A3AF]">
+                <MapPin className="h-3.5 w-3.5 text-[#A855F7]" /> Address &amp; Map
               </div>
               <div className="mt-1 font-semibold text-white">{venue.address}</div>
+              {venue.map_url && (
+                <a
+                  href={venue.map_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-1.5 inline-flex items-center gap-1 text-[#C084FC] hover:underline"
+                >
+                  Open in Maps <ExternalLink className="h-3 w-3" />
+                </a>
+              )}
             </div>
-            <div className="rounded-xl border border-slate-800 bg-[#080C1A] p-3.5">
-              <div className="flex items-center gap-1.5 text-slate-400">
-                <Clock className="h-3.5 w-3.5 text-blue-400" /> Operating Hours & Last Entry
+
+            <div className="rounded-xl border border-white/10 bg-[#111017] p-3.5">
+              <div className="flex items-center gap-1.5 text-[#A6A3AF]">
+                <Clock className="h-3.5 w-3.5 text-[#C084FC]" /> Opening Hours
               </div>
               <div className="mt-1 font-semibold text-white">
                 {Object.entries(venue.operating_hours || {})
                   .map(([k, v]) => `${k}: ${v}`)
                   .join(" · ")}
               </div>
-              <div className="mt-1 text-slate-400">Last entry: {venue.last_entry_time || "See venue"}</div>
+              <div className="mt-1 text-[#A6A3AF]">Last entry: {venue.last_entry_time || "See venue"}</div>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-[#080C1A] p-3.5">
-              <div className="flex items-center gap-1.5 text-slate-400">
-                <Phone className="h-3.5 w-3.5 text-emerald-400" /> Entry & Contact
+
+            <div className="rounded-xl border border-white/10 bg-[#111017] p-3.5">
+              <div className="flex items-center gap-1.5 text-[#A6A3AF]">
+                <ShieldCheck className="h-3.5 w-3.5 text-[#22C55E]" /> Entry, Age &amp; Dress Code
               </div>
               <div className="mt-1 font-semibold text-white">{venue.entry_cover_info}</div>
-              <div className="mt-1 text-slate-400">
-                {venue.contact_phone || "No direct phone"} · {venue.group_suitability}
+              <div className="mt-1 text-[#A6A3AF]">
+                Age: {venue.age_restriction || "21+"} · Dress: {venue.dress_code || "Smart Casual"}
               </div>
-              {venue.booking_url && (
-                <a
-                  href={venue.booking_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-1 inline-flex items-center gap-1 text-violet-300 hover:underline"
-                >
-                  External Booking Link <ExternalLink className="h-3 w-3" />
-                </a>
-              )}
+            </div>
+
+            <div className="rounded-xl border border-white/10 bg-[#111017] p-3.5">
+              <div className="flex items-center gap-1.5 text-[#A6A3AF]">
+                <Music className="h-3.5 w-3.5 text-[#EC4899]" /> Music &amp; Contact
+              </div>
+              <div className="mt-1 font-semibold text-white">
+                {(venue.music_genres || venue.ambience_tags || []).join(", ")}
+              </div>
+              <div className="mt-1 inline-flex items-center gap-1 text-[#A6A3AF]">
+                <Phone className="h-3 w-3" /> {venue.contact_phone || "No direct phone"}
+              </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Partner Offers & Attribution Code Generator */}
+      {/* Partner Offers, QR Code & Table Reservation */}
       {isPartner ? (
         <div className="grid gap-6 lg:grid-cols-3">
-          <div className="nc-card p-6 lg:col-span-2 space-y-4">
-            <h2 className="text-lg font-bold text-white">Verified Partner Offers</h2>
-            {venue.active_offers.length === 0 ? (
-              <p className="text-xs text-slate-400">No active offers published right now.</p>
-            ) : (
-              venue.active_offers.map((offer) => (
-                <div
-                  key={offer.id}
-                  className="rounded-xl border border-cyan-500/30 bg-cyan-500/5 p-4 space-y-2"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 font-bold text-white">
-                      <Tag className="h-4 w-4 text-cyan-300" /> {offer.title}
+          <div className="space-y-4 lg:col-span-2">
+            <div className="nc-card space-y-4 p-6">
+              <h2 className="text-lg font-bold text-white">Verified Partner Offers</h2>
+              {venue.active_offers.length === 0 ? (
+                <p className="text-xs text-[#A6A3AF]">No active offers published right now.</p>
+              ) : (
+                venue.active_offers.map((offer) => (
+                  <div
+                    key={offer.id}
+                    className="space-y-2 rounded-xl border border-[#A855F7]/30 bg-[#111017] p-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 font-bold text-white">
+                        <Tag className="h-4 w-4 text-[#EC4899]" /> {offer.title}
+                      </div>
+                      <Badge variant="partner">Min Group: {offer.min_group_size}+</Badge>
                     </div>
-                    <Badge variant="partner">Min Group: {offer.min_group_size}+</Badge>
+                    <p className="text-xs text-[#A6A3AF]">{offer.description}</p>
+                    <div className="grid gap-2 text-[11px] text-[#A6A3AF] sm:grid-cols-2">
+                      <div>Min Spend: ₹{offer.min_spend_inr.toLocaleString()}</div>
+                      <div>Validity: {offer.valid_from} to {offer.valid_until}</div>
+                      <div>
+                        Blackout Dates:{" "}
+                        {offer.blackout_dates?.length ? offer.blackout_dates.join(", ") : "None listed"}
+                      </div>
+                      <div>Exclusions: {offer.exclusions}</div>
+                    </div>
                   </div>
-                  <p className="text-xs text-slate-300">{offer.description}</p>
-                  <div className="grid gap-2 text-[11px] text-slate-400 sm:grid-cols-2">
-                    <div>Min Spend: ₹{offer.min_spend_inr.toLocaleString()}</div>
-                    <div>
-                      Validity: {offer.valid_from} to {offer.valid_until}
-                    </div>
-                    <div>
-                      Blackout Dates:{" "}
-                      {offer.blackout_dates?.length ? offer.blackout_dates.join(", ") : "None listed"}
-                    </div>
-                    <div>Exclusions: {offer.exclusions}</div>
-                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Request Group Table Reservation */}
+            {user && (
+              <form onSubmit={submitReservation} className="nc-card space-y-4 p-6">
+                <div className="flex items-center gap-2 text-base font-bold text-white">
+                  <Calendar className="h-4 w-4 text-[#C084FC]" /> Request Group Table Reservation
                 </div>
-              ))
+                {resFeedback && (
+                  <div className="rounded-xl border border-[#22C55E]/40 bg-[#22C55E]/15 p-3 text-xs text-white">
+                    {resFeedback}
+                  </div>
+                )}
+                <div className="grid gap-3 sm:grid-cols-4">
+                  <input
+                    type="date"
+                    required
+                    value={resForm.reservation_date}
+                    onChange={(e) => setResForm({ ...resForm, reservation_date: e.target.value })}
+                    className="nc-input text-xs"
+                  />
+                  <input
+                    type="time"
+                    required
+                    value={resForm.reservation_time}
+                    onChange={(e) => setResForm({ ...resForm, reservation_time: e.target.value })}
+                    className="nc-input text-xs"
+                  />
+                  <input
+                    type="number"
+                    min={1}
+                    max={30}
+                    required
+                    value={resForm.party_size}
+                    onChange={(e) => setResForm({ ...resForm, party_size: Number(e.target.value) })}
+                    className="nc-input text-xs"
+                    placeholder="Party Size"
+                  />
+                  <select
+                    value={resForm.plan_id}
+                    onChange={(e) => setResForm({ ...resForm, plan_id: e.target.value })}
+                    className="nc-input text-xs"
+                  >
+                    <option value="">Personal / Direct</option>
+                    {myGroups.map((g) => (
+                      <option key={g.id} value={g.id}>{g.title}</option>
+                    ))}
+                  </select>
+                </div>
+                <input
+                  value={resForm.special_notes}
+                  onChange={(e) => setResForm({ ...resForm, special_notes: e.target.value })}
+                  placeholder="Table area preference or group notes..."
+                  className="nc-input text-xs"
+                />
+                <button type="submit" className="nc-btn-secondary text-xs">
+                  Send Table Request to Partner
+                </button>
+              </form>
             )}
           </div>
 
-          <div className="nc-card p-6 space-y-4">
+          <div className="nc-card space-y-4 p-6">
             <div className="flex items-center gap-2 text-base font-bold text-white">
-              <QrCode className="h-4 w-4 text-violet-400" /> Generate Attribution Pass
+              <QrCode className="h-4 w-4 text-[#A855F7]" /> Generate Attribution Pass
             </div>
-            <p className="text-xs text-slate-400">
-              Present this QR or redemption code at the venue so the partner can verify eligibility
-              and attribute the completed bill.
+            <p className="text-xs text-[#A6A3AF]">
+              Present this QR or redemption code at the venue so the partner can verify eligibility and attribute completed bills.
             </p>
             {error && <div className="text-xs text-rose-300">{error}</div>}
             {!user ? (
@@ -196,9 +370,7 @@ export const VenueDetailPage: React.FC = () => {
                 >
                   <option value="">General Partner Visit (No specific offer)</option>
                   {venue.active_offers.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.title}
-                    </option>
+                    <option key={o.id} value={o.id}>{o.title}</option>
                   ))}
                 </select>
                 <select
@@ -206,7 +378,7 @@ export const VenueDetailPage: React.FC = () => {
                   onChange={(e) => setSelectedPlanId(e.target.value)}
                   className="nc-input text-xs"
                 >
-                  <option value="">Solo / Direct Visit (No linked group)</option>
+                  <option value="">Direct Visit (No linked group)</option>
                   {myGroups.map((g) => (
                     <option key={g.id} value={g.id}>
                       {g.title} ({g.current_member_count} members)
@@ -214,20 +386,20 @@ export const VenueDetailPage: React.FC = () => {
                   ))}
                 </select>
                 <button onClick={generateCode} className="nc-btn-primary w-full text-xs">
-                  Generate QR & Code
+                  Generate QR &amp; Code
                 </button>
               </>
             )}
 
             {visitCode && (
-              <div className="rounded-xl border border-violet-500/40 bg-[#080C1A] p-4 text-center space-y-3">
+              <div className="space-y-3 rounded-xl border border-[#A855F7]/40 bg-[#111017] p-4 text-center">
                 <div className="mx-auto inline-block rounded-xl bg-white p-2.5">
                   <QRCodeSVG value={visitCode.qr_payload} size={136} />
                 </div>
-                <div className="font-mono text-sm font-extrabold text-violet-300">
+                <div className="font-mono text-sm font-extrabold text-[#C084FC]">
                   {visitCode.redemption_code}
                 </div>
-                <div className="text-[11px] text-slate-400">
+                <div className="text-[11px] text-[#A6A3AF]">
                   Status: {visitCode.status} · Group Size: {visitCode.group_size_at_visit}
                 </div>
               </div>
@@ -235,15 +407,83 @@ export const VenueDetailPage: React.FC = () => {
           </div>
         </div>
       ) : (
-        <div className="nc-card flex items-start gap-3 p-5 text-xs text-slate-300">
-          <AlertCircle className="h-5 w-5 text-slate-400 shrink-0" />
+        <div className="nc-card flex items-start gap-3 p-5 text-xs text-[#A6A3AF]">
+          <AlertCircle className="h-5 w-5 shrink-0 text-[#A6A3AF]" />
           <div>
-            <strong>General Venue Information:</strong> This venue is listed for discovery
-            convenience and does not currently have an active Verified Partner Offer or QR
-            attribution agreement with NiteCircle.
+            <strong className="text-white">General Venue Information:</strong> This venue is listed
+            for discovery convenience and does not currently have an active Verified Partner Offer or
+            QR attribution agreement with NIGHT GO.
           </div>
         </div>
       )}
+
+      {/* Community Venue Reviews (Verified submissions only—no fabricated reviews) */}
+      <div className="nc-card space-y-5 p-6">
+        <div>
+          <h2 className="text-lg font-bold text-white">
+            Community Reviews ({venue.reviews?.length || 0})
+          </h2>
+          <p className="text-xs text-[#A6A3AF]">
+            Reviews are submitted by real NIGHT GO accounts. We never fabricate venue ratings.
+          </p>
+        </div>
+
+        {(venue.reviews || []).length > 0 && (
+          <div className="grid gap-3 md:grid-cols-2">
+            {venue.reviews!.map((r) => (
+              <div key={r.id} className="rounded-xl border border-white/10 bg-[#111017] p-4 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-white">{r.title}</span>
+                  <span className="font-semibold text-[#F59E0B]">{"★".repeat(r.rating)}</span>
+                </div>
+                <p className="mt-1.5 text-[#A6A3AF]">{r.comment}</p>
+                <div className="mt-2 flex items-center justify-between text-[11px] text-[#A6A3AF]">
+                  <span>{r.author_name}</span>
+                  {r.visit_verified && <Badge variant="verified">Verified Visit</Badge>}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {user && (
+          <form onSubmit={submitReview} className="space-y-3 border-t border-white/10 pt-4">
+            <div className="text-xs font-bold text-white">Write an Honest Review</div>
+            {revFeedback && <div className="text-xs text-[#22C55E]">{revFeedback}</div>}
+            <div className="grid gap-3 sm:grid-cols-4">
+              <select
+                value={revForm.rating}
+                onChange={(e) => setRevForm({ ...revForm, rating: Number(e.target.value) })}
+                className="nc-input text-xs"
+              >
+                <option value={5}>5 Stars — Outstanding</option>
+                <option value={4}>4 Stars — Great Night</option>
+                <option value={3}>3 Stars — Good</option>
+                <option value={2}>2 Stars — Average</option>
+                <option value={1}>1 Star — Poor</option>
+              </select>
+              <input
+                required
+                value={revForm.title}
+                onChange={(e) => setRevForm({ ...revForm, title: e.target.value })}
+                placeholder="Review headline..."
+                className="nc-input text-xs sm:col-span-3"
+              />
+            </div>
+            <textarea
+              required
+              rows={2}
+              value={revForm.comment}
+              onChange={(e) => setRevForm({ ...revForm, comment: e.target.value })}
+              placeholder="Share music quality, crowd vibe, entry policy experience..."
+              className="nc-input text-xs"
+            />
+            <button type="submit" className="nc-btn-primary py-2 text-xs">
+              Publish Review
+            </button>
+          </form>
+        )}
+      </div>
     </div>
   );
 };

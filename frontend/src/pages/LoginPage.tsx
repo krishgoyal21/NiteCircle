@@ -51,7 +51,7 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#050711] px-4 py-12">
+    <div className="flex min-h-screen items-center justify-center bg-[#09090D] px-4 py-12">
       <motion.div
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
@@ -62,9 +62,9 @@ export const LoginPage: React.FC = () => {
           <div>
             <Link
               to="/"
-              className="inline-flex items-center gap-2 text-sm font-bold text-violet-300 transition hover:text-violet-200"
+              className="inline-flex items-center gap-2 text-sm font-bold text-[#C084FC] transition hover:text-white"
             >
-              <Sparkles className="h-4 w-4" /> NiteCircle · Delhi NCR
+              <Sparkles className="h-4 w-4 text-[#EC4899]" /> NIGHT GO · Delhi NCR
             </Link>
             <h1 className="mt-4 text-2xl font-extrabold text-white">Sign In to Your Account</h1>
             <p className="mt-1 text-sm text-slate-400">
@@ -135,9 +135,9 @@ export const LoginPage: React.FC = () => {
           </div>
 
           <div className="mt-6 flex items-center justify-between border-t border-white/10 pt-4 text-xs text-slate-400">
-            <span>New to NiteCircle?</span>
-            <Link to="/register" className="font-semibold text-violet-300 hover:underline">
-              Create Verified Account →
+            <span>New to NIGHT GO?</span>
+            <Link to="/register" className="font-semibold text-[#C084FC] hover:underline">
+              Create Free Account →
             </Link>
           </div>
         </div>

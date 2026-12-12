@@ -3,7 +3,7 @@ from decimal import Decimal, ROUND_HALF_UP
 import re
 from flask import Blueprint, request, jsonify
 from extensions import db
-from models import Venue, VenuePartnershipAgreement, Offer, VenueVisitBill, SupportTicket
+from models import Venue, VenuePartnershipAgreement, Offer, VenueVisitBill, SupportTicket, VenueReservation
 from services.auth_service import require_auth, require_roles, get_current_user
 from services.audit_service import record_audit, notify_user
 
@@ -337,3 +337,40 @@ def apply_as_venue_partner():
     )
     db.session.commit()
     return jsonify({"venue": venue.to_dict(), "user": user.to_self_dict()}), 201
+
+
+@partner_bp.route("/reservations", methods=["GET"])
+@require_roles("venue_partner", "admin")
+def list_partner_reservations():
+    user = get_current_user()
+    venue_id = request.args.get("venue_id", type=int)
+    venue = _get_partner_venue(user, venue_id)
+    if not venue:
+        return jsonify({"error": "No partner venue assigned to this account."}), 404
+    rows = VenueReservation.query.filter_by(venue_id=venue.id).order_by(VenueReservation.created_at.desc()).all()
+    return jsonify({"reservations": [r.to_dict() for r in rows]})
+
+
+@partner_bp.route("/reservations/<int:res_id>/decide", methods=["POST"])
+@require_roles("venue_partner", "admin")
+def decide_partner_reservation(res_id):
+    user = get_current_user()
+    res = VenueReservation.query.get_or_404(res_id)
+    venue = _get_partner_venue(user, res.venue_id)
+    if not venue:
+        return jsonify({"error": "Unauthorized to manage this reservation."}), 403
+    data = request.get_json(silent=True) or {}
+    decision = (data.get("decision") or "").strip().lower()
+    if decision not in {"confirmed", "declined"}:
+        return jsonify({"error": "Decision must be 'confirmed' or 'declined'."}), 400
+    res.status = decision
+    res.partner_note = (data.get("partner_note") or "").strip()
+    notify_user(
+        user_id=res.user_id,
+        title=f"Table Reservation {decision.title()}: {venue.name}",
+        body=res.partner_note or f"Your group table request for {res.reservation_date} at {res.reservation_time} was {decision}.",
+        kind="reservation",
+        link_path=f"/venues/{venue.id}",
+    )
+    db.session.commit()
+    return jsonify({"reservation": res.to_dict()})

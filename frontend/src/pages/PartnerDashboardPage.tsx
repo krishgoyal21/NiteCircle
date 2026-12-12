@@ -6,8 +6,9 @@ import { Badge } from "../components/Badge";
 
 export const PartnerDashboardPage: React.FC = () => {
   const [data, setData] = useState<any>(null);
-  const [tab, setTab] = useState<"overview" | "venue" | "offers" | "redemptions" | "statements" | "support">("overview");
+  const [tab, setTab] = useState<"overview" | "venue" | "offers" | "reservations" | "redemptions" | "statements" | "support">("overview");
   const [tickets, setTickets] = useState<any[]>([]);
+  const [reservations, setReservations] = useState<any[]>([]);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
 
@@ -49,11 +50,25 @@ export const PartnerDashboardPage: React.FC = () => {
         contact_phone: res.venue.contact_phone || "",
         is_late_night: res.venue.is_late_night,
       });
-      const sRes = await apiRequest<{ tickets: any[] }>("/partner/support");
+      const [sRes, rRes] = await Promise.all([
+        apiRequest<{ tickets: any[] }>("/partner/support"),
+        apiRequest<{ reservations: any[] }>(`/partner/reservations?venue_id=${res.venue.id}`).catch(() => ({ reservations: [] })),
+      ]);
       setTickets(sRes.tickets || []);
+      setReservations(rRes.reservations || []);
     } catch (err: any) {
       setError(err.message);
     }
+  };
+
+  const decideReservation = async (resId: number, decision: "confirmed" | "declined") => {
+    setFeedback("");
+    await apiRequest(`/partner/reservations/${resId}/decide`, {
+      method: "POST",
+      body: JSON.stringify({ decision }),
+    });
+    setFeedback(`Reservation ${decision}.`);
+    loadDashboard();
   };
 
   useEffect(() => {
@@ -172,6 +187,7 @@ export const PartnerDashboardPage: React.FC = () => {
           ["overview", "Overview & Analytics"],
           ["venue", "My Venue & Hours"],
           ["offers", "Offers"],
+          ["reservations", `Reservations (${reservations.length})`],
           ["redemptions", "QR / Code Validation"],
           ["statements", "Visits & Commission Statements"],
           ["support", "Partner Support"],
@@ -360,6 +376,46 @@ export const PartnerDashboardPage: React.FC = () => {
           )}
           <button type="submit" className="nc-btn-primary w-full text-xs">Submit Attribution Update</button>
         </form>
+      )}
+
+      {tab === "reservations" && (
+        <div className="nc-card space-y-4 p-6">
+          <h2 className="text-base font-bold text-white">Group Table Reservations ({reservations.length})</h2>
+          {reservations.length === 0 ? (
+            <p className="text-xs text-[#A6A3AF]">No group reservation requests yet.</p>
+          ) : (
+            <div className="space-y-3">
+              {reservations.map((r) => (
+                <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#111017] p-4 text-xs">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-bold text-[#C084FC]">{r.reservation_uid}</span>
+                      <span className="font-bold text-white">{r.member_name}</span>
+                      <Badge variant={r.status === "confirmed" ? "success" : r.status === "declined" ? "danger" : "warning"}>
+                        {r.status}
+                      </Badge>
+                    </div>
+                    <div className="mt-1 text-[#A6A3AF]">
+                      {r.reservation_date} at {r.reservation_time} · Party of {r.party_size}
+                      {r.plan_title ? ` · Group: ${r.plan_title}` : ""}
+                    </div>
+                    {r.special_notes && <div className="mt-1 text-[#A6A3AF]">Note: {r.special_notes}</div>}
+                  </div>
+                  {r.status === "pending" && (
+                    <div className="flex gap-2">
+                      <button onClick={() => decideReservation(r.id, "confirmed")} className="nc-btn-primary py-1.5 text-xs">
+                        Confirm Table
+                      </button>
+                      <button onClick={() => decideReservation(r.id, "declined")} className="nc-btn-secondary py-1.5 text-xs text-rose-300">
+                        Decline
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       )}
 
       {tab === "statements" && (

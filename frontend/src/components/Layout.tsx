@@ -19,6 +19,8 @@ import {
   LogOut,
   Menu,
   X,
+  Tag,
+  Crown,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { prefetchApi } from "../api/client";
@@ -38,32 +40,36 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const memberNav: NavItem[] = [
-    { label: "Home", to: "/home", icon: Home },
-    { label: "Find Your People", to: "/plans", icon: Compass },
-    { label: "Create a Plan", to: "/create-plan", icon: PlusCircle },
+    { label: "Discover", to: "/home", icon: Home },
+    { label: "Explore Groups", to: "/plans", icon: Compass },
+    { label: "Create Group", to: "/create-plan", icon: PlusCircle },
+    { label: "Host Dashboard", to: "/host-dashboard", icon: Crown },
     { label: "My Groups", to: "/my-groups", icon: Users },
-    { label: "Messages", to: "/messages", icon: MessageSquare },
-    { label: "Explore Places", to: "/venues", icon: MapPin },
-    { label: "Wallet", to: "/wallet", icon: Wallet },
+    { label: "Chats", to: "/messages", icon: MessageSquare },
+    { label: "Places", to: "/venues", icon: MapPin },
+    { label: "Offers", to: "/offers", icon: Tag },
+    { label: "Shared Wallet", to: "/wallet", icon: Wallet },
     { label: "Notifications", to: "/notifications", icon: Bell, badge: unreadNotifications },
     { label: "Profile", to: "/profile", icon: UserIcon },
-    { label: "Safety & Help", to: "/safety", icon: ShieldAlert },
+    { label: "Safety Centre", to: "/safety", icon: ShieldAlert },
   ];
 
   const partnerNav: NavItem[] = [
     { label: "Partner Dashboard", to: "/partner", icon: LayoutDashboard },
-    { label: "Explore Places", to: "/venues", icon: MapPin },
-    { label: "Safety & Help", to: "/safety", icon: ShieldAlert },
+    { label: "Places", to: "/venues", icon: MapPin },
+    { label: "Offers", to: "/offers", icon: Tag },
+    { label: "Safety Centre", to: "/safety", icon: ShieldAlert },
   ];
 
   const adminNav: NavItem[] = [
     { label: "Admin Console", to: "/admin", icon: LayoutDashboard },
     { label: "Analytics & BI", to: "/admin/analytics", icon: BarChart3 },
-    { label: "Find Your People", to: "/plans", icon: Compass },
-    { label: "Explore Places", to: "/venues", icon: MapPin },
+    { label: "Explore Groups", to: "/plans", icon: Compass },
+    { label: "Places", to: "/venues", icon: MapPin },
+    { label: "Offers", to: "/offers", icon: Tag },
     { label: "Partner Portal", to: "/partner", icon: Building2 },
-    { label: "Wallet & Rewards", to: "/wallet", icon: Wallet },
-    { label: "Safety & Help", to: "/safety", icon: ShieldAlert },
+    { label: "Shared Wallet", to: "/wallet", icon: Wallet },
+    { label: "Safety Centre", to: "/safety", icon: ShieldAlert },
   ];
 
   const navItems =
@@ -76,9 +82,9 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   const mobileBottomNav: NavItem[] =
     user?.role === "admin"
       ? [
-          { label: "Console", to: "/admin", icon: LayoutDashboard },
-          { label: "BI", to: "/admin/analytics", icon: BarChart3 },
-          { label: "People", to: "/plans", icon: Compass },
+          { label: "Admin", to: "/admin", icon: LayoutDashboard },
+          { label: "Analytics", to: "/admin/analytics", icon: BarChart3 },
+          { label: "Groups", to: "/plans", icon: Compass },
           { label: "Places", to: "/venues", icon: MapPin },
           { label: "Safety", to: "/safety", icon: ShieldAlert },
         ]
@@ -86,21 +92,21 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       ? [
           { label: "Portal", to: "/partner", icon: LayoutDashboard },
           { label: "Places", to: "/venues", icon: MapPin },
-          { label: "Safety", to: "/safety", icon: ShieldAlert },
+          { label: "Offers", to: "/offers", icon: Tag },
           { label: "Profile", to: "/profile", icon: UserIcon },
         ]
       : user
       ? [
-          { label: "Home", to: "/home", icon: Home },
-          { label: "People", to: "/plans", icon: Compass },
+          { label: "Discover", to: "/home", icon: Home },
           { label: "Create", to: "/create-plan", icon: PlusCircle },
           { label: "Places", to: "/venues", icon: MapPin },
-          { label: "Wallet", to: "/wallet", icon: Wallet },
+          { label: "Chats", to: "/messages", icon: MessageSquare },
+          { label: "Profile", to: "/profile", icon: UserIcon },
         ]
       : [
-          { label: "People", to: "/plans", icon: Compass },
+          { label: "Groups", to: "/plans", icon: Compass },
           { label: "Places", to: "/venues", icon: MapPin },
-          { label: "Partner", to: "/become-partner", icon: Building2 },
+          { label: "Offers", to: "/offers", icon: Tag },
           { label: "Safety", to: "/safety", icon: ShieldAlert },
           { label: "Sign In", to: "/login", icon: UserIcon },
         ];
@@ -130,25 +136,25 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   };
 
   return (
-    <div className="relative flex min-h-screen w-full max-w-full flex-col overflow-x-hidden bg-[#050711] text-slate-100 lg:flex-row">
+    <div className="relative flex min-h-screen w-full max-w-full flex-col overflow-x-hidden bg-[#09090D] text-white lg:flex-row">
       <AmbientBackdrop />
 
       {/* Mobile Header */}
-      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-white/[0.08] bg-[#060811]/90 px-4 py-3 backdrop-blur-xl lg:hidden">
+      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-white/[0.08] bg-[#09090D]/90 px-4 py-3 backdrop-blur-xl lg:hidden">
         <Link to={user ? "/home" : "/"} className="flex items-center gap-2.5">
           <BrandCrest size={32} />
-          <span className="text-base font-bold tracking-tight text-white">NiteCircle</span>
+          <span className="text-base font-extrabold tracking-tight text-white">NIGHT GO</span>
         </Link>
         <div className="flex items-center gap-2">
           {user && (
             <Link
               to="/notifications"
-              className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-slate-200 transition hover:border-violet-400/50"
+              className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-[#191620] text-[#A6A3AF] transition hover:border-[#A855F7]/50 hover:text-white"
               aria-label="Notifications"
             >
               <Bell className="h-4 w-4" />
               {unreadNotifications > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-fuchsia-500 px-1 text-[10px] font-bold text-white">
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#EC4899] px-1 text-[10px] font-bold text-white">
                   {unreadNotifications}
                 </span>
               )}
@@ -156,12 +162,12 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           )}
           {!user && (
             <Link to="/register" className="nc-btn-primary min-h-[34px] px-3 py-1.5 text-xs">
-              Join (₹99)
+              Join Free
             </Link>
           )}
           <button
             onClick={() => setMobileOpen(!mobileOpen)}
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-slate-200 transition hover:border-violet-400/50"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-[#191620] text-white transition hover:border-[#A855F7]/50"
             aria-label="Toggle Menu"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -184,7 +190,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 
       {/* Sidebar Navigation */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-72 shrink-0 flex-col border-r border-white/10 bg-[#070B19]/95 backdrop-blur-2xl transition-transform duration-300 lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 w-72 shrink-0 flex-col border-r border-white/10 bg-[#111017]/95 backdrop-blur-2xl transition-transform duration-300 lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:translate-x-0 ${
           mobileOpen ? "flex translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -196,8 +202,8 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           >
             <BrandCrest size={36} />
             <div>
-              <div className="text-base font-bold tracking-tight text-white">NiteCircle</div>
-              <LivePulse label="Delhi NCR" color="violet" />
+              <div className="text-base font-extrabold tracking-tight text-white">NIGHT GO</div>
+              <LivePulse label={user?.city_area?.split(",")[0] || "Delhi NCR"} color="violet" />
             </div>
           </Link>
           <button
@@ -306,28 +312,34 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 onClick={() => setMobileOpen(false)}
                 className="nc-btn-primary w-full py-2 text-xs"
               >
-                Join NiteCircle (₹99)
+                Join NIGHT GO Free
               </Link>
             </div>
           )}
         </div>
       </aside>
 
-      {/* Main Content (Zero exit delay for instant navigation) */}
+      {/* Main Content */}
       <div className="relative z-10 flex min-w-0 flex-1 flex-col pb-20 lg:pb-0">
         <main className="mx-auto w-full max-w-7xl flex-1 px-3.5 py-5 sm:px-6 sm:py-6 lg:px-8">
           <PageFade key={location.pathname}>{children}</PageFade>
         </main>
-        <footer className="border-t border-white/10 bg-[#050711]/80 px-4 py-4 text-xs text-slate-500 backdrop-blur-md sm:px-6">
-          <div className="mx-auto flex max-w-7xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <footer className="border-t border-white/10 bg-[#09090D]/85 px-4 py-4 text-xs text-[#A6A3AF] backdrop-blur-md sm:px-6">
+          <div className="mx-auto flex max-w-7xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <span className="font-semibold text-slate-300">NiteCircle · Delhi NCR</span> — Find
-              People. Build Groups. Make Plans. Discover Places.
+              <span className="font-semibold text-white">NIGHT GO · Delhi NCR</span> — Find Your People. Find Your Place. Go Out.
             </div>
-            <div className="text-slate-400">
-              Identity verification helps improve trust but does not guarantee another member&apos;s
-              behaviour or personal safety.
+            <div className="flex flex-wrap items-center gap-4 text-[11px]">
+              <Link to="/about" className="hover:text-white">About</Link>
+              <Link to="/how-it-works" className="hover:text-white">How It Works</Link>
+              <Link to="/safety" className="hover:text-white">Safety Centre</Link>
+              <Link to="/contact" className="hover:text-white">Contact</Link>
+              <Link to="/terms" className="hover:text-white">Terms</Link>
+              <Link to="/privacy" className="hover:text-white">Privacy</Link>
             </div>
+          </div>
+          <div className="mx-auto mt-2 max-w-7xl text-[11px] text-[#A6A3AF]/80">
+            NIGHT GO is a social nightlife discovery and group-matching platform (NOT a dating app). Identity verification helps improve trust but does not guarantee another member&apos;s behaviour or personal safety.
           </div>
         </footer>
       </div>
@@ -335,7 +347,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       {/* Mobile Bottom Tab Bar */}
       <nav
         aria-label="Mobile Navigation"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#070B19]/95 px-2 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] backdrop-blur-2xl lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#111017]/95 px-2 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] backdrop-blur-2xl lg:hidden"
       >
         <div className="mx-auto flex max-w-md items-center justify-around">
           {mobileBottomNav.map((item) => {

@@ -30,6 +30,29 @@ class User(db.Model):
     avatar_url = db.Column(db.String(500), default="")
     interests = db.Column(db.JSON, default=list)
     preferences = db.Column(db.JSON, default=dict)
+    nightlife_preferences = db.Column(
+        db.JSON,
+        default=lambda: {
+            "music_genres": [],
+            "venue_types": [],
+            "budget_per_night_inr": 2000,
+            "preferred_group_size": "5-8",
+            "social_style": "Social & Outgoing",
+            "availability": "Weekend",
+            "preferred_areas": ["Hauz Khas", "Connaught Place"],
+        },
+    )
+    notification_settings = db.Column(
+        db.JSON,
+        default=lambda: {
+            "in_app": True,
+            "email": True,
+            "sms": False,
+            "recommendations": True,
+            "group_updates": True,
+            "offers": True,
+        },
+    )
 
     # Roles: member | host | venue_partner | admin
     role = db.Column(db.String(32), nullable=False, default="member", index=True)
@@ -43,8 +66,10 @@ class User(db.Model):
     privacy_settings = db.Column(
         db.JSON,
         default=lambda: {
+            "show_age": True,
             "show_city_area": True,
             "show_interests": True,
+            "show_joined_groups": True,
             "allow_group_invites": True,
         },
     )
@@ -96,17 +121,29 @@ class User(db.Model):
             and self.is_registration_paid
         )
 
+    @property
+    def age_years(self):
+        if not self.date_of_birth:
+            return None
+        today = datetime.now(timezone.utc).date()
+        return today.year - self.date_of_birth.year - (
+            (today.month, today.day) < (self.date_of_birth.month, self.date_of_birth.day)
+        )
+
     def to_public_dict(self):
-        """Safe member profile for other members/hosts. NEVER exposes gov ID or payment info."""
+        """Safe member profile for other members/hosts. NEVER exposes gov ID, DOB, email, phone, or payment info."""
         privacy = self.privacy_settings or {}
+        prefs = self.nightlife_preferences or self.preferences or {}
         return {
             "id": self.id,
             "public_id": self.public_id,
             "full_name": self.full_name,
+            "age": self.age_years if privacy.get("show_age", True) else None,
             "bio": self.bio,
             "city_area": self.city_area if privacy.get("show_city_area", True) else "Delhi NCR",
             "avatar_url": self.avatar_url,
             "interests": (self.interests or []) if privacy.get("show_interests", True) else [],
+            "nightlife_preferences": prefs if privacy.get("show_interests", True) else {},
             "role": self.role,
             "is_verified": self.is_kyc_approved and self.is_registration_paid,
             "verification_badge": "Verified Member" if (self.is_kyc_approved and self.is_registration_paid) else "Pending Verification",
@@ -122,6 +159,8 @@ class User(db.Model):
             "date_of_birth": self.date_of_birth.isoformat() if self.date_of_birth else None,
             "gender": self.gender,
             "preferences": self.preferences or {},
+            "nightlife_preferences": self.nightlife_preferences or self.preferences or {},
+            "notification_settings": self.notification_settings or {},
             "otp_verified": self.otp_verified,
             "terms_accepted": self.terms_accepted,
             "privacy_accepted": self.privacy_accepted,
@@ -264,20 +303,28 @@ class Plan(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     public_id = db.Column(db.String(32), unique=True, nullable=False, default=lambda: new_uid("PLN"))
     host_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    venue_id = db.Column(db.Integer, db.ForeignKey("venues.id", ondelete="SET NULL"), nullable=True, index=True)
     title = db.Column(db.String(160), nullable=False)
     activity_type = db.Column(db.String(64), nullable=False, index=True)
     description = db.Column(db.Text, nullable=False)
+    cover_image_url = db.Column(db.String(500), default="")
     event_date = db.Column(db.String(20), nullable=False, index=True)  # YYYY-MM-DD
     start_time = db.Column(db.String(20), nullable=False)  # HH:MM
     meeting_area = db.Column(db.String(120), nullable=False, index=True)
+    budget_per_person_inr = db.Column(db.Integer, nullable=False, default=1500)
     desired_capacity = db.Column(db.Integer, nullable=False, default=6)
+    music_preferences = db.Column(db.JSON, default=list)
+    group_rules = db.Column(db.Text, default="Be respectful, verify arrival in group chat, and follow venue dress code.")
+    # mixed | women_only | men_only
+    access_preference = db.Column(db.String(32), nullable=False, default="mixed", index=True)
     member_preferences = db.Column(db.JSON, default=dict)
     # open | host_approval
-    joining_method = db.Column(db.String(32), nullable=False, default="open")
-    # public | verified_only
-    visibility = db.Column(db.String(32), nullable=False, default="verified_only")
-    # active | cancelled | completed
+    joining_method = db.Column(db.String(32), nullable=False, default="host_approval")
+    # public | verified_only | private
+    visibility = db.Column(db.String(32), nullable=False, default="public")
+    # active | closed | cancelled | completed
     status = db.Column(db.String(32), nullable=False, default="active", index=True)
+    is_closed = db.Column(db.Boolean, default=False, nullable=False)
     milestone_achieved = db.Column(db.Boolean, default=False, nullable=False)
     milestone_achieved_at = db.Column(db.DateTime, nullable=True)
     is_demo_data = db.Column(db.Boolean, default=False, nullable=False)
@@ -286,6 +333,7 @@ class Plan(db.Model):
     updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow, nullable=False)
 
     host = db.relationship("User", foreign_keys=[host_id])
+    venue = db.relationship("Venue", foreign_keys=[venue_id])
     memberships = db.relationship(
         "GroupMembership",
         back_populates="plan",
@@ -310,24 +358,34 @@ class Plan(db.Model):
                     user_membership = m.status
                     break
         pending_count = sum(1 for m in self.memberships if m.status == "pending_approval")
+        available_seats = max(0, self.desired_capacity - len(accepted))
         return {
             "id": self.id,
             "public_id": self.public_id,
             "host_id": self.host_id,
             "host": self.host.to_public_dict() if self.host else None,
+            "venue_id": self.venue_id,
+            "venue_name": self.venue.name if self.venue else None,
             "title": self.title,
             "activity_type": self.activity_type,
             "description": self.description,
+            "cover_image_url": self.cover_image_url,
             "event_date": self.event_date,
             "start_time": self.start_time,
             "meeting_area": self.meeting_area,
+            "budget_per_person_inr": self.budget_per_person_inr,
             "desired_capacity": self.desired_capacity,
             "current_member_count": len(accepted),
+            "available_seats": available_seats,
             "pending_request_count": pending_count,
+            "music_preferences": self.music_preferences or [],
+            "group_rules": self.group_rules or "",
+            "access_preference": self.access_preference or "mixed",
             "member_preferences": self.member_preferences or {},
             "joining_method": self.joining_method,
             "visibility": self.visibility,
             "status": self.status,
+            "is_closed": bool(self.is_closed or self.status == "closed"),
             "milestone_achieved": self.milestone_achieved,
             "milestone_achieved_at": self.milestone_achieved_at.isoformat() if self.milestone_achieved_at else None,
             "my_membership_status": user_membership,
@@ -495,19 +553,26 @@ class Venue(db.Model):
     slug = db.Column(db.String(180), unique=True, nullable=False)
     area = db.Column(db.String(120), nullable=False, index=True)
     address = db.Column(db.String(300), nullable=False)
+    category = db.Column(db.String(64), nullable=False, default="Lounges", index=True)
     description = db.Column(db.Text, nullable=False)
     gallery_urls = db.Column(db.JSON, default=list)
     ambience_tags = db.Column(db.JSON, default=list)
     activity_tags = db.Column(db.JSON, default=list)
+    music_genres = db.Column(db.JSON, default=list)
     operating_hours = db.Column(db.JSON, default=dict)
     hours_verified = db.Column(db.Boolean, default=False, nullable=False)
     last_hours_verified_at = db.Column(db.DateTime, nullable=True)
     last_entry_time = db.Column(db.String(40), nullable=True)
+    age_restriction = db.Column(db.String(64), default="21+ / 25+ as per Delhi NCR Excise norms")
+    dress_code = db.Column(db.String(120), default="Smart Casual")
     entry_cover_info = db.Column(db.String(160), default="")
     price_band = db.Column(db.String(60), default="₹₹₹")
     group_suitability = db.Column(db.String(120), default="Groups of 4–12")
     contact_phone = db.Column(db.String(40), default="")
     booking_url = db.Column(db.String(300), default="")
+    map_lat = db.Column(db.Float, nullable=True)
+    map_lng = db.Column(db.Float, nullable=True)
+    map_url = db.Column(db.String(400), default="")
     # general_info | pending_partner | verified_partner | suspended
     partner_status = db.Column(db.String(32), nullable=False, default="general_info", index=True)
     is_late_night = db.Column(db.Boolean, default=False, nullable=False)
@@ -527,9 +592,21 @@ class Venue(db.Model):
         back_populates="venue",
         cascade="all, delete-orphan",
     )
+    reviews = db.relationship(
+        "VenueReview",
+        back_populates="venue",
+        cascade="all, delete-orphan",
+        order_by="VenueReview.created_at.desc()",
+    )
 
     def to_dict(self):
         active_offers = [o.to_dict() for o in self.offers if o.is_active]
+        reviews_list = [r.to_dict() for r in self.reviews]
+        avg_rating = (
+            round(sum(r.rating for r in self.reviews) / len(self.reviews), 1)
+            if self.reviews
+            else None
+        )
         return {
             "id": self.id,
             "partner_user_id": self.partner_user_id,
@@ -537,25 +614,35 @@ class Venue(db.Model):
             "slug": self.slug,
             "area": self.area,
             "address": self.address,
+            "category": self.category,
             "description": self.description,
             "gallery_urls": self.gallery_urls or [],
             "ambience_tags": self.ambience_tags or [],
             "activity_tags": self.activity_tags or [],
+            "music_genres": self.music_genres or [],
             "operating_hours": self.operating_hours or {},
             "hours_verified": self.hours_verified,
             "last_hours_verified_at": self.last_hours_verified_at.isoformat() if self.last_hours_verified_at else None,
             "last_entry_time": self.last_entry_time,
+            "age_restriction": self.age_restriction,
+            "dress_code": self.dress_code,
             "entry_cover_info": self.entry_cover_info,
             "price_band": self.price_band,
             "group_suitability": self.group_suitability,
             "contact_phone": self.contact_phone,
             "booking_url": self.booking_url,
+            "map_lat": self.map_lat,
+            "map_lng": self.map_lng,
+            "map_url": self.map_url,
             "partner_status": self.partner_status,
             "listing_category": "Verified Partner" if self.partner_status == "verified_partner" else "General Venue Information",
             "is_late_night": self.is_late_night,
             "active_offers": active_offers,
             "all_offers": [o.to_dict() for o in self.offers],
             "agreement": self.agreement.to_dict() if self.agreement else None,
+            "avg_rating": avg_rating,
+            "review_count": len(reviews_list),
+            "reviews": reviews_list,
             "is_demo_data": self.is_demo_data,
             "created_at": self.created_at.isoformat(),
         }
@@ -866,4 +953,224 @@ class PlatformSetting(db.Model):
             "description": self.description,
             "is_unresolved_decision": self.is_unresolved_decision,
             "updated_at": self.updated_at.isoformat(),
+        }
+
+
+class GroupPoll(db.Model):
+    """Real-time group coordination & venue voting polls inside group chats."""
+
+    __tablename__ = "group_polls"
+
+    id = db.Column(db.Integer, primary_key=True)
+    chat_id = db.Column(db.Integer, db.ForeignKey("chats.id", ondelete="CASCADE"), nullable=False, index=True)
+    plan_id = db.Column(db.Integer, db.ForeignKey("plans.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    question = db.Column(db.String(220), nullable=False)
+    poll_type = db.Column(db.String(32), nullable=False, default="general")  # general | venue_vote | time_vote
+    is_closed = db.Column(db.Boolean, default=False, nullable=False)
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+
+    creator = db.relationship("User")
+    options = db.relationship("PollOption", back_populates="poll", cascade="all, delete-orphan")
+    votes = db.relationship("PollVote", back_populates="poll", cascade="all, delete-orphan")
+
+    def to_dict(self, current_user_id=None):
+        total_votes = len(self.votes)
+        my_option_id = None
+        if current_user_id:
+            for v in self.votes:
+                if v.user_id == current_user_id:
+                    my_option_id = v.option_id
+                    break
+        return {
+            "id": self.id,
+            "chat_id": self.chat_id,
+            "plan_id": self.plan_id,
+            "created_by": self.created_by,
+            "creator_name": self.creator.full_name if self.creator else None,
+            "question": self.question,
+            "poll_type": self.poll_type,
+            "is_closed": self.is_closed,
+            "total_votes": total_votes,
+            "my_option_id": my_option_id,
+            "options": [opt.to_dict(total_votes) for opt in self.options],
+            "created_at": self.created_at.isoformat(),
+        }
+
+
+class PollOption(db.Model):
+    __tablename__ = "poll_options"
+
+    id = db.Column(db.Integer, primary_key=True)
+    poll_id = db.Column(db.Integer, db.ForeignKey("group_polls.id", ondelete="CASCADE"), nullable=False, index=True)
+    label = db.Column(db.String(160), nullable=False)
+    venue_id = db.Column(db.Integer, db.ForeignKey("venues.id", ondelete="SET NULL"), nullable=True)
+
+    poll = db.relationship("GroupPoll", back_populates="options")
+    votes = db.relationship("PollVote", back_populates="option", cascade="all, delete-orphan")
+
+    def to_dict(self, total_votes=0):
+        count = len(self.votes)
+        pct = round((count / total_votes) * 100) if total_votes > 0 else 0
+        return {
+            "id": self.id,
+            "poll_id": self.poll_id,
+            "label": self.label,
+            "venue_id": self.venue_id,
+            "vote_count": count,
+            "percentage": pct,
+        }
+
+
+class PollVote(db.Model):
+    __tablename__ = "poll_votes"
+    __table_args__ = (
+        db.UniqueConstraint("poll_id", "user_id", name="uq_poll_user_vote"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    poll_id = db.Column(db.Integer, db.ForeignKey("group_polls.id", ondelete="CASCADE"), nullable=False, index=True)
+    option_id = db.Column(db.Integer, db.ForeignKey("poll_options.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+
+    poll = db.relationship("GroupPoll", back_populates="votes")
+    option = db.relationship("PollOption", back_populates="votes")
+
+
+class GroupAttendance(db.Model):
+    __tablename__ = "group_attendance"
+    __table_args__ = (
+        db.UniqueConstraint("plan_id", "user_id", name="uq_plan_user_attendance"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    plan_id = db.Column(db.Integer, db.ForeignKey("plans.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    status = db.Column(db.String(24), nullable=False, default="going")  # going | maybe | not_going
+    note = db.Column(db.String(200), default="")
+    updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+
+    user = db.relationship("User")
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "plan_id": self.plan_id,
+            "user_id": self.user_id,
+            "user": self.user.to_public_dict() if self.user else None,
+            "status": self.status,
+            "note": self.note,
+            "updated_at": self.updated_at.isoformat(),
+        }
+
+
+class SavedVenue(db.Model):
+    __tablename__ = "saved_venues"
+    __table_args__ = (
+        db.UniqueConstraint("user_id", "venue_id", name="uq_user_saved_venue"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    venue_id = db.Column(db.Integer, db.ForeignKey("venues.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+
+    venue = db.relationship("Venue")
+
+
+class VenueReservation(db.Model):
+    __tablename__ = "venue_reservations"
+
+    id = db.Column(db.Integer, primary_key=True)
+    reservation_uid = db.Column(db.String(32), unique=True, nullable=False, default=lambda: new_uid("RES"))
+    venue_id = db.Column(db.Integer, db.ForeignKey("venues.id", ondelete="CASCADE"), nullable=False, index=True)
+    plan_id = db.Column(db.Integer, db.ForeignKey("plans.id", ondelete="SET NULL"), nullable=True, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    reservation_date = db.Column(db.String(20), nullable=False)
+    reservation_time = db.Column(db.String(20), nullable=False)
+    party_size = db.Column(db.Integer, nullable=False, default=6)
+    special_notes = db.Column(db.Text, default="")
+    # pending | confirmed | declined | cancelled
+    status = db.Column(db.String(32), nullable=False, default="pending", index=True)
+    partner_note = db.Column(db.String(255), default="")
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+    updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+
+    venue = db.relationship("Venue")
+    plan = db.relationship("Plan")
+    user = db.relationship("User")
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "reservation_uid": self.reservation_uid,
+            "venue_id": self.venue_id,
+            "venue_name": self.venue.name if self.venue else None,
+            "plan_id": self.plan_id,
+            "plan_title": self.plan.title if self.plan else None,
+            "user_id": self.user_id,
+            "member_name": self.user.full_name if self.user else None,
+            "reservation_date": self.reservation_date,
+            "reservation_time": self.reservation_time,
+            "party_size": self.party_size,
+            "special_notes": self.special_notes,
+            "status": self.status,
+            "partner_note": self.partner_note,
+            "created_at": self.created_at.isoformat(),
+        }
+
+
+class VenueReview(db.Model):
+    __tablename__ = "reviews"
+    __table_args__ = (
+        db.UniqueConstraint("venue_id", "user_id", name="uq_venue_user_review"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    venue_id = db.Column(db.Integer, db.ForeignKey("venues.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    rating = db.Column(db.Integer, nullable=False)  # 1..5
+    title = db.Column(db.String(140), nullable=False)
+    comment = db.Column(db.Text, nullable=False)
+    visit_verified = db.Column(db.Boolean, default=False, nullable=False)
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+
+    venue = db.relationship("Venue", back_populates="reviews")
+    user = db.relationship("User")
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "venue_id": self.venue_id,
+            "user_id": self.user_id,
+            "author_name": self.user.full_name if self.user else "Verified Member",
+            "rating": self.rating,
+            "title": self.title,
+            "comment": self.comment,
+            "visit_verified": self.visit_verified,
+            "created_at": self.created_at.isoformat(),
+        }
+
+
+class ContactInquiry(db.Model):
+    __tablename__ = "contact_inquiries"
+
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(120), nullable=False)
+    email = db.Column(db.String(180), nullable=False)
+    topic = db.Column(db.String(80), nullable=False, default="general")
+    message = db.Column(db.Text, nullable=False)
+    status = db.Column(db.String(32), nullable=False, default="new")
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "name": self.name,
+            "email": self.email,
+            "topic": self.topic,
+            "message": self.message,
+            "status": self.status,
+            "created_at": self.created_at.isoformat(),
         }

@@ -304,7 +304,7 @@ def reset_password():
     notify_user(
         user_id=user.id,
         title="Password Updated",
-        body="Your NiteCircle password was reset via verified email OTP.",
+        body="Your NIGHT GO password was reset via verified email OTP.",
         kind="security",
         link_path="/profile",
     )
@@ -323,24 +323,89 @@ def me():
     })
 
 
+@auth_bp.route("/payments", methods=["GET"])
+@require_auth
+def my_payments():
+    user = get_current_user()
+    return jsonify({"payments": [p.to_dict() for p in user.payments]})
+
+
+@auth_bp.route("/users/<int:user_id>", methods=["GET"])
+@require_auth
+def get_member_public_profile(user_id):
+    viewer = get_current_user()
+    target = User.query.get_or_404(user_id)
+    if target.account_status in {"deleted", "suspended"}:
+        return jsonify({"error": "Profile unavailable."}), 404
+
+    from models import UserBlock, Plan, GroupMembership
+    blocked = UserBlock.query.filter(
+        ((UserBlock.blocker_id == viewer.id) & (UserBlock.blocked_id == target.id))
+        | ((UserBlock.blocker_id == target.id) & (UserBlock.blocked_id == viewer.id))
+    ).first()
+    if blocked:
+        return jsonify({"error": "Profile is unavailable due to block settings."}), 403
+
+    from services.matching_service import score_user_and_user
+    match_info = score_user_and_user(viewer, target)
+
+    hosted = [
+        p.to_dict(current_user_id=viewer.id)
+        for p in Plan.query.filter_by(host_id=target.id, status="active").order_by(Plan.created_at.desc()).limit(6).all()
+        if p.visibility != "private"
+    ]
+    joined = []
+    privacy = target.privacy_settings or {}
+    if privacy.get("show_joined_groups", True):
+        memberships = (
+            GroupMembership.query.filter_by(user_id=target.id, status="accepted")
+            .order_by(GroupMembership.joined_at.desc())
+            .limit(6)
+            .all()
+        )
+        for m in memberships:
+            if m.plan and m.plan.status == "active" and m.plan.visibility != "private" and m.plan.host_id != target.id:
+                joined.append(m.plan.to_dict(current_user_id=viewer.id))
+
+    return jsonify({
+        "member": target.to_public_dict(),
+        "match": match_info,
+        "hosted_groups": hosted,
+        "joined_groups": joined,
+    })
+
+
 @auth_bp.route("/profile", methods=["PUT", "PATCH"])
 @require_auth
 def update_profile():
     user = get_current_user()
     data = request.get_json(silent=True) or {}
 
-    if "full_name" in data and data["full_name"].strip():
-        user.full_name = data["full_name"].strip()
+    if "full_name" in data and str(data["full_name"]).strip():
+        user.full_name = str(data["full_name"]).strip()
     if "bio" in data:
         user.bio = (data["bio"] or "").strip()
-    if "city_area" in data and data["city_area"].strip():
-        user.city_area = data["city_area"].strip()
+    if "city_area" in data and str(data["city_area"]).strip():
+        user.city_area = str(data["city_area"]).strip()
     if "gender" in data:
         user.gender = (data["gender"] or "").strip()
+    if "date_of_birth" in data and data["date_of_birth"]:
+        try:
+            dob = date.fromisoformat(str(data["date_of_birth"]))
+            min_age = int(current_app.config.get("MINIMUM_AGE_POLICY", 18))
+            if _calculate_age(dob) < min_age:
+                return jsonify({"error": f"Minimum age policy ({min_age}+) not met."}), 400
+            user.date_of_birth = dob
+        except ValueError:
+            return jsonify({"error": "Invalid date_of_birth format (YYYY-MM-DD)."}), 400
     if "interests" in data and isinstance(data["interests"], list):
         user.interests = [str(x).strip() for x in data["interests"][:12] if str(x).strip()]
     if "preferences" in data and isinstance(data["preferences"], dict):
         user.preferences = data["preferences"]
+    if "nightlife_preferences" in data and isinstance(data["nightlife_preferences"], dict):
+        user.nightlife_preferences = {**(user.nightlife_preferences or {}), **data["nightlife_preferences"]}
+    if "notification_settings" in data and isinstance(data["notification_settings"], dict):
+        user.notification_settings = {**(user.notification_settings or {}), **data["notification_settings"]}
     if "privacy_settings" in data and isinstance(data["privacy_settings"], dict):
         user.privacy_settings = {**(user.privacy_settings or {}), **data["privacy_settings"]}
     if "avatar_url" in data:
@@ -460,7 +525,12 @@ def create_registration_payment_order():
 
     return jsonify({
         "payment": payment.to_dict(),
-        "notice": "SANDBOX PAYMENT MODE: No real money is charged. Live payment gateway & GST invoice presentation require CA/gateway confirmation.",
+        "razorpay_key_id": current_app.config.get("RAZORPAY_KEY_ID") or None,
+        "notice": (
+            "RAZORPAY TEST/LIVE GATEWAY ACTIVE."
+            if not order.is_sandbox
+            else "SANDBOX / TEST PAYMENT MODE: No real money is charged. Live payment gateway & GST invoice presentation require CA/Razorpay live credentials."
+        ),
     }), 201
 
 
@@ -471,6 +541,8 @@ def verify_registration_payment():
     data = request.get_json(silent=True) or {}
     order_id = (data.get("provider_order_id") or "").strip()
     simulate_outcome = data.get("simulate_outcome")
+    razorpay_payment_id = data.get("razorpay_payment_id")
+    razorpay_signature = data.get("razorpay_signature")
 
     payment = RegistrationPayment.query.filter_by(
         user_id=user.id, provider_order_id=order_id
@@ -481,7 +553,15 @@ def verify_registration_payment():
         return jsonify({"payment": payment.to_dict(), "user": user.to_self_dict()})
 
     provider = get_payment_provider()
-    result = provider.verify_payment(order_id=order_id, simulate_outcome=simulate_outcome)
+    try:
+        result = provider.verify_payment(
+            order_id=order_id,
+            simulate_outcome=simulate_outcome,
+            razorpay_payment_id=razorpay_payment_id,
+            razorpay_signature=razorpay_signature,
+        )
+    except TypeError:
+        result = provider.verify_payment(order_id=order_id, simulate_outcome=simulate_outcome)
 
     payment.provider_payment_id = result.provider_payment_id
     payment.status = result.status

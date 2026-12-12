@@ -1,6 +1,6 @@
 from flask import Blueprint, request, jsonify
 from extensions import db
-from models import ReportModeration, UserBlock, SupportTicket, User
+from models import ReportModeration, UserBlock, SupportTicket, User, ContactInquiry
 from services.auth_service import require_auth, get_current_user
 from services.audit_service import record_audit
 
@@ -160,3 +160,30 @@ def my_support_tickets():
     )
     db.session.commit()
     return jsonify({"ticket": ticket.to_dict()}), 201
+
+
+@safety_bp.route("/my-reports", methods=["GET"])
+@require_auth
+def my_reports():
+    user = get_current_user()
+    rows = (
+        ReportModeration.query.filter_by(reporter_id=user.id)
+        .order_by(ReportModeration.created_at.desc())
+        .all()
+    )
+    return jsonify({"reports": [r.to_dict() for r in rows]})
+
+
+@safety_bp.route("/contact", methods=["POST"])
+def submit_contact_inquiry():
+    data = request.get_json(silent=True) or {}
+    name = (data.get("name") or "").strip()
+    email = (data.get("email") or "").strip()
+    topic = (data.get("topic") or "general").strip()
+    message = (data.get("message") or "").strip()
+    if not name or not email or not message:
+        return jsonify({"error": "Name, email, and message are required."}), 400
+    inquiry = ContactInquiry(name=name, email=email, topic=topic, message=message)
+    db.session.add(inquiry)
+    db.session.commit()
+    return jsonify({"inquiry": inquiry.to_dict(), "message": "Thank you! Our Delhi NCR team received your inquiry."}), 201

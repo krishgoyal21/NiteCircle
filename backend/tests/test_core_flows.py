@@ -376,3 +376,117 @@ def test_signup_email_otp_and_forgot_password_flow(client):
     assert client.post("/api/auth/login", json={"identifier": "kriti@example.com", "password": "OldPassword@123"}).status_code == 401
     ok_login = client.post("/api/auth/login", json={"identifier": "kriti@example.com", "password": "NewPassword@456"})
     assert ok_login.status_code == 200
+
+
+def test_matching_engine_polls_attendance_access_and_reservations(client):
+    with client.application.app_context():
+        host = _create_user("Rhea Host", "rhea@nightgo.in", "+919700000001")
+        host.gender = "Female"
+        host.nightlife_preferences = {
+            "music_genres": ["EDM", "Techno"],
+            "venue_types": ["Clubs", "Rooftop parties"],
+            "budget_per_night_inr": 2500,
+            "preferred_group_size": "5-8",
+            "availability": "Weekend",
+            "preferred_areas": ["Hauz Khas"],
+        }
+        f_guest = _create_user("Tara Guest", "tara@nightgo.in", "+919700000002")
+        f_guest.gender = "Female"
+        f_guest.nightlife_preferences = {
+            "music_genres": ["EDM"],
+            "venue_types": ["Clubs"],
+            "budget_per_night_inr": 2400,
+            "preferred_group_size": "5-8",
+            "availability": "Weekend",
+            "preferred_areas": ["Hauz Khas"],
+        }
+        m_guest = _create_user("Kabir Guest", "kabir@nightgo.in", "+919700000003")
+        m_guest.gender = "Male"
+        admin = _create_user("Admin", "adm@nightgo.in", "+919700000004", role="admin")
+        partner = _create_user("Partner", "prt@nightgo.in", "+919700000005", role="venue_partner")
+        v = Venue(
+            partner_user_id=partner.id,
+            name="Club Prism",
+            slug="club-prism",
+            area="Hauz Khas, New Delhi",
+            address="HKV",
+            category="Nightclubs",
+            description="Techno nightclub",
+            partner_status="verified_partner",
+        )
+        db.session.add(v)
+        db.session.commit()
+        vid = v.id
+
+    h_tok = _login(client, "rhea@nightgo.in")
+    f_tok = _login(client, "tara@nightgo.in")
+    m_tok = _login(client, "kabir@nightgo.in")
+    a_tok = _login(client, "adm@nightgo.in")
+    p_tok = _login(client, "prt@nightgo.in")
+
+    # Host creates women-only group
+    cp = client.post("/api/plans", headers={"Authorization": f"Bearer {h_tok}"}, json={
+        "title": "Ladies Techno Rooftop Night",
+        "activity_type": "Club Night",
+        "description": "Women-only techno night in HKV",
+        "event_date": date.today().isoformat(),
+        "start_time": "21:30",
+        "meeting_area": "Hauz Khas, New Delhi",
+        "venue_id": vid,
+        "budget_per_person_inr": 2500,
+        "desired_capacity": 6,
+        "music_preferences": ["EDM", "Techno"],
+        "access_preference": "women_only",
+        "joining_method": "open",
+    })
+    assert cp.status_code == 201
+    plan_id = cp.get_json()["plan"]["id"]
+
+    # Male guest blocked by women_only access_preference
+    assert client.post(f"/api/plans/{plan_id}/join", headers={"Authorization": f"Bearer {m_tok}"}).status_code == 403
+
+    # AI recommended groups returns explainable match score (not trust score) for female guest
+    rec = client.get("/api/plans/recommended", headers={"Authorization": f"Bearer {f_tok}"}).get_json()["plans"]
+    assert any(p["id"] == plan_id and p["match"]["is_trust_score"] is False for p in rec)
+
+    # Female guest joins -> chat & polls & attendance unlocked
+    jf = client.post(f"/api/plans/{plan_id}/join", headers={"Authorization": f"Bearer {f_tok}"})
+    assert jf.status_code == 201
+    chat_id = client.get(f"/api/plans/{plan_id}", headers={"Authorization": f"Bearer {f_tok}"}).get_json()["chat_id"]
+
+    # Create poll & vote
+    poll_r = client.post(f"/api/chats/{chat_id}/polls", headers={"Authorization": f"Bearer {h_tok}"}, json={
+        "question": "Entry time?",
+        "poll_type": "time_vote",
+        "options": ["9:30 PM", "10:15 PM"],
+    })
+    assert poll_r.status_code == 201
+    poll_id = poll_r.get_json()["poll"]["id"]
+    opt_id = poll_r.get_json()["poll"]["options"][0]["id"]
+    vote_r = client.post(f"/api/chats/{chat_id}/polls/{poll_id}/vote", headers={"Authorization": f"Bearer {f_tok}"}, json={"option_id": opt_id})
+    assert vote_r.status_code == 200
+    assert vote_r.get_json()["poll"]["total_votes"] == 1
+
+    # Confirm attendance
+    att_r = client.post(f"/api/plans/{plan_id}/attendance", headers={"Authorization": f"Bearer {f_tok}"}, json={"status": "going"})
+    assert att_r.status_code == 200
+    assert att_r.get_json()["my_attendance"]["status"] == "going"
+
+    # Admin updates matching weights (invalid sum rejected, sum==100 accepted)
+    bad_w = client.put("/api/admin/matching-weights", headers={"Authorization": f"Bearer {a_tok}"}, json={"location": 50})
+    assert bad_w.status_code == 400
+    good_w = client.put("/api/admin/matching-weights", headers={"Authorization": f"Bearer {a_tok}"}, json={
+        "location": 25, "availability": 15, "budget": 15, "music": 15, "venue": 10, "social": 10, "group_size": 10
+    })
+    assert good_w.status_code == 200
+
+    # Venue reservation & partner confirmation + review
+    res_r = client.post(f"/api/venues/{vid}/reserve", headers={"Authorization": f"Bearer {h_tok}"}, json={
+        "reservation_date": "2026-12-20", "reservation_time": "21:30", "party_size": 6, "plan_id": plan_id
+    })
+    assert res_r.status_code == 201
+    res_id = res_r.get_json()["reservation"]["id"]
+    dec_r = client.post(f"/api/partner/reservations/{res_id}/decide", headers={"Authorization": f"Bearer {p_tok}"}, json={"decision": "confirmed"})
+    assert dec_r.status_code == 200
+    assert dec_r.get_json()["reservation"]["status"] == "confirmed"
+

@@ -14,7 +14,7 @@ class SMTPEmailOTPProvider(OTPProvider):
         port = int(current_app.config.get("SMTP_PORT", 587))
         user = current_app.config.get("SMTP_USER", "")
         password = current_app.config.get("SMTP_PASS", "")
-        sender = current_app.config.get("SMTP_FROM", user or "noreply@nitecircle.in")
+        sender = current_app.config.get("SMTP_FROM", user or "noreply@nightgo.in")
         use_tls = bool(current_app.config.get("SMTP_USE_TLS", True))
 
         if not host or not user or not password:
@@ -27,15 +27,15 @@ class SMTPEmailOTPProvider(OTPProvider):
 
         is_reset = purpose == "password_reset"
         subject = (
-            "NiteCircle – Password Reset Verification Code"
+            "NIGHT GO – Password Reset Verification Code"
             if is_reset
-            else "NiteCircle – Verify Your Email Address"
+            else "NIGHT GO – Verify Your Email Address"
         )
         heading = "Reset Your Password" if is_reset else "Verify Your Email"
         intro = (
-            "Use the 6-digit verification code below to reset your NiteCircle password:"
+            "Use the 6-digit verification code below to reset your NIGHT GO password:"
             if is_reset
-            else "Welcome to NiteCircle! Use the 6-digit code below to verify your email address:"
+            else "Welcome to NIGHT GO! Use the 6-digit code below to verify your email address:"
         )
 
         msg = EmailMessage()
@@ -48,14 +48,14 @@ class SMTPEmailOTPProvider(OTPProvider):
         )
         msg.add_alternative(
             f"""
-            <div style="font-family:Arial,sans-serif;background:#070B19;color:#F8FAFC;padding:32px;border-radius:16px;max-width:520px;margin:auto;border:1px solid #334155;">
-              <h2 style="margin:0 0 8px;color:#C4B5FD;">NiteCircle · Delhi NCR</h2>
+            <div style="font-family:Arial,sans-serif;background:#09090D;color:#FFFFFF;padding:32px;border-radius:16px;max-width:520px;margin:auto;border:1px solid #2A2538;">
+              <h2 style="margin:0 0 8px;color:#C084FC;">NIGHT GO · Delhi NCR</h2>
               <h3 style="margin:0 0 16px;color:#FFFFFF;">{heading}</h3>
-              <p style="color:#CBD5E1;font-size:14px;line-height:1.5;">{intro}</p>
-              <div style="margin:24px 0;padding:18px;text-align:center;background:#111834;border:1px solid #8B5CF6;border-radius:12px;">
+              <p style="color:#A6A3AF;font-size:14px;line-height:1.5;">{intro}</p>
+              <div style="margin:24px 0;padding:18px;text-align:center;background:#191620;border:1px solid #A855F7;border-radius:12px;">
                 <span style="font-size:28px;font-weight:800;letter-spacing:6px;color:#FFFFFF;font-family:monospace;">{code}</span>
               </div>
-              <p style="color:#94A3B8;font-size:12px;">Expires in 10 minutes. Never share this code with anyone.</p>
+              <p style="color:#A6A3AF;font-size:12px;">Expires in 10 minutes. Never share this code with anyone.</p>
             </div>
             """,
             subtype="html",
@@ -106,4 +106,12 @@ def get_kyc_provider():
 
 
 def get_payment_provider():
+    provider_key = current_app.config.get("PAYMENT_PROVIDER", "auto")
+    has_rzp = bool(
+        current_app.config.get("RAZORPAY_KEY_ID")
+        and current_app.config.get("RAZORPAY_KEY_SECRET")
+    )
+    if provider_key == "razorpay" or (provider_key == "auto" and has_rzp):
+        from .sandbox import RazorpayPaymentProvider
+        return RazorpayPaymentProvider()
     return SandboxPaymentProvider()

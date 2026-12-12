@@ -48,7 +48,7 @@ export const BecomePartnerPage: React.FC = () => {
           Delhi NCR Hospitality Network
         </Badge>
         <h1 className="mt-3 text-3xl font-extrabold text-white sm:text-4xl">
-          Partner Your Venue With NiteCircle
+          Partner Your Venue With NIGHT GO
         </h1>
         <p className="mt-2 max-w-2xl text-sm text-slate-300">
           Bring high-intent, identity-verified social groups to your tables with ₹0 pilot

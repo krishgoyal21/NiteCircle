@@ -13,6 +13,7 @@ import {
   BarChart3,
   MessageSquare,
   CreditCard,
+  Sliders,
 } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { Badge } from "../components/Badge";
@@ -29,6 +30,7 @@ type AdminTab =
   | "venues"
   | "reports"
   | "tickets"
+  | "matching"
   | "audit"
   | "settings";
 
@@ -47,6 +49,15 @@ export const AdminDashboardPage: React.FC = () => {
   const [ticketToRespond, setTicketToRespond] = useState<number | null>(null);
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
   const [settings, setSettings] = useState<any[]>([]);
+  const [matchingWeights, setMatchingWeights] = useState<Record<string, number>>({
+    location: 20,
+    availability: 20,
+    budget: 15,
+    music: 15,
+    venue: 10,
+    social: 10,
+    group_size: 10,
+  });
   const [userSearch, setUserSearch] = useState("");
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
@@ -87,6 +98,9 @@ export const AdminDashboardPage: React.FC = () => {
       } else if (activeTab === "audit") {
         const res = await apiRequest<any>("/admin/audit-logs");
         setAuditLogs(res.audit_logs || []);
+      } else if (activeTab === "matching") {
+        const res = await apiRequest<any>("/admin/matching-weights");
+        if (res.weights) setMatchingWeights(res.weights);
       } else if (activeTab === "settings") {
         const res = await apiRequest<any>("/admin/settings");
         setSettings(res.settings || []);
@@ -162,6 +176,22 @@ export const AdminDashboardPage: React.FC = () => {
     loadTab("tickets");
   };
 
+  const saveMatchingWeights = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setFeedback("");
+    try {
+      const res = await apiRequest<any>("/admin/matching-weights", {
+        method: "PUT",
+        body: JSON.stringify(matchingWeights),
+      });
+      setMatchingWeights(res.weights);
+      setFeedback("AI matching weights updated across Discover & Host dashboards.");
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
   const TABS: [AdminTab, string, any][] = [
     ["overview", "Overview", ShieldCheck],
     ["users", "Users", Users],
@@ -173,6 +203,7 @@ export const AdminDashboardPage: React.FC = () => {
     ["venues", "Venues & Partners", Building2],
     ["reports", "Reports", Flag],
     ["tickets", "Support", LifeBuoy],
+    ["matching", "Matching Config", Sliders],
     ["audit", "Audit Logs", FileText],
     ["settings", "Policy Settings", Settings],
   ];
@@ -661,6 +692,51 @@ export const AdminDashboardPage: React.FC = () => {
             </tbody>
           </table>
         </div>
+      )}
+
+      {/* Matching Configuration */}
+      {tab === "matching" && (
+        <form onSubmit={saveMatchingWeights} className="nc-card space-y-4 p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold text-white">AI Matching Engine Weights</h2>
+              <p className="text-xs text-[#A6A3AF]">
+                Adjust compatibility weights dynamically. Total must sum to exactly 100%.
+              </p>
+            </div>
+            <Badge
+              variant={
+                Object.values(matchingWeights).reduce((a, b) => a + Number(b || 0), 0) === 100
+                  ? "success"
+                  : "danger"
+              }
+            >
+              Total: {Object.values(matchingWeights).reduce((a, b) => a + Number(b || 0), 0)}%
+            </Badge>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {Object.entries(matchingWeights).map(([k, val]) => (
+              <div key={k} className="rounded-xl border border-white/10 bg-[#111017] p-3.5">
+                <label className="mb-1 block text-xs font-semibold capitalize text-white">
+                  {k.replace("_", " ")} (%)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={val}
+                  onChange={(e) =>
+                    setMatchingWeights({ ...matchingWeights, [k]: Number(e.target.value) })
+                  }
+                  className="nc-input text-xs"
+                />
+              </div>
+            ))}
+          </div>
+          <button type="submit" className="nc-btn-primary text-xs">
+            Save Matching Weights
+          </button>
+        </form>
       )}
 
       {/* Configurable Policy Settings (Unresolved Founder Decisions) */}

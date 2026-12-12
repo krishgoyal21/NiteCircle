@@ -7,14 +7,18 @@ import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
 import { OtpVerifyPage, VerificationStatusPage, PaymentPage } from "./pages/OnboardingPages";
+import { OnboardingWizardPage } from "./pages/OnboardingWizardPage";
 import { HomeDashboardPage } from "./pages/HomeDashboardPage";
 import { FindPeoplePage } from "./pages/FindPeoplePage";
 import { CreatePlanPage } from "./pages/CreatePlanPage";
 import { PlanDetailPage } from "./pages/PlanDetailPage";
+import { HostDashboardPage } from "./pages/HostDashboardPage";
 import { MyGroupsPage } from "./pages/MyGroupsPage";
+import { MemberProfilePage } from "./pages/MemberProfilePage";
 import { MessagesPage, GroupChatPage } from "./pages/GroupChatPage";
 import { ExplorePlacesPage } from "./pages/ExplorePlacesPage";
 import { VenueDetailPage } from "./pages/VenueDetailPage";
+import { OffersPage } from "./pages/OffersPage";
 import { WalletPage } from "./pages/WalletPage";
 import { NotificationsPage } from "./pages/NotificationsPage";
 import { ProfilePage } from "./pages/ProfilePage";
@@ -23,14 +27,21 @@ import { PartnerDashboardPage } from "./pages/PartnerDashboardPage";
 import { BecomePartnerPage } from "./pages/BecomePartnerPage";
 import { AdminDashboardPage } from "./pages/AdminDashboardPage";
 import { AdminAnalyticsPage } from "./pages/AdminAnalyticsPage";
+import {
+  AboutPage,
+  HowItWorksPage,
+  ContactPage,
+  TermsPage,
+  PrivacyPage,
+} from "./pages/PublicInfoPages";
 import { LaunchSplash, RouteTransitionLayer } from "./components/MotionPrimitives";
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, loading } = useAuth();
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#050711] text-sm text-slate-400">
-        Loading NiteCircle...
+      <div className="flex min-h-screen items-center justify-center bg-[#09090D] text-sm text-[#A6A3AF]">
+        Loading NIGHT GO...
       </div>
     );
   }
@@ -47,25 +58,38 @@ export const App: React.FC = () => {
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/admin-login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
 
-          {/* App Shell Routes */}
+          {/* Public Informational & Legal Pages */}
+          <Route path="/about" element={<Layout><AboutPage /></Layout>} />
+          <Route path="/how-it-works" element={<Layout><HowItWorksPage /></Layout>} />
+          <Route path="/contact" element={<Layout><ContactPage /></Layout>} />
+          <Route path="/terms" element={<Layout><TermsPage /></Layout>} />
+          <Route path="/privacy" element={<Layout><PrivacyPage /></Layout>} />
+          <Route path="/offers" element={<Layout><OffersPage /></Layout>} />
+          <Route path="/become-partner" element={<Layout><BecomePartnerPage /></Layout>} />
+          <Route path="/plans" element={<Layout><FindPeoplePage /></Layout>} />
+          <Route path="/plans/:id" element={<Layout><PlanDetailPage /></Layout>} />
+          <Route path="/venues" element={<Layout><ExplorePlacesPage /></Layout>} />
+          <Route path="/venues/:id" element={<Layout><VenueDetailPage /></Layout>} />
+          <Route path="/safety" element={<Layout><SafetyHelpPage /></Layout>} />
+
+          {/* Authenticated Member & Onboarding Pages */}
           <Route
-            path="/become-partner"
+            path="/onboarding"
             element={
-              <Layout>
-                <BecomePartnerPage />
-              </Layout>
+              <ProtectedRoute>
+                <Layout><OnboardingWizardPage /></Layout>
+              </ProtectedRoute>
             }
           />
           <Route
             path="/otp-verify"
             element={
               <ProtectedRoute>
-                <Layout>
-                  <OtpVerifyPage />
-                </Layout>
+                <Layout><OtpVerifyPage /></Layout>
               </ProtectedRoute>
             }
           />
@@ -73,9 +97,7 @@ export const App: React.FC = () => {
             path="/verification-status"
             element={
               <ProtectedRoute>
-                <Layout>
-                  <VerificationStatusPage />
-                </Layout>
+                <Layout><VerificationStatusPage /></Layout>
               </ProtectedRoute>
             }
           />
@@ -83,9 +105,7 @@ export const App: React.FC = () => {
             path="/payment"
             element={
               <ProtectedRoute>
-                <Layout>
-                  <PaymentPage />
-                </Layout>
+                <Layout><PaymentPage /></Layout>
               </ProtectedRoute>
             }
           />
@@ -93,45 +113,47 @@ export const App: React.FC = () => {
             path="/home"
             element={
               <ProtectedRoute>
-                <Layout>
-                  <HomeDashboardPage />
-                </Layout>
+                <Layout><HomeDashboardPage /></Layout>
               </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/plans"
-            element={
-              <Layout>
-                <FindPeoplePage />
-              </Layout>
             }
           />
           <Route
             path="/create-plan"
             element={
               <ProtectedRoute>
-                <Layout>
-                  <CreatePlanPage />
-                </Layout>
+                <Layout><CreatePlanPage /></Layout>
               </ProtectedRoute>
             }
           />
           <Route
-            path="/plans/:id"
+            path="/host-dashboard"
             element={
-              <Layout>
-                <PlanDetailPage />
-              </Layout>
+              <ProtectedRoute>
+                <Layout><HostDashboardPage /></Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/join-requests"
+            element={
+              <ProtectedRoute>
+                <Layout><HostDashboardPage /></Layout>
+              </ProtectedRoute>
             }
           />
           <Route
             path="/my-groups"
             element={
               <ProtectedRoute>
-                <Layout>
-                  <MyGroupsPage />
-                </Layout>
+                <Layout><MyGroupsPage /></Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/members/:id"
+            element={
+              <ProtectedRoute>
+                <Layout><MemberProfilePage /></Layout>
               </ProtectedRoute>
             }
           />
@@ -139,9 +161,7 @@ export const App: React.FC = () => {
             path="/messages"
             element={
               <ProtectedRoute>
-                <Layout>
-                  <MessagesPage />
-                </Layout>
+                <Layout><MessagesPage /></Layout>
               </ProtectedRoute>
             }
           />
@@ -149,35 +169,15 @@ export const App: React.FC = () => {
             path="/chat/:chatId"
             element={
               <ProtectedRoute>
-                <Layout>
-                  <GroupChatPage />
-                </Layout>
+                <Layout><GroupChatPage /></Layout>
               </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/venues"
-            element={
-              <Layout>
-                <ExplorePlacesPage />
-              </Layout>
-            }
-          />
-          <Route
-            path="/venues/:id"
-            element={
-              <Layout>
-                <VenueDetailPage />
-              </Layout>
             }
           />
           <Route
             path="/wallet"
             element={
               <ProtectedRoute>
-                <Layout>
-                  <WalletPage />
-                </Layout>
+                <Layout><WalletPage /></Layout>
               </ProtectedRoute>
             }
           />
@@ -185,9 +185,7 @@ export const App: React.FC = () => {
             path="/notifications"
             element={
               <ProtectedRoute>
-                <Layout>
-                  <NotificationsPage />
-                </Layout>
+                <Layout><NotificationsPage /></Layout>
               </ProtectedRoute>
             }
           />
@@ -195,27 +193,25 @@ export const App: React.FC = () => {
             path="/profile"
             element={
               <ProtectedRoute>
-                <Layout>
-                  <ProfilePage />
-                </Layout>
+                <Layout><ProfilePage /></Layout>
               </ProtectedRoute>
             }
           />
           <Route
-            path="/safety"
+            path="/settings"
             element={
-              <Layout>
-                <SafetyHelpPage />
-              </Layout>
+              <ProtectedRoute>
+                <Layout><ProfilePage /></Layout>
+              </ProtectedRoute>
             }
           />
+
+          {/* Partner & Admin Pages */}
           <Route
             path="/partner"
             element={
               <ProtectedRoute>
-                <Layout>
-                  <PartnerDashboardPage />
-                </Layout>
+                <Layout><PartnerDashboardPage /></Layout>
               </ProtectedRoute>
             }
           />
@@ -223,9 +219,7 @@ export const App: React.FC = () => {
             path="/admin"
             element={
               <ProtectedRoute>
-                <Layout>
-                  <AdminDashboardPage />
-                </Layout>
+                <Layout><AdminDashboardPage /></Layout>
               </ProtectedRoute>
             }
           />
@@ -233,9 +227,7 @@ export const App: React.FC = () => {
             path="/admin/analytics"
             element={
               <ProtectedRoute>
-                <Layout>
-                  <AdminAnalyticsPage />
-                </Layout>
+                <Layout><AdminAnalyticsPage /></Layout>
               </ProtectedRoute>
             }
           />

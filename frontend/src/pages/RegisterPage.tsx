@@ -19,12 +19,15 @@ const INTEREST_OPTIONS = [
 
 const DELHI_AREAS = [
   "Hauz Khas, New Delhi",
-  "CyberHub, Gurugram",
   "Connaught Place, New Delhi",
-  "Khan Market, New Delhi",
+  "Aerocity, New Delhi",
   "Saket, New Delhi",
-  "Sector 18, Noida",
   "Greater Kailash, New Delhi",
+  "Dwarka, New Delhi",
+  "Cyber Hub, Gurugram",
+  "Sector 29, Gurugram",
+  "Noida Sector 18",
+  "Greater Noida",
 ];
 
 export const RegisterPage: React.FC = () => {
@@ -66,7 +69,7 @@ export const RegisterPage: React.FC = () => {
         body: JSON.stringify(form),
       });
       await loginWithToken(res.token, res.user);
-      navigate("/otp-verify", { state: { otpDelivery: res.otp_delivery } });
+      navigate("/onboarding", { state: { otpDelivery: res.otp_delivery } });
     } catch (err: any) {
       setError(err.message || "Registration failed.");
     } finally {
@@ -75,21 +78,21 @@ export const RegisterPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#060813] px-4 py-10">
+    <div className="min-h-screen bg-[#09090D] px-4 py-10">
       <div className="mx-auto max-w-2xl">
-        <Link to="/" className="inline-flex items-center gap-2 text-sm font-bold text-violet-300">
-          <Sparkles className="h-4 w-4" /> NiteCircle · Delhi NCR Pilot
+        <Link to="/" className="inline-flex items-center gap-2 text-sm font-bold text-[#C084FC]">
+          <Sparkles className="h-4 w-4 text-[#EC4899]" /> NIGHT GO · Delhi NCR Pilot
         </Link>
 
         <div className="nc-card-elevated mt-4 p-7">
           <div className="flex items-center justify-between">
-            <h1 className="text-2xl font-extrabold text-white">Create Verified Member Account</h1>
-            <span className="rounded-full border border-violet-500/40 bg-violet-500/15 px-3 py-1 text-xs font-semibold text-violet-200">
-              Step 1 of 4
+            <h1 className="text-2xl font-extrabold text-white">Create Your Free NIGHT GO Account</h1>
+            <span className="rounded-full border border-[#A855F7]/40 bg-[#A855F7]/15 px-3 py-1 text-xs font-semibold text-[#C084FC]">
+              Step 1 · Free Signup
             </span>
           </div>
-          <p className="mt-1.5 text-sm text-slate-400">
-            Onboarding flow: Registration → OTP → Identity & Liveness Check → ₹99 One-Time Fee.
+          <p className="mt-1.5 text-sm text-[#A6A3AF]">
+            Sign up free → Mobile/Email OTP → 18+ Identity Verification → Nightlife Preferences → Browse free (₹99 only on first group join/host).
           </p>
 
           {error && (
@@ -231,7 +234,7 @@ export const RegisterPage: React.FC = () => {
                   className="mt-0.5 rounded border-slate-600 bg-slate-900 text-violet-500"
                 />
                 <span>
-                  I accept the NiteCircle Terms & Conditions and acknowledge the proposed 18+ minimum age
+                  I accept the NIGHT GO Terms &amp; Conditions and acknowledge the proposed 18+ minimum age
                   eligibility requirement (subject to final legal sign-off).
                 </span>
               </label>

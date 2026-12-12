@@ -591,8 +591,54 @@ def export_analytics_csv():
     return Response(
         output.getvalue(),
         mimetype="text/csv",
-        headers={"Content-Disposition": "attachment; filename=nitecircle_reward_ledger_export.csv"},
+        headers={"Content-Disposition": "attachment; filename=nightgo_reward_ledger_export.csv"},
     )
+
+
+@admin_bp.route("/matching-weights", methods=["GET", "PUT"])
+@require_roles("admin")
+def admin_matching_weights():
+    from services.matching_service import get_matching_weights, DEFAULT_WEIGHTS
+    admin = get_current_user()
+    if request.method == "GET":
+        return jsonify({"weights": get_matching_weights(), "defaults": DEFAULT_WEIGHTS})
+
+    data = request.get_json(silent=True) or {}
+    weights = {}
+    for k in DEFAULT_WEIGHTS:
+        try:
+            val = int(data.get(k, DEFAULT_WEIGHTS[k]))
+        except (TypeError, ValueError):
+            return jsonify({"error": f"Invalid integer weight for {k}."}), 400
+        if val < 0 or val > 100:
+            return jsonify({"error": f"Weight for {k} must be between 0 and 100."}), 400
+        weights[k] = val
+
+    if sum(weights.values()) != 100:
+        return jsonify({"error": f"Matching weights must sum to 100% (currently {sum(weights.values())}%)."}), 400
+
+    setting = PlatformSetting.query.filter_by(key="matching_weights").first()
+    if not setting:
+        setting = PlatformSetting(
+            key="matching_weights",
+            value_json=weights,
+            description="Configurable AI compatibility weights (must sum to 100%).",
+            is_unresolved_decision=False,
+        )
+    else:
+        setting.value_json = weights
+    setting.updated_by = admin.id
+    db.session.add(setting)
+    record_audit(
+        action="matching_weights_updated",
+        entity_type="platform_setting",
+        entity_id="matching_weights",
+        actor_id=admin.id,
+        actor_role="admin",
+        details=weights,
+    )
+    db.session.commit()
+    return jsonify({"weights": weights})
 
 
 @admin_bp.route("/audit-logs", methods=["GET"])

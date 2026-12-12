@@ -14,12 +14,23 @@ import {
   Edit3,
   Trash2,
   Award,
+  Sparkles,
+  IndianRupee,
+  ShieldCheck,
+  Lock,
+  Unlock,
 } from "lucide-react";
 import { apiRequest, getCachedData } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { Badge } from "../components/Badge";
 import { ActionModal } from "../components/MotionPrimitives";
 import { ActivationGateModal } from "../components/ActivationGateModal";
+
+const ACCESS_LABEL: Record<string, string> = {
+  mixed: "Mixed Group",
+  women_only: "Women-Only",
+  men_only: "Men-Only",
+};
 
 export const PlanDetailPage: React.FC = () => {
   const { id } = useParams();
@@ -42,13 +53,6 @@ export const PlanDetailPage: React.FC = () => {
   } | null>(null);
 
   const loadPlan = async () => {
-    const cached = getCachedData(`/plans/${id}`);
-    if (cached) {
-      setDetail(cached);
-      setLoading(false);
-    } else if (!detail) {
-      setLoading(true);
-    }
     try {
       const res = await apiRequest<any>(`/plans/${id}`);
       setDetail(res);
@@ -59,6 +63,8 @@ export const PlanDetailPage: React.FC = () => {
         start_time: res.plan.start_time,
         meeting_area: res.plan.meeting_area,
         desired_capacity: res.plan.desired_capacity,
+        budget_per_person_inr: res.plan.budget_per_person_inr || 1500,
+        group_rules: res.plan.group_rules || "",
       });
     } catch (err: any) {
       setError(err.message);
@@ -93,6 +99,27 @@ export const PlanDetailPage: React.FC = () => {
       return;
     }
     await executeJoin();
+  };
+
+  const handleWithdrawOrLeave = async () => {
+    setError("");
+    try {
+      await apiRequest(`/plans/${id}/withdraw`, { method: "POST" });
+      setFeedback("Request withdrawn / group left.");
+      await loadPlan();
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
+  const handleToggleClose = async (close: boolean) => {
+    try {
+      await apiRequest(`/plans/${id}/${close ? "close" : "reopen"}`, { method: "POST" });
+      setFeedback(close ? "Group closed to new requests." : "Group reopened.");
+      await loadPlan();
+    } catch (err: any) {
+      setError(err.message);
+    }
   };
 
   const handleDecision = async (membershipId: number, decision: "approve" | "reject") => {
@@ -134,10 +161,6 @@ export const PlanDetailPage: React.FC = () => {
     }
   };
 
-  const handleCancelPlan = () => {
-    setCancelOpen(true);
-  };
-
   const confirmCancelPlan = async () => {
     try {
       await apiRequest(`/plans/${id}/cancel`, { method: "POST" });
@@ -145,10 +168,6 @@ export const PlanDetailPage: React.FC = () => {
     } catch (err: any) {
       setError(err.message);
     }
-  };
-
-  const handleReport = (targetType: "plan" | "user", targetId: number, targetUserId?: number) => {
-    setReportTarget({ targetType, targetId, targetUserId });
   };
 
   const submitReportModal = async (reason: string) => {
@@ -181,17 +200,19 @@ export const PlanDetailPage: React.FC = () => {
     }
   };
 
-  if (loading) return <div className="py-12 text-center text-sm text-slate-400">Loading plan...</div>;
-  if (!detail?.plan) return <div className="py-12 text-center text-sm text-rose-300">{error || "Plan not found."}</div>;
+  if (loading) return <div className="py-12 text-center text-sm text-[#A6A3AF]">Loading group...</div>;
+  if (!detail?.plan) return <div className="py-12 text-center text-sm text-rose-300">{error || "Group not found."}</div>;
 
-  const { plan, members, pending_requests, chat_id } = detail;
+  const { plan, members, pending_requests, recommended_members, venue, chat_id } = detail;
   const isHost = user?.id === plan.host_id || user?.role === "admin";
   const isAccepted = plan.my_membership_status === "accepted";
+  const isPending = plan.my_membership_status === "pending_approval";
+  const availableSeats = Math.max(0, plan.desired_capacity - plan.current_member_count);
 
   return (
     <div className="space-y-6">
       {feedback && (
-        <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-200">
+        <div className="rounded-xl border border-[#22C55E]/40 bg-[#22C55E]/15 p-3 text-xs text-white">
           {feedback}
         </div>
       )}
@@ -205,73 +226,140 @@ export const PlanDetailPage: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-2">
             <Badge variant="violet">{plan.activity_type}</Badge>
-            <Badge variant={plan.joining_method === "open" ? "blue" : "pending"}>
-              {plan.joining_method === "open" ? "Open Joining" : "Host Approval Required"}
+            <Badge variant={plan.joining_method === "open" ? "neutral" : "pending"}>
+              {plan.joining_method === "open" ? "Open Joining" : "Host Approval Mandatory"}
             </Badge>
+            <Badge variant="pink">{ACCESS_LABEL[plan.access_preference] || "Mixed Group"}</Badge>
             {plan.milestone_achieved && (
               <Badge variant="verified" icon="sparkles">
                 10-Member Milestone Achieved
               </Badge>
             )}
           </div>
-          <div className="flex items-center gap-2">
-            {isHost && plan.status === "active" && (
+          <div className="flex flex-wrap items-center gap-2">
+            {isHost && plan.status !== "cancelled" && (
               <>
                 <button onClick={() => setEditing(!editing)} className="nc-btn-secondary py-1.5 text-xs">
                   <Edit3 className="h-3.5 w-3.5" /> Edit
                 </button>
-                <button onClick={handleCancelPlan} className="nc-btn-secondary py-1.5 text-xs text-rose-300">
+                <button
+                  onClick={() => handleToggleClose(plan.status === "active")}
+                  className="nc-btn-secondary py-1.5 text-xs"
+                >
+                  {plan.status === "active" ? (
+                    <><Lock className="h-3.5 w-3.5" /> Close</>
+                  ) : (
+                    <><Unlock className="h-3.5 w-3.5" /> Reopen</>
+                  )}
+                </button>
+                <button onClick={() => setCancelOpen(true)} className="nc-btn-secondary py-1.5 text-xs text-rose-300">
                   <Trash2 className="h-3.5 w-3.5" /> Cancel
                 </button>
               </>
             )}
             <button
-              onClick={() => handleReport("plan", plan.id, plan.host_id)}
-              className="nc-btn-secondary py-1.5 text-xs text-amber-300"
+              onClick={() => setReportTarget({ targetType: "plan", targetId: plan.id, targetUserId: plan.host_id })}
+              className="nc-btn-secondary py-1.5 text-xs text-[#F59E0B]"
             >
-              <Flag className="h-3.5 w-3.5" /> Report Plan
+              <Flag className="h-3.5 w-3.5" /> Report
             </button>
           </div>
         </div>
 
         <h1 className="mt-4 text-2xl font-extrabold text-white sm:text-3xl">{plan.title}</h1>
-        <p className="mt-2 text-sm leading-relaxed text-slate-300">{plan.description}</p>
+        <p className="mt-2 text-sm leading-relaxed text-[#A6A3AF]">{plan.description}</p>
 
-        <div className="mt-6 grid gap-3 sm:grid-cols-4">
-          <div className="rounded-xl border border-slate-800 bg-[#080C1A] p-3 text-xs">
-            <div className="flex items-center gap-1.5 text-slate-400">
-              <Calendar className="h-3.5 w-3.5 text-violet-400" /> Date
+        {/* AI Compatibility Match Explanation */}
+        {plan.match && (
+          <div className="mt-4 rounded-xl border border-[#A855F7]/30 bg-[#A855F7]/10 p-4 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 font-bold text-[#C084FC]">
+                <Sparkles className="h-4 w-4 text-[#EC4899]" />
+                {plan.match.explanation}
+              </span>
+              <span className="text-[10px] text-[#A6A3AF]">
+                Interest alignment score only (not a trust/safety score)
+              </span>
+            </div>
+          </div>
+        )}
+
+        <div className="mt-6 grid gap-3 sm:grid-cols-5">
+          <div className="rounded-xl border border-white/10 bg-[#111017] p-3 text-xs">
+            <div className="flex items-center gap-1.5 text-[#A6A3AF]">
+              <Calendar className="h-3.5 w-3.5 text-[#A855F7]" /> Date
             </div>
             <div className="mt-1 font-bold text-white">{plan.event_date}</div>
           </div>
-          <div className="rounded-xl border border-slate-800 bg-[#080C1A] p-3 text-xs">
-            <div className="flex items-center gap-1.5 text-slate-400">
-              <Clock className="h-3.5 w-3.5 text-blue-400" /> Time
+          <div className="rounded-xl border border-white/10 bg-[#111017] p-3 text-xs">
+            <div className="flex items-center gap-1.5 text-[#A6A3AF]">
+              <Clock className="h-3.5 w-3.5 text-[#C084FC]" /> Time
             </div>
             <div className="mt-1 font-bold text-white">{plan.start_time}</div>
           </div>
-          <div className="rounded-xl border border-slate-800 bg-[#080C1A] p-3 text-xs">
-            <div className="flex items-center gap-1.5 text-slate-400">
-              <MapPin className="h-3.5 w-3.5 text-violet-400" /> Area
+          <div className="rounded-xl border border-white/10 bg-[#111017] p-3 text-xs">
+            <div className="flex items-center gap-1.5 text-[#A6A3AF]">
+              <MapPin className="h-3.5 w-3.5 text-[#EC4899]" /> Location
             </div>
             <div className="mt-1 font-bold text-white">{plan.meeting_area}</div>
           </div>
-          <div className="rounded-xl border border-slate-800 bg-[#080C1A] p-3 text-xs">
-            <div className="flex items-center gap-1.5 text-slate-400">
-              <Users className="h-3.5 w-3.5 text-emerald-400" /> Group Size
+          <div className="rounded-xl border border-white/10 bg-[#111017] p-3 text-xs">
+            <div className="flex items-center gap-1.5 text-[#A6A3AF]">
+              <IndianRupee className="h-3.5 w-3.5 text-[#22C55E]" /> Est. Budget
+            </div>
+            <div className="mt-1 font-bold text-white">₹{plan.budget_per_person_inr || 1500}/person</div>
+          </div>
+          <div className="rounded-xl border border-white/10 bg-[#111017] p-3 text-xs">
+            <div className="flex items-center gap-1.5 text-[#A6A3AF]">
+              <Users className="h-3.5 w-3.5 text-[#22C55E]" /> Capacity
             </div>
             <div className="mt-1 font-bold text-white">
-              {plan.current_member_count} / {plan.desired_capacity}
+              {plan.current_member_count} / {plan.desired_capacity} ({availableSeats} open)
             </div>
           </div>
         </div>
 
+        {(plan.music_preferences?.length > 0 || plan.group_rules) && (
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            {plan.music_preferences?.length > 0 && (
+              <div className="rounded-xl border border-white/10 bg-[#111017] p-3.5 text-xs">
+                <div className="font-bold text-white">Music Vibe</div>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {plan.music_preferences.map((m: string) => (
+                    <Badge key={m} variant="violet">{m}</Badge>
+                  ))}
+                </div>
+              </div>
+            )}
+            {plan.group_rules && (
+              <div className="rounded-xl border border-white/10 bg-[#111017] p-3.5 text-xs">
+                <div className="flex items-center gap-1.5 font-bold text-white">
+                  <ShieldCheck className="h-3.5 w-3.5 text-[#22C55E]" /> Group Rules
+                </div>
+                <p className="mt-1 text-[#A6A3AF]">{plan.group_rules}</p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {venue && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#111017] p-3.5 text-xs">
+            <div>
+              <div className="text-[10px] font-semibold uppercase text-[#C084FC]">Linked Venue</div>
+              <div className="text-sm font-bold text-white">{venue.name} · {venue.area}</div>
+            </div>
+            <Link to={`/venues/${venue.id}`} className="nc-btn-secondary py-1.5 text-xs">
+              View Venue &amp; Offers →
+            </Link>
+          </div>
+        )}
+
         {/* Reward milestone progress bar */}
-        <div className="mt-5 rounded-xl border border-violet-500/25 bg-violet-500/10 p-4 text-xs">
+        <div className="mt-5 rounded-xl border border-[#A855F7]/25 bg-[#A855F7]/10 p-4 text-xs">
           <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 font-bold text-violet-200">
-              <Award className="h-4 w-4 text-violet-400" />
-              10-Member ₹29.70 Cashback Milestone
+            <span className="inline-flex items-center gap-1.5 font-bold text-[#C084FC]">
+              <Award className="h-4 w-4 text-[#A855F7]" />
+              10-Member ₹29.70 Shared Wallet Milestone
             </span>
             <span className="font-semibold text-white">
               {plan.milestone_achieved
@@ -279,9 +367,9 @@ export const PlanDetailPage: React.FC = () => {
                 : `${plan.current_member_count} / 10 eligible members`}
             </span>
           </div>
-          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-900">
+          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#09090D]">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-violet-500 to-blue-500"
+              className="h-full rounded-full bg-gradient-to-r from-[#A855F7] to-[#EC4899]"
               style={{ width: `${Math.min(100, plan.current_member_count * 10)}%` }}
             />
           </div>
@@ -289,22 +377,44 @@ export const PlanDetailPage: React.FC = () => {
 
         <div className="mt-6 flex flex-wrap gap-3">
           {isAccepted && chat_id ? (
-            <Link to={`/chat/${chat_id}`} className="nc-btn-primary">
-              <MessageSquare className="h-4 w-4" /> Open Group Chat
-            </Link>
-          ) : plan.my_membership_status === "pending_approval" ? (
-            <span className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-xs font-bold text-amber-300">
-              Join Request Pending Host Approval
-            </span>
+            <>
+              <Link to={`/chat/${chat_id}`} className="nc-btn-primary">
+                <MessageSquare className="h-4 w-4" /> Open Group Chat &amp; Polls
+              </Link>
+              {!isHost && (
+                <button onClick={handleWithdrawOrLeave} className="nc-btn-secondary text-rose-300">
+                  Leave Group
+                </button>
+              )}
+            </>
+          ) : isPending ? (
+            <>
+              <span className="rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-4 py-2.5 text-xs font-bold text-[#F59E0B]">
+                Join Request Pending Host Approval
+              </span>
+              <button onClick={handleWithdrawOrLeave} className="nc-btn-secondary text-xs">
+                Withdraw Request
+              </button>
+            </>
           ) : (
-            <button onClick={handleJoin} className="nc-btn-primary">
-              {plan.joining_method === "open" ? "Join This Group" : "Request to Join"}
+            <button
+              onClick={handleJoin}
+              disabled={plan.is_closed || availableSeats === 0}
+              className="nc-btn-primary"
+            >
+              {plan.is_closed
+                ? "Group Closed"
+                : availableSeats === 0
+                ? "Group Full"
+                : plan.joining_method === "open"
+                ? "Join This Group"
+                : "Request to Join"}
             </button>
           )}
         </div>
 
         {editing && (
-          <form onSubmit={handleSaveEdit} className="mt-6 space-y-3 border-t border-slate-800 pt-5">
+          <form onSubmit={handleSaveEdit} className="mt-6 space-y-3 border-t border-white/10 pt-5">
             <div className="grid gap-3 sm:grid-cols-2">
               <input
                 value={editForm.title}
@@ -336,7 +446,7 @@ export const PlanDetailPage: React.FC = () => {
               className="nc-input"
             />
             <button type="submit" className="nc-btn-primary py-2 text-xs">
-              Save Plan Changes
+              Save Group Changes
             </button>
           </form>
         )}
@@ -344,7 +454,7 @@ export const PlanDetailPage: React.FC = () => {
 
       {/* Host Join Requests Panel */}
       {isHost && pending_requests?.length > 0 && (
-        <div className="nc-card p-6 border-amber-500/35">
+        <div className="nc-card border-[#F59E0B]/35 p-6">
           <h2 className="text-lg font-bold text-white">
             Pending Join Requests ({pending_requests.length})
           </h2>
@@ -352,13 +462,18 @@ export const PlanDetailPage: React.FC = () => {
             {pending_requests.map((req: any) => (
               <div
                 key={req.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#080C1A] p-3.5"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#111017] p-3.5"
               >
                 <div>
-                  <div className="text-sm font-bold text-white">{req.user?.full_name}</div>
-                  <div className="text-xs text-slate-400">
+                  <Link to={`/members/${req.user_id}`} className="text-sm font-bold text-white hover:text-[#C084FC]">
+                    {req.user?.full_name}
+                  </Link>
+                  <div className="text-xs text-[#A6A3AF]">
                     {req.user?.city_area} · {req.user?.verification_badge}
                   </div>
+                  {req.match?.explanation && (
+                    <div className="mt-1 text-[11px] text-[#C084FC]">{req.match.explanation}</div>
+                  )}
                 </div>
                 <div className="flex gap-2">
                   <button
@@ -380,42 +495,76 @@ export const PlanDetailPage: React.FC = () => {
         </div>
       )}
 
+      {/* Group-to-Person AI Recommended Members (Visible to Host) */}
+      {isHost && recommended_members?.length > 0 && (
+        <div className="nc-card p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase text-[#C084FC]">
+                <Sparkles className="h-3.5 w-3.5 text-[#EC4899]" /> AI Group-to-Person Recommendations
+              </div>
+              <h2 className="text-lg font-bold text-white">Compatible Verified People Near This Plan</h2>
+            </div>
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {recommended_members.slice(0, 4).map((rm: any) => (
+              <Link
+                key={rm.id}
+                to={`/members/${rm.id}`}
+                className="rounded-xl border border-white/10 bg-[#111017] p-3.5 text-xs transition hover:border-[#A855F7]/40"
+              >
+                <div className="font-bold text-white">{rm.full_name}</div>
+                <div className="text-[11px] text-[#A6A3AF]">{rm.city_area}</div>
+                {rm.match && (
+                  <div className="mt-2 font-semibold text-[#C084FC]">{rm.match.score_pct}% compatibility</div>
+                )}
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Accepted Members List */}
       <div className="nc-card p-6">
         <h2 className="text-lg font-bold text-white">
           Verified Group Members ({members?.length || 0})
         </h2>
-        <p className="mt-1 text-xs text-slate-400">
+        <p className="mt-1 text-xs text-[#A6A3AF]">
           Government ID details are strictly masked and never shared with members or venues.
         </p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           {members?.map((m: any) => (
             <div
               key={m.id}
-              className="flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#080C1A] p-3.5"
+              className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#111017] p-3.5"
             >
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="truncate text-sm font-bold text-white">{m.user?.full_name}</span>
+                  <Link
+                    to={`/members/${m.user_id}`}
+                    className="truncate text-sm font-bold text-white hover:text-[#C084FC]"
+                  >
+                    {m.user?.full_name}
+                  </Link>
                   {m.role === "host" && <Badge variant="violet">Host</Badge>}
                 </div>
-                <div className="text-xs text-emerald-300">{m.user?.verification_badge}</div>
-                <div className="text-[11px] text-slate-400">{m.user?.city_area}</div>
+                <div className="text-xs text-[#22C55E]">{m.user?.verification_badge}</div>
+                <div className="text-[11px] text-[#A6A3AF]">{m.user?.city_area}</div>
               </div>
 
               {user && m.user_id !== user.id && (
                 <div className="flex items-center gap-1.5">
                   <button
-                    onClick={() => handleReport("user", m.user_id, m.user_id)}
+                    onClick={() => setReportTarget({ targetType: "user", targetId: m.user_id, targetUserId: m.user_id })}
                     title="Report Member"
-                    className="rounded-lg border border-slate-800 p-1.5 text-amber-300 hover:bg-slate-800"
+                    className="rounded-lg border border-white/10 p-1.5 text-[#F59E0B] hover:bg-white/10"
                   >
                     <Flag className="h-3.5 w-3.5" />
                   </button>
                   <button
                     onClick={() => handleBlock(m.user_id)}
                     title="Block Member"
-                    className="rounded-lg border border-slate-800 p-1.5 text-rose-300 hover:bg-slate-800"
+                    className="rounded-lg border border-white/10 p-1.5 text-rose-300 hover:bg-white/10"
                   >
                     <Ban className="h-3.5 w-3.5" />
                   </button>
@@ -423,7 +572,7 @@ export const PlanDetailPage: React.FC = () => {
                     <button
                       onClick={() => handleRemoveMember(m.user_id)}
                       title="Remove from group"
-                      className="rounded-lg border border-slate-800 p-1.5 text-rose-400 hover:bg-slate-800"
+                      className="rounded-lg border border-white/10 p-1.5 text-rose-400 hover:bg-white/10"
                     >
                       <UserMinus className="h-3.5 w-3.5" />
                     </button>
@@ -437,9 +586,9 @@ export const PlanDetailPage: React.FC = () => {
 
       <ActionModal
         open={cancelOpen}
-        title="Cancel This Plan?"
-        description="All accepted members will receive a cancellation notification and this plan will be archived."
-        confirmLabel="Yes, Cancel Plan"
+        title="Cancel This Group?"
+        description="All accepted members will receive a cancellation notification and this group will be archived."
+        confirmLabel="Yes, Cancel Group"
         danger
         withInput={false}
         onClose={() => setCancelOpen(false)}

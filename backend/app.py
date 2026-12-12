@@ -46,7 +46,7 @@ def create_app(config_class=Config, seed_on_empty=True):
 
     @app.route("/api/health", methods=["GET"])
     def health():
-        return jsonify({"status": "ok", "service": "nitecircle-api", "pilot": "Delhi NCR"})
+        return jsonify({"status": "ok", "service": "nightgo-api", "pilot": "Delhi NCR"})
 
     if has_dist:
         @app.route("/", defaults={"path": ""})
@@ -73,10 +73,57 @@ def create_app(config_class=Config, seed_on_empty=True):
 
     with app.app_context():
         db.create_all()
+        _ensure_schema_columns()
         if seed_on_empty and not app.config.get("TESTING"):
             seed_initial_data()
 
     return app
+
+
+def _ensure_schema_columns():
+    """Safely add new NIGHT GO columns to existing tables when running without Alembic migration."""
+    from sqlalchemy import inspect, text
+
+    inspector = inspect(db.engine)
+    dialect = db.engine.dialect.name
+    json_type = "JSONB" if dialect == "postgresql" else "TEXT"
+
+    migrations = {
+        "users": [
+            ("nightlife_preferences", f"{json_type} DEFAULT '{{}}'"),
+            ("notification_settings", f"{json_type} DEFAULT '{{}}'"),
+        ],
+        "plans": [
+            ("venue_id", "INTEGER"),
+            ("cover_image_url", "VARCHAR(500) DEFAULT ''"),
+            ("budget_per_person_inr", "INTEGER DEFAULT 1500 NOT NULL"),
+            ("music_preferences", f"{json_type} DEFAULT '[]'"),
+            ("group_rules", "TEXT DEFAULT ''"),
+            ("access_preference", "VARCHAR(32) DEFAULT 'mixed' NOT NULL"),
+            ("is_closed", "BOOLEAN DEFAULT FALSE NOT NULL"),
+        ],
+        "venues": [
+            ("category", "VARCHAR(64) DEFAULT 'Lounges' NOT NULL"),
+            ("music_genres", f"{json_type} DEFAULT '[]'"),
+            ("age_restriction", "VARCHAR(64) DEFAULT '21+'"),
+            ("dress_code", "VARCHAR(120) DEFAULT 'Smart Casual'"),
+            ("map_lat", "FLOAT"),
+            ("map_lng", "FLOAT"),
+            ("map_url", "VARCHAR(400) DEFAULT ''"),
+        ],
+    }
+
+    for table, cols in migrations.items():
+        if not inspector.has_table(table):
+            continue
+        existing = {c["name"] for c in inspector.get_columns(table)}
+        for col_name, col_def in cols:
+            if col_name not in existing:
+                try:
+                    db.session.execute(text(f"ALTER TABLE {table} ADD COLUMN {col_name} {col_def}"))
+                    db.session.commit()
+                except Exception:
+                    db.session.rollback()
 
 
 app = create_app()

@@ -1,9 +1,19 @@
+from datetime import date, timedelta
 from flask import Blueprint, request, jsonify
 from extensions import db
-from models import Plan, GroupMembership, Chat, Message, UserBlock
+from models import Plan, GroupMembership, Chat, Message, UserBlock, GroupAttendance
 from services.auth_service import require_auth, require_eligible_member, get_current_user
 from services.audit_service import record_audit, notify_user
 from services.reward_service import evaluate_group_milestone
+from services.matching_service import (
+    score_user_and_plan,
+    score_user_and_user,
+    get_recommended_groups_for_user,
+    get_recommended_members_for_plan,
+    get_people_to_connect,
+    get_matching_weights,
+    _access_compatible,
+)
 
 plans_bp = Blueprint("plans", __name__, url_prefix="/api/plans")
 
@@ -27,7 +37,11 @@ def list_plans():
     area = (request.args.get("area") or "").strip()
     event_date = (request.args.get("date") or "").strip()
     time_filter = (request.args.get("time") or "").strip()
+    time_window = (request.args.get("time_window") or "").strip().lower()
     group_size = request.args.get("group_size", type=int)
+    budget_max = request.args.get("budget_max", type=int)
+    music = (request.args.get("music") or "").strip().lower()
+    access_pref = (request.args.get("access_preference") or "").strip().lower()
     interest = (request.args.get("interest") or "").strip().lower()
     q = (request.args.get("q") or "").strip().lower()
     include_demo = request.args.get("include_demo", "true").lower() == "true"
@@ -42,30 +56,106 @@ def list_plans():
         query = query.filter(Plan.event_date == event_date)
     if group_size:
         query = query.filter(Plan.desired_capacity >= group_size)
+    if budget_max:
+        query = query.filter(Plan.budget_per_person_inr <= budget_max)
+    if access_pref:
+        query = query.filter(Plan.access_preference == access_pref)
 
     plans = query.order_by(Plan.event_date.asc(), Plan.created_at.desc()).all()
     blocked_ids = _blocked_user_ids(user.id) if user else set()
+    weights = get_matching_weights()
+    today = date.today()
 
     results = []
     for p in plans:
         if p.host_id in blocked_ids:
             continue
-        if q and q not in p.title.lower() and q not in p.description.lower() and q not in p.meeting_area.lower():
+        if p.visibility == "private" and (not user or (p.host_id != user.id and p.to_dict(user.id)["my_membership_status"] != "accepted")):
             continue
+        if q and q not in p.title.lower() and q not in p.description.lower() and q not in p.meeting_area.lower() and q not in p.activity_type.lower():
+            continue
+        if time_window:
+            try:
+                ev_d = date.fromisoformat(p.event_date[:10])
+                if time_window == "tonight" and ev_d != today:
+                    continue
+                if time_window == "tomorrow" and ev_d != (today + timedelta(days=1)):
+                    continue
+                if time_window == "weekend" and ev_d.weekday() < 4:
+                    continue
+            except ValueError:
+                pass
         if time_filter:
             hour = int(p.start_time.split(":")[0]) if ":" in p.start_time else 20
             if time_filter == "evening" and not (17 <= hour < 21):
                 continue
             if time_filter == "late_night" and not (hour >= 21 or hour < 4):
                 continue
+        if music:
+            p_music = [str(m).lower() for m in (p.music_preferences or [])]
+            if not any(music in m for m in p_music):
+                continue
         if interest:
             prefs = [str(x).lower() for x in (p.member_preferences or {}).get("interests", [])]
             host_interests = [str(x).lower() for x in (p.host.interests or [])] if p.host else []
-            if interest not in prefs and interest not in host_interests and interest not in p.activity_type.lower():
+            p_music = [str(m).lower() for m in (p.music_preferences or [])]
+            if interest not in prefs and interest not in host_interests and interest not in p.activity_type.lower() and interest not in p_music:
                 continue
-        results.append(p.to_dict(current_user_id=user.id if user else None))
+
+        item = p.to_dict(current_user_id=user.id if user else None)
+        item["match"] = score_user_and_plan(user, p, weights)
+        results.append(item)
 
     return jsonify({"plans": results})
+
+
+@plans_bp.route("/recommended", methods=["GET"])
+@require_auth
+def recommended_plans():
+    user = get_current_user()
+    limit = request.args.get("limit", default=8, type=int)
+    return jsonify({"plans": get_recommended_groups_for_user(user, limit=limit)})
+
+
+@plans_bp.route("/people-to-connect", methods=["GET"])
+@require_auth
+def people_to_connect():
+    user = get_current_user()
+    limit = request.args.get("limit", default=12, type=int)
+    return jsonify({"people": get_people_to_connect(user, limit=limit)})
+
+
+@plans_bp.route("/host-dashboard", methods=["GET"])
+@require_auth
+def host_dashboard():
+    user = get_current_user()
+    hosted_plans = Plan.query.filter_by(host_id=user.id).order_by(Plan.created_at.desc()).all()
+    weights = get_matching_weights()
+    groups_out = []
+    pending_all = []
+    for p in hosted_plans:
+        pd = p.to_dict(current_user_id=user.id)
+        accepted = [m.to_dict() for m in p.memberships if m.status == "accepted"]
+        pending = []
+        for m in p.memberships:
+            if m.status == "pending_approval":
+                md = m.to_dict()
+                if m.user:
+                    md["match"] = score_user_and_plan(m.user, p, weights)
+                pending.append(md)
+                pending_all.append({**md, "plan_title": p.title, "plan_id": p.id})
+        rejected = [m.to_dict() for m in p.memberships if m.status == "rejected"]
+        attendances = [a.to_dict() for a in GroupAttendance.query.filter_by(plan_id=p.id).all()]
+        pd["accepted_members"] = accepted
+        pd["pending_requests"] = pending
+        pd["rejected_requests"] = rejected
+        pd["attendance"] = attendances
+        pd["chat_id"] = p.chat.id if p.chat else None
+        groups_out.append(pd)
+    return jsonify({
+        "hosted_groups": groups_out,
+        "pending_requests_total": pending_all,
+    })
 
 
 @plans_bp.route("", methods=["POST"])
@@ -81,28 +171,42 @@ def create_plan():
     start_time = (data.get("start_time") or "").strip()
     meeting_area = (data.get("meeting_area") or "").strip()
     desired_capacity = int(data.get("desired_capacity") or 6)
-    joining_method = (data.get("joining_method") or "open").strip()
-    visibility = (data.get("visibility") or "verified_only").strip()
+    joining_method = (data.get("joining_method") or "host_approval").strip()
+    visibility = (data.get("visibility") or "public").strip()
+    access_preference = (data.get("access_preference") or "mixed").strip()
+    budget_per_person_inr = int(data.get("budget_per_person_inr") or 1500)
+    music_preferences = data.get("music_preferences") or []
+    group_rules = (data.get("group_rules") or "").strip()
+    cover_image_url = (data.get("cover_image_url") or "").strip()
+    venue_id = data.get("venue_id")
     member_preferences = data.get("member_preferences") or {}
 
     if not all([title, activity_type, description, event_date, start_time, meeting_area]):
         return jsonify({"error": "All plan fields (title, activity, description, date, time, area) are required."}), 400
     if desired_capacity < 2 or desired_capacity > 25:
-        return jsonify({"error": "Group capacity must be between 2 and 25 members (supports 2–9 active groups & 10+ milestones)."}), 400
+        return jsonify({"error": "Group capacity must be between 2 and 25 members (host included)."}), 400
     if joining_method not in {"open", "host_approval"}:
         return jsonify({"error": "Invalid joining_method."}), 400
-    if visibility not in {"public", "verified_only"}:
+    if visibility not in {"public", "verified_only", "private"}:
         return jsonify({"error": "Invalid visibility."}), 400
+    if access_preference not in {"mixed", "women_only", "men_only"}:
+        return jsonify({"error": "Invalid access_preference (mixed|women_only|men_only)."}), 400
 
     plan = Plan(
         host_id=user.id,
+        venue_id=int(venue_id) if venue_id else None,
         title=title,
         activity_type=activity_type,
         description=description,
+        cover_image_url=cover_image_url,
         event_date=event_date,
         start_time=start_time,
         meeting_area=meeting_area,
+        budget_per_person_inr=max(0, budget_per_person_inr),
         desired_capacity=desired_capacity,
+        music_preferences=music_preferences if isinstance(music_preferences, list) else [],
+        group_rules=group_rules,
+        access_preference=access_preference,
         member_preferences=member_preferences,
         joining_method=joining_method,
         visibility=visibility,
@@ -170,22 +274,45 @@ def my_groups():
 def get_plan_detail(plan_id):
     user = get_current_user()
     plan = Plan.query.get_or_404(plan_id)
+    weights = get_matching_weights()
 
     accepted_members = [
         m.to_dict() for m in plan.memberships if m.status == "accepted"
     ]
     pending_requests = []
+    recommended_members = []
     if user and (user.id == plan.host_id or user.role == "admin"):
-        pending_requests = [
-            m.to_dict() for m in plan.memberships if m.status == "pending_approval"
-        ]
+        for m in plan.memberships:
+            if m.status == "pending_approval":
+                md = m.to_dict()
+                if m.user:
+                    md["match"] = score_user_and_plan(m.user, plan, weights)
+                pending_requests.append(md)
+        recommended_members = get_recommended_members_for_plan(plan, user, limit=8)
+
+    plan_dict = plan.to_dict(current_user_id=user.id if user else None)
+    plan_dict["match"] = score_user_and_plan(user, plan, weights)
+    attendances = [a.to_dict() for a in GroupAttendance.query.filter_by(plan_id=plan.id).all()]
 
     return jsonify({
-        "plan": plan.to_dict(current_user_id=user.id if user else None),
+        "plan": plan_dict,
         "members": accepted_members,
         "pending_requests": pending_requests,
+        "recommended_members": recommended_members,
+        "attendance": attendances,
+        "venue": plan.venue.to_dict() if plan.venue else None,
         "chat_id": plan.chat.id if plan.chat else None,
     })
+
+
+@plans_bp.route("/<int:plan_id>/recommended-members", methods=["GET"])
+@require_auth
+def plan_recommended_members(plan_id):
+    user = get_current_user()
+    plan = Plan.query.get_or_404(plan_id)
+    if plan.host_id != user.id and user.role != "admin":
+        return jsonify({"error": "Only the group host can view group-to-person member matches."}), 403
+    return jsonify({"recommended_members": get_recommended_members_for_plan(plan, user, limit=12)})
 
 
 @plans_bp.route("/<int:plan_id>", methods=["PUT", "PATCH"])
@@ -199,15 +326,25 @@ def update_plan(plan_id):
         return jsonify({"error": "Cancelled plans cannot be edited."}), 400
 
     data = request.get_json(silent=True) or {}
-    for field in ["title", "activity_type", "description", "event_date", "start_time", "meeting_area"]:
-        if field in data and str(data[field]).strip():
+    for field in ["title", "activity_type", "description", "event_date", "start_time", "meeting_area", "group_rules", "cover_image_url"]:
+        if field in data and data[field] is not None and (field in {"group_rules", "cover_image_url"} or str(data[field]).strip()):
             setattr(plan, field, str(data[field]).strip())
     if "desired_capacity" in data:
         cap = int(data["desired_capacity"])
         if 2 <= cap <= 25:
             plan.desired_capacity = cap
+    if "budget_per_person_inr" in data:
+        plan.budget_per_person_inr = max(0, int(data["budget_per_person_inr"]))
+    if "music_preferences" in data and isinstance(data["music_preferences"], list):
+        plan.music_preferences = data["music_preferences"]
+    if "access_preference" in data and data["access_preference"] in {"mixed", "women_only", "men_only"}:
+        plan.access_preference = data["access_preference"]
+    if "visibility" in data and data["visibility"] in {"public", "verified_only", "private"}:
+        plan.visibility = data["visibility"]
     if "joining_method" in data and data["joining_method"] in {"open", "host_approval"}:
         plan.joining_method = data["joining_method"]
+    if "venue_id" in data:
+        plan.venue_id = int(data["venue_id"]) if data["venue_id"] else None
 
     if plan.chat:
         db.session.add(Message(
@@ -275,16 +412,46 @@ def cancel_plan(plan_id):
     return jsonify({"plan": plan.to_dict(current_user_id=user.id)})
 
 
+@plans_bp.route("/<int:plan_id>/close", methods=["POST"])
+@require_auth
+def close_plan(plan_id):
+    user = get_current_user()
+    plan = Plan.query.get_or_404(plan_id)
+    if plan.host_id != user.id and user.role != "admin":
+        return jsonify({"error": "Only the host or admin can close this group."}), 403
+    plan.is_closed = True
+    plan.status = "closed"
+    db.session.commit()
+    return jsonify({"plan": plan.to_dict(current_user_id=user.id)})
+
+
+@plans_bp.route("/<int:plan_id>/reopen", methods=["POST"])
+@require_auth
+def reopen_plan(plan_id):
+    user = get_current_user()
+    plan = Plan.query.get_or_404(plan_id)
+    if plan.host_id != user.id and user.role != "admin":
+        return jsonify({"error": "Only the host or admin can reopen this group."}), 403
+    plan.is_closed = False
+    plan.status = "active"
+    db.session.commit()
+    return jsonify({"plan": plan.to_dict(current_user_id=user.id)})
+
+
 @plans_bp.route("/<int:plan_id>/join", methods=["POST"])
 @require_eligible_member
 def join_plan(plan_id):
     user = get_current_user()
     plan = Plan.query.get_or_404(plan_id)
 
-    if plan.status != "active":
-        return jsonify({"error": "This plan is no longer active."}), 400
+    if plan.status != "active" or plan.is_closed:
+        return jsonify({"error": "This group is closed or no longer accepting requests."}), 400
     if user.id in _blocked_user_ids(plan.host_id):
         return jsonify({"error": "Unable to join this plan due to user block settings."}), 403
+    if not _access_compatible(plan.access_preference, user.gender):
+        return jsonify({
+            "error": f"This group has a host-configured '{plan.access_preference.replace('_', ' ')}' access preference."
+        }), 403
 
     existing = GroupMembership.query.filter_by(plan_id=plan.id, user_id=user.id).first()
     if existing:
@@ -445,3 +612,60 @@ def remove_member(plan_id, member_user_id):
     )
     db.session.commit()
     return jsonify({"plan": plan.to_dict(current_user_id=user.id)})
+
+
+@plans_bp.route("/<int:plan_id>/withdraw", methods=["POST"])
+@require_auth
+def withdraw_request(plan_id):
+    user = get_current_user()
+    plan = Plan.query.get_or_404(plan_id)
+    membership = GroupMembership.query.filter_by(plan_id=plan.id, user_id=user.id).first()
+    if not membership or membership.status not in {"pending_approval", "accepted"}:
+        return jsonify({"error": "No active membership or pending request found to withdraw/leave."}), 400
+    if membership.role == "host":
+        return jsonify({"error": "Host cannot withdraw; use Cancel Group instead."}), 400
+
+    was_accepted = membership.status == "accepted"
+    membership.status = "withdrawn" if not was_accepted else "left"
+    if was_accepted and plan.chat:
+        db.session.add(Message(
+            chat_id=plan.chat.id,
+            sender_id=None,
+            message_type="system",
+            content=f"{user.full_name} left the group.",
+            metadata_json={"event": "member_left", "user_id": user.id},
+        ))
+    db.session.commit()
+    return jsonify({"membership": membership.to_dict(), "plan": plan.to_dict(current_user_id=user.id)})
+
+
+@plans_bp.route("/<int:plan_id>/attendance", methods=["GET", "POST"])
+@require_auth
+def plan_attendance(plan_id):
+    user = get_current_user()
+    plan = Plan.query.get_or_404(plan_id)
+    if request.method == "GET":
+        rows = GroupAttendance.query.filter_by(plan_id=plan.id).all()
+        return jsonify({"attendance": [r.to_dict() for r in rows]})
+
+    membership = GroupMembership.query.filter_by(plan_id=plan.id, user_id=user.id, status="accepted").first()
+    if not membership:
+        return jsonify({"error": "Only accepted members can confirm attendance."}), 403
+
+    data = request.get_json(silent=True) or {}
+    status = (data.get("status") or "going").strip().lower()
+    if status not in {"going", "maybe", "not_going"}:
+        return jsonify({"error": "Status must be going, maybe, or not_going."}), 400
+
+    row = GroupAttendance.query.filter_by(plan_id=plan.id, user_id=user.id).first()
+    if not row:
+        row = GroupAttendance(plan_id=plan.id, user_id=user.id, status=status, note=(data.get("note") or "").strip())
+        db.session.add(row)
+    else:
+        row.status = status
+        if "note" in data:
+            row.note = (data.get("note") or "").strip()
+
+    db.session.commit()
+    all_rows = GroupAttendance.query.filter_by(plan_id=plan.id).all()
+    return jsonify({"my_attendance": row.to_dict(), "attendance": [r.to_dict() for r in all_rows]})

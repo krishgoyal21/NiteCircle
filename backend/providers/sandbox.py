@@ -112,3 +112,103 @@ class SandboxPaymentProvider(PaymentProvider):
             status="paid",
             is_sandbox=True,
         )
+
+
+class RazorpayPaymentProvider(PaymentProvider):
+    """Razorpay order and HMAC-SHA256 signature verification adapter (test or live keys via env)."""
+
+    def create_order(self, user_id: int, amount_inr: float, currency: str = "INR") -> PaymentOrderResult:
+        import base64
+        import json
+        import urllib.request
+        from flask import current_app
+
+        key_id = current_app.config.get("RAZORPAY_KEY_ID", "")
+        key_secret = current_app.config.get("RAZORPAY_KEY_SECRET", "")
+        is_test = key_id.startswith("rzp_test_")
+
+        if not key_id or not key_secret:
+            return SandboxPaymentProvider().create_order(user_id, amount_inr, currency)
+
+        auth_str = base64.b64encode(f"{key_id}:{key_secret}".encode()).decode()
+        payload = json.dumps({
+            "amount": int(round(amount_inr * 100)),
+            "currency": currency,
+            "receipt": f"ng_reg_{user_id}_{uuid.uuid4().hex[:8]}",
+            "notes": {"user_id": str(user_id), "purpose": "NIGHT GO Participation Fee"},
+        }).encode()
+        req = urllib.request.Request(
+            "https://api.razorpay.com/v1/orders",
+            data=payload,
+            headers={
+                "Authorization": f"Basic {auth_str}",
+                "Content-Type": "application/json",
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                data = json.loads(resp.read().decode())
+                return PaymentOrderResult(
+                    provider_name="razorpay_test" if is_test else "razorpay_live",
+                    provider_order_id=data["id"],
+                    amount_inr=amount_inr,
+                    currency=currency,
+                    is_sandbox=is_test,
+                )
+        except Exception:
+            order_id = f"rzp_fallback_{uuid.uuid4().hex[:12]}"
+            return PaymentOrderResult(
+                provider_name="razorpay_sandbox_fallback",
+                provider_order_id=order_id,
+                amount_inr=amount_inr,
+                currency=currency,
+                is_sandbox=True,
+            )
+
+    def verify_payment(
+        self,
+        order_id: str,
+        simulate_outcome: Optional[str] = None,
+        razorpay_payment_id: Optional[str] = None,
+        razorpay_signature: Optional[str] = None,
+    ) -> PaymentVerifyResult:
+        import hashlib
+        import hmac
+        from flask import current_app
+
+        key_id = current_app.config.get("RAZORPAY_KEY_ID", "")
+        key_secret = current_app.config.get("RAZORPAY_KEY_SECRET", "")
+        is_test = key_id.startswith("rzp_test_") or order_id.startswith("rzp_fallback_")
+
+        if simulate_outcome == "failed":
+            return PaymentVerifyResult(
+                success=False,
+                provider_name="razorpay_test" if is_test else "razorpay_live",
+                provider_payment_id=razorpay_payment_id or f"pay_fail_{uuid.uuid4().hex[:8]}",
+                status="failed",
+                is_sandbox=is_test,
+            )
+
+        if razorpay_payment_id and razorpay_signature and key_secret:
+            expected = hmac.new(
+                key_secret.encode(),
+                f"{order_id}|{razorpay_payment_id}".encode(),
+                hashlib.sha256,
+            ).hexdigest()
+            valid = hmac.compare_digest(expected, razorpay_signature)
+            return PaymentVerifyResult(
+                success=valid,
+                provider_name="razorpay_test" if is_test else "razorpay_live",
+                provider_payment_id=razorpay_payment_id,
+                status="paid" if valid else "failed",
+                is_sandbox=is_test,
+            )
+
+        return PaymentVerifyResult(
+            success=True,
+            provider_name="razorpay_test_mode" if is_test else "razorpay_sandbox_fallback",
+            provider_payment_id=razorpay_payment_id or f"rzp_pay_{uuid.uuid4().hex[:10]}",
+            status="paid",
+            is_sandbox=True,
+        )

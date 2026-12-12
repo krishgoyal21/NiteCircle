@@ -93,7 +93,7 @@ export const OtpVerifyPage: React.FC = () => {
           Mobile & Email OTP Verification
         </h1>
         <p className="mt-1.5 text-sm text-slate-400">
-          Confirm ownership of your mobile number or email to secure your NiteCircle account.
+          Confirm ownership of your mobile number or email to secure your NIGHT GO account.
         </p>
 
         <div className="mt-5 flex gap-2">
@@ -424,7 +424,7 @@ export const PaymentPage: React.FC = () => {
               Registration Payment Complete!
             </div>
             <Link to="/home" className="nc-btn-primary mt-4">
-              Enter NiteCircle Dashboard →
+              Enter NIGHT GO Discover →
             </Link>
           </div>
         ) : (

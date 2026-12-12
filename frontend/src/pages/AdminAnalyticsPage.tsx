@@ -23,7 +23,7 @@ export const AdminAnalyticsPage: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "nitecircle_reward_ledger_export.csv";
+    a.download = "nightgo_reward_ledger_export.csv";
     a.click();
     URL.revokeObjectURL(url);
   };
