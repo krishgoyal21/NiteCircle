@@ -81,8 +81,8 @@ const FAQS = [
     a: "No. NIGHT GO is strictly a social nightlife discovery and group-matching platform designed for college students, working professionals, and newcomers in Delhi NCR who want safe, verified company to explore clubs, pubs, lounges, and live gigs.",
   },
   {
-    q: "When do I have to pay the ₹99 fee?",
-    a: "Signing up, completing your nightlife preferences, and browsing groups, venues, and offers are completely free. You only pay the one-time ₹99 participation fee (inclusive of applicable taxes) before joining or hosting your first verified group.",
+    q: "When do I have to pay the ₹99 monthly fee?",
+    a: "Signing up, completing your nightlife preferences, and browsing groups, venues, and offers are completely free. You only pay the ₹99/month membership fee (inclusive of applicable taxes) when joining or hosting verified groups.",
   },
   {
     q: "How does the ₹29.70 Shared Group Wallet cashback work?",
@@ -371,7 +371,7 @@ export const LandingPage: React.FC = () => {
                   <div className="text-[10px] font-semibold uppercase tracking-wider text-[#EC4899]">
                     Explore Free
                   </div>
-                  <div className="mt-1 text-lg font-bold text-white">₹99 On First Join</div>
+                  <div className="mt-1 text-lg font-bold text-white">₹99/mo On Group Join</div>
                   <div className="text-[11px] text-[#A6A3AF]">₹29.70 wallet credit at 10</div>
                 </Link>
               </div>
@@ -444,8 +444,8 @@ export const LandingPage: React.FC = () => {
             {
               step: "02",
               icon: CreditCard,
-              title: "Unlock With One-Time ₹99 Pass",
-              desc: "Only when you request to join or host a verified group: complete 18+ KYC + one-time ₹99 pass via Razorpay/sandbox.",
+              title: "Unlock With ₹99/Month Pass",
+              desc: "Only when you request to join or host a verified group: complete 18+ KYC + ₹99/month pass via Razorpay/sandbox.",
             },
             {
               step: "03",

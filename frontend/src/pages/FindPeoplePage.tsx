@@ -136,8 +136,8 @@ export const FindPeoplePage: React.FC = () => {
             Discover Social Plans & Groups
           </h1>
           <p className="mt-1 text-sm text-slate-400">
-            Explore all plans free. A one-time ₹99 pass applies only when you join or host a group—reach
-            10 members to earn ₹29.70 cashback.
+            Explore all plans free. A ₹99/month membership fee applies only when you join or host a
+            group—reach 10 members to earn ₹29.70 cashback.
           </p>
         </div>
         <Link to="/create-plan" className="nc-btn-primary nc-shimmer shrink-0">

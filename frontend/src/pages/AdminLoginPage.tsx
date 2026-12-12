@@ -142,21 +142,31 @@ export const AdminLoginPage: React.FC = () => {
         transition={{ duration: 0.35 }}
         className="relative z-10 w-full max-w-md"
       >
-        <div className="mb-6 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2.5 text-sm font-bold text-white">
-            <BrandCrest size={34} />
-            <div>
-              <div className="text-base font-extrabold tracking-tight text-white">NIGHT GO</div>
-              <div className="text-[10px] font-medium uppercase tracking-widest text-[#C084FC]">
-                Dedicated Admin Panel
+        <div className="mb-6 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/"))}
+              className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-[#191620] px-2.5 py-1.5 text-xs font-semibold text-[#A6A3AF] transition hover:border-[#A855F7]/50 hover:text-white"
+              aria-label="Go Back"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" /> Back
+            </button>
+            <Link to="/" className="flex items-center gap-2.5 text-sm font-bold text-white">
+              <BrandCrest size={34} />
+              <div>
+                <div className="text-base font-extrabold tracking-tight text-white">NIGHT GO</div>
+                <div className="text-[10px] font-medium uppercase tracking-widest text-[#C084FC]">
+                  Dedicated Admin Panel
+                </div>
               </div>
-            </div>
-          </Link>
+            </Link>
+          </div>
           <Link
             to="/login"
             className="inline-flex items-center gap-1 text-xs text-[#A6A3AF] hover:text-white"
           >
-            <ArrowLeft className="h-3.5 w-3.5" /> Member Sign In
+            Member Sign In
           </Link>
         </div>
 

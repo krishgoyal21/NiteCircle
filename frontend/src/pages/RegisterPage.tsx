@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Sparkles, ShieldCheck, ArrowRight, Eye, EyeOff } from "lucide-react";
+import { Sparkles, ShieldCheck, ArrowRight, ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 
@@ -80,9 +80,19 @@ export const RegisterPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#09090D] px-4 py-10">
       <div className="mx-auto max-w-2xl">
-        <Link to="/" className="inline-flex items-center gap-2 text-sm font-bold text-[#C084FC]">
-          <Sparkles className="h-4 w-4 text-[#EC4899]" /> NIGHT GO · Delhi NCR Pilot
-        </Link>
+        <div className="flex items-center justify-between gap-3">
+          <Link to="/" className="inline-flex items-center gap-2 text-sm font-bold text-[#C084FC]">
+            <Sparkles className="h-4 w-4 text-[#EC4899]" /> NIGHT GO · Delhi NCR Pilot
+          </Link>
+          <button
+            type="button"
+            onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/"))}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#191620] px-3 py-1.5 text-xs font-semibold text-[#A6A3AF] transition hover:border-[#A855F7]/50 hover:text-white"
+            aria-label="Go Back"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" /> Back
+          </button>
+        </div>
 
         <div className="nc-card-elevated mt-4 p-7">
           <div className="flex items-center justify-between">

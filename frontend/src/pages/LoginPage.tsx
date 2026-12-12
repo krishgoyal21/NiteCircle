@@ -12,6 +12,7 @@ import {
   Eye,
   EyeOff,
   CheckCircle2,
+  ArrowLeft,
 } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
@@ -63,12 +64,22 @@ export const LoginPage: React.FC = () => {
       >
         <div className="nc-card-elevated flex flex-col justify-between p-7 lg:col-span-3">
           <div>
-            <Link
-              to="/"
-              className="inline-flex items-center gap-2 text-sm font-bold text-[#C084FC] transition hover:text-white"
-            >
-              <Sparkles className="h-4 w-4 text-[#EC4899]" /> NIGHT GO · Delhi NCR
-            </Link>
+            <div className="flex items-center justify-between gap-3">
+              <Link
+                to="/"
+                className="inline-flex items-center gap-2 text-sm font-bold text-[#C084FC] transition hover:text-white"
+              >
+                <Sparkles className="h-4 w-4 text-[#EC4899]" /> NIGHT GO · Delhi NCR
+              </Link>
+              <button
+                type="button"
+                onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/"))}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#111017] px-3 py-1.5 text-xs font-semibold text-[#A6A3AF] transition hover:border-[#A855F7]/50 hover:text-white"
+                aria-label="Go Back"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" /> Back
+              </button>
+            </div>
             <h1 className="mt-4 text-2xl font-extrabold text-white">Sign In to Your Account</h1>
             <p className="mt-1 text-sm text-slate-400">
               Access verified social plans, group chats, wallet rewards, and venue partner portals.

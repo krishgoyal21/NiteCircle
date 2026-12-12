@@ -74,8 +74,8 @@ export const HowItWorksPage: React.FC = () => (
           },
           {
             icon: ShieldCheck,
-            title: "3. Verify Identity & Activate ₹99 Pass on First Join",
-            desc: "Complete 18+ Gov ID verification + liveness check and the one-time ₹99 participation fee before requesting to join or creating a group.",
+            title: "3. Verify Identity & Activate ₹99/mo Pass on Group Join",
+            desc: "Complete 18+ Gov ID verification + liveness check and the ₹99/month membership fee before requesting to join or creating a group.",
           },
           {
             icon: Compass,
@@ -216,9 +216,9 @@ export const TermsPage: React.FC = () => (
         Haryana / UP statutory drinking age policies independently at the door.
       </p>
       <p>
-        <strong className="text-white">3. One-Time ₹99 Participation Fee &amp; Refunds:</strong>{" "}
-        Browsing is free. A one-time ₹99 participation fee (inclusive of applicable taxes, subject
-        to CA confirmation) is required before joining or hosting your first verified group. Refunds
+        <strong className="text-white">3. ₹99 Monthly Membership Fee &amp; Refunds:</strong>{" "}
+        Browsing is free. A ₹99/month membership fee (inclusive of applicable taxes, subject
+        to CA confirmation) is required before joining or hosting verified groups. Refunds
         and cancellations can be requested via Support Tickets in compliance with gateway timelines.
       </p>
       <p>

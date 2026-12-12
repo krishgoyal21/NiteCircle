@@ -21,6 +21,7 @@ import {
   X,
   Tag,
   Crown,
+  ArrowLeft,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { prefetchApi } from "../api/client";
@@ -330,6 +331,16 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       {/* Main Content */}
       <div className="relative z-10 flex min-w-0 flex-1 flex-col pb-20 lg:pb-0">
         <main className="mx-auto w-full max-w-7xl flex-1 px-3.5 py-5 sm:px-6 sm:py-6 lg:px-8">
+          <div className="mb-4 flex items-center">
+            <button
+              type="button"
+              onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/"))}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#191620]/85 px-3 py-1.5 text-xs font-semibold text-[#A6A3AF] transition hover:border-[#A855F7]/50 hover:text-white active:scale-95"
+              aria-label="Go Back"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" /> Back
+            </button>
+          </div>
           <PageFade key={location.pathname}>{children}</PageFade>
         </main>
         <footer className="border-t border-white/10 bg-[#09090D]/85 px-4 py-4 text-xs text-[#A6A3AF] backdrop-blur-md sm:px-6">

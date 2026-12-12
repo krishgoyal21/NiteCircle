@@ -120,14 +120,14 @@ export const ActivationGateModal: React.FC<{
           <div className="flex items-start justify-between gap-3">
             <div>
               <Badge variant="violet" icon="sparkles">
-                One-Time Member Activation
+                Monthly Member Activation
               </Badge>
               <h3 className="mt-2.5 text-xl font-extrabold text-white">
-                Unlock Group Access · ₹99
+                Unlock Group Access · ₹99/mo
               </h3>
               <p className="mt-1 text-xs text-slate-300">
-                Exploring plans & places is always free. A one-time ₹99 pass + verification is
-                charged only when you join or create a group.
+                Exploring plans & places is always free. A ₹99/month membership fee + verification
+                applies only when you join or create a group.
               </p>
             </div>
             <button
@@ -219,7 +219,7 @@ export const ActivationGateModal: React.FC<{
               <div className="flex items-center justify-between text-xs font-bold text-white">
                 <span className="flex items-center gap-2">
                   <CreditCard className="h-4 w-4 text-violet-400" />
-                  Pay ₹99 One-Time Group Pass
+                  Pay ₹99/mo Group Pass
                 </span>
                 <span className="inline-flex items-center gap-1 text-emerald-300">
                   <CheckCircle2 className="h-3.5 w-3.5" /> KYC Verified

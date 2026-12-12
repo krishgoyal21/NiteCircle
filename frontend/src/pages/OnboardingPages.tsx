@@ -405,16 +405,16 @@ export const PaymentPage: React.FC = () => {
         </div>
 
         <h1 className="mt-4 text-2xl font-extrabold text-white">
-          One-Time Registration Fee: ₹{fee}
+          Monthly Membership Fee: ₹{fee}/mo
         </h1>
         <p className="mt-1.5 text-sm text-slate-400">
           {config?.tax_note ||
-            "₹99 inclusive of applicable taxes. Unlock verified member groups and ₹29.70 milestone cashback eligibility."}
+            "₹99/month inclusive of applicable taxes. Unlock verified member groups and ₹29.70 milestone cashback eligibility."}
         </p>
 
         <div className="mt-5 space-y-2 rounded-xl border border-white/10 bg-[#080C1A] p-4 text-xs">
           <div className="flex justify-between text-slate-300">
-            <span>One-Time Membership Activation</span>
+            <span>Monthly Membership Activation</span>
             <span className="font-bold tabular-nums text-white">₹{Number(fee).toFixed(2)}</span>
           </div>
           <div className="flex justify-between text-slate-400">
