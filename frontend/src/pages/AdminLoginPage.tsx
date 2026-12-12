@@ -191,7 +191,7 @@ export const AdminLoginPage: React.FC = () => {
                   value={adminId}
                   onChange={(e) => setAdminId(e.target.value)}
                   placeholder="Enter Admin ID"
-                  className="nc-input pl-10"
+                  className="nc-input pl-11"
                 />
               </div>
             </div>
@@ -216,7 +216,7 @@ export const AdminLoginPage: React.FC = () => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter Admin Password"
-                  className="nc-input pr-10 pl-10"
+                  className="nc-input pr-11 pl-11"
                 />
                 <button
                   type="button"
