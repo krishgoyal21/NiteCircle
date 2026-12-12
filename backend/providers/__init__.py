@@ -6,25 +6,45 @@ from .sandbox import SandboxOTPProvider
 from .sandbox import SandboxKYCProvider, SandboxPaymentProvider
 
 
+def send_smtp_email(recipient: str, subject: str, text_body: str, html_body: str) -> tuple[bool, str, bool]:
+    """Send an email via configured SMTP. Returns (sent, message, smtp_configured)."""
+    host = current_app.config.get("SMTP_HOST", "")
+    port = int(current_app.config.get("SMTP_PORT", 587))
+    user = current_app.config.get("SMTP_USER", "")
+    password = current_app.config.get("SMTP_PASS", "")
+    sender = current_app.config.get("SMTP_FROM", user or "noreply@nightgo.in")
+    use_tls = bool(current_app.config.get("SMTP_USE_TLS", True))
+
+    if not host or not user or not password:
+        return False, "SMTP credentials not configured.", False
+
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = sender
+    msg["To"] = recipient
+    msg.set_content(text_body)
+    msg.add_alternative(html_body, subtype="html")
+
+    try:
+        if port == 465:
+            with smtplib.SMTP_SSL(host, port, timeout=15) as server:
+                server.login(user, password)
+                server.send_message(msg)
+        else:
+            with smtplib.SMTP(host, port, timeout=15) as server:
+                if use_tls:
+                    server.starttls()
+                server.login(user, password)
+                server.send_message(msg)
+        return True, f"Email delivered to {recipient}.", True
+    except Exception as exc:
+        return False, f"Failed to send email via SMTP: {str(exc)}", True
+
+
 class SMTPEmailOTPProvider(OTPProvider):
     """Sends real transactional OTP emails via configurable SMTP (Gmail, Brevo, Resend, SendGrid, etc.)."""
 
     def send_otp(self, identifier: str, channel: str, code: str, purpose: str = "signup") -> OTPDispatchResult:
-        host = current_app.config.get("SMTP_HOST", "")
-        port = int(current_app.config.get("SMTP_PORT", 587))
-        user = current_app.config.get("SMTP_USER", "")
-        password = current_app.config.get("SMTP_PASS", "")
-        sender = current_app.config.get("SMTP_FROM", user or "noreply@nightgo.in")
-        use_tls = bool(current_app.config.get("SMTP_USE_TLS", True))
-
-        if not host or not user or not password:
-            return OTPDispatchResult(
-                success=False,
-                provider_name="smtp_unconfigured",
-                is_sandbox=True,
-                message="SMTP credentials not configured.",
-            )
-
         is_reset = purpose == "password_reset"
         subject = (
             "NIGHT GO – Password Reset Verification Code"
@@ -37,17 +57,11 @@ class SMTPEmailOTPProvider(OTPProvider):
             if is_reset
             else "Welcome to NIGHT GO! Use the 6-digit code below to verify your email address:"
         )
-
-        msg = EmailMessage()
-        msg["Subject"] = subject
-        msg["From"] = sender
-        msg["To"] = identifier
-        msg.set_content(
+        text_body = (
             f"{heading}\n\n{intro}\n\nVerification Code: {code}\n\n"
             "This code expires in 10 minutes. If you did not request this, ignore this email."
         )
-        msg.add_alternative(
-            f"""
+        html_body = f"""
             <div style="font-family:Arial,sans-serif;background:#09090D;color:#FFFFFF;padding:32px;border-radius:16px;max-width:520px;margin:auto;border:1px solid #2A2538;">
               <h2 style="margin:0 0 8px;color:#C084FC;">NIGHT GO · Delhi NCR</h2>
               <h3 style="margin:0 0 16px;color:#FFFFFF;">{heading}</h3>
@@ -57,21 +71,16 @@ class SMTPEmailOTPProvider(OTPProvider):
               </div>
               <p style="color:#A6A3AF;font-size:12px;">Expires in 10 minutes. Never share this code with anyone.</p>
             </div>
-            """,
-            subtype="html",
-        )
-
-        try:
-            if port == 465:
-                with smtplib.SMTP_SSL(host, port, timeout=15) as server:
-                    server.login(user, password)
-                    server.send_message(msg)
-            else:
-                with smtplib.SMTP(host, port, timeout=15) as server:
-                    if use_tls:
-                        server.starttls()
-                    server.login(user, password)
-                    server.send_message(msg)
+        """
+        sent, msg, configured = send_smtp_email(identifier, subject, text_body, html_body)
+        if not configured:
+            return OTPDispatchResult(
+                success=False,
+                provider_name="smtp_unconfigured",
+                is_sandbox=True,
+                message=msg,
+            )
+        if sent:
             return OTPDispatchResult(
                 success=True,
                 provider_name="smtp_email",
@@ -79,14 +88,13 @@ class SMTPEmailOTPProvider(OTPProvider):
                 message=f"Verification OTP sent to {identifier}. Please check your inbox and spam folder.",
                 sandbox_preview_code=None,
             )
-        except Exception as exc:
-            return OTPDispatchResult(
-                success=False,
-                provider_name="smtp_email_error",
-                is_sandbox=False,
-                message=f"Failed to send email via SMTP: {str(exc)}",
-                sandbox_preview_code=None,
-            )
+        return OTPDispatchResult(
+            success=False,
+            provider_name="smtp_email_error",
+            is_sandbox=False,
+            message=msg,
+            sandbox_preview_code=None,
+        )
 
 
 def get_otp_provider(channel: str = "email"):

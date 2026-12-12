@@ -594,6 +594,18 @@ def test_admin_dedicated_login_and_venue_creation(client):
     assert r_venue.status_code == 201
     assert r_venue.get_json()["venue"]["name"] == "SoHo Delhi"
 
+    # Admin forgot password returns Gmail draft to nightgo.info@gmail.com and logs audit event
+    r_forgot = client.post("/api/admin/forgot-password", json={
+        "admin_id": "nightgoadmin",
+        "requester_email": "ops@nightgo.in",
+    })
+    assert r_forgot.status_code == 200
+    f_body = r_forgot.get_json()
+    assert f_body["company_email"] == "nightgo.info@gmail.com"
+    assert "mail.google.com/mail/" in f_body["gmail_compose_url"]
+    assert "nightgo.info%40gmail.com" in f_body["gmail_compose_url"]
+    assert "Kindly%20provide%20me%20ID%20and%20password%20for%20admin%20login" in f_body["gmail_compose_url"]
+
 
 
 

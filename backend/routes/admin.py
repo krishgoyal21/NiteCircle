@@ -2,6 +2,8 @@ from datetime import datetime, timezone
 from decimal import Decimal
 import csv
 import io
+import os
+from urllib.parse import quote
 from flask import Blueprint, request, jsonify, Response, current_app
 from extensions import db
 from models import (
@@ -21,11 +23,13 @@ from models import (
     AuditLog,
     PlatformSetting,
 )
+from providers import send_smtp_email
 from services.auth_service import require_roles, get_current_user, issue_access_token, check_rate_limit
 from services.audit_service import record_audit, notify_user
 from services.reward_service import retry_failed_reward_credit, evaluate_group_milestone
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/api/admin")
+COMPANY_ADMIN_SUPPORT_EMAIL = os.environ.get("ADMIN_RECOVERY_EMAIL", "nightgo.info@gmail.com").strip() or "nightgo.info@gmail.com"
 
 
 @admin_bp.route("/login", methods=["POST"])
@@ -61,6 +65,98 @@ def admin_login():
     )
     db.session.commit()
     return jsonify({"token": issue_access_token(user), "user": user.to_self_dict()})
+
+
+@admin_bp.route("/forgot-password", methods=["POST"])
+def admin_forgot_password():
+    """Sends an admin credential assistance alert to the company email and returns a pre-filled Gmail compose URL."""
+    ip = request.remote_addr or "unknown"
+    if not check_rate_limit(f"admin_forgot:{ip}", 10, 60):
+        return jsonify({"error": "Too many requests. Please wait a minute before trying again."}), 429
+
+    data = request.get_json(silent=True) or {}
+    entered_id = (data.get("admin_id") or "").strip()
+    requester_email = (data.get("requester_email") or "").strip()
+    note = (data.get("note") or "").strip()
+    now_iso = datetime.now(timezone.utc).isoformat()
+
+    subject = "NIGHT GO Admin Panel – Request for Admin ID & Password"
+    draft_body = (
+        "Hello NIGHT GO Team,\n\n"
+        "Kindly provide me ID and password for admin login.\n\n"
+        f"Entered Admin ID (if any): {entered_id or 'Not provided'}\n"
+        f"Reply-To / Staff Email: {requester_email or 'Not provided'}\n"
+        f"Additional Note: {note or 'Admin panel login assistance requested'}\n"
+    )
+    gmail_compose_url = (
+        f"https://mail.google.com/mail/?view=cm&fs=1"
+        f"&to={quote(COMPANY_ADMIN_SUPPORT_EMAIL)}"
+        f"&su={quote(subject)}"
+        f"&body={quote(draft_body)}"
+    )
+    mailto_url = (
+        f"mailto:{COMPANY_ADMIN_SUPPORT_EMAIL}"
+        f"?subject={quote(subject)}&body={quote(draft_body)}"
+    )
+
+    alert_text = (
+        f"Admin Forgot Password Alert ({now_iso})\n\n"
+        "A request was submitted on the NIGHT GO Admin Panel for Admin ID & Password.\n"
+        f"Entered Admin ID: {entered_id or 'Not provided'}\n"
+        f"Requester Email: {requester_email or 'Not provided'}\n"
+        f"IP Address: {ip}\n"
+        f"Note: {note or 'None'}\n"
+    )
+    alert_html = f"""
+        <div style="font-family:Arial,sans-serif;background:#09090D;color:#FFFFFF;padding:28px;border-radius:16px;max-width:560px;margin:auto;border:1px solid #2A2538;">
+          <h2 style="margin:0 0 8px;color:#C084FC;">NIGHT GO · Admin Recovery Alert</h2>
+          <p style="color:#A6A3AF;font-size:13px;">Someone clicked Forgot Password on the Admin Panel requesting Admin ID and password.</p>
+          <div style="margin:16px 0;padding:16px;background:#191620;border:1px solid #A855F7;border-radius:12px;font-size:13px;line-height:1.6;">
+            <div><strong>Entered Admin ID:</strong> {entered_id or 'Not provided'}</div>
+            <div><strong>Requester Email:</strong> {requester_email or 'Not provided'}</div>
+            <div><strong>Timestamp (UTC):</strong> {now_iso}</div>
+            <div><strong>IP Address:</strong> {ip}</div>
+            <div><strong>Note:</strong> {note or 'None'}</div>
+          </div>
+          <p style="color:#A6A3AF;font-size:12px;">Verify the requester internally before sharing administrator credentials.</p>
+        </div>
+    """
+
+    email_sent, smtp_msg, smtp_configured = send_smtp_email(
+        COMPANY_ADMIN_SUPPORT_EMAIL,
+        "NIGHT GO Alert – Admin Login ID & Password Request",
+        alert_text,
+        alert_html,
+    )
+
+    record_audit(
+        action="admin_forgot_password_requested",
+        entity_type="admin_auth",
+        entity_id=entered_id or "anonymous",
+        actor_role="system",
+        details={
+            "company_email": COMPANY_ADMIN_SUPPORT_EMAIL,
+            "requester_email": requester_email,
+            "email_sent": email_sent,
+            "smtp_configured": smtp_configured,
+            "ip": ip,
+        },
+    )
+    db.session.commit()
+
+    return jsonify({
+        "company_email": COMPANY_ADMIN_SUPPORT_EMAIL,
+        "email_sent": email_sent,
+        "smtp_configured": smtp_configured,
+        "smtp_message": smtp_msg,
+        "gmail_compose_url": gmail_compose_url,
+        "mailto_url": mailto_url,
+        "message": (
+            f"Company notification sent to {COMPANY_ADMIN_SUPPORT_EMAIL}, and your Gmail draft is ready."
+            if email_sent
+            else f"Gmail draft addressed to {COMPANY_ADMIN_SUPPORT_EMAIL} is ready. (Server SMTP notification skipped: {smtp_msg})"
+        ),
+    })
 
 
 @admin_bp.route("/overview", methods=["GET"])

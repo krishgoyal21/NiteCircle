@@ -38,9 +38,12 @@ export const LoginPage: React.FC = () => {
         method: "POST",
         body: JSON.stringify({ identifier, password }),
       });
+      if (res.user.role === "admin") {
+        setError("Administrator accounts must sign in at the separate Admin Panel (/admin-login).");
+        return;
+      }
       await loginWithToken(res.token, res.user);
-      if (res.user.role === "admin") navigate("/admin");
-      else if (res.user.role === "venue_partner") navigate("/partner");
+      if (res.user.role === "venue_partner") navigate("/partner");
       else if (!res.user.otp_verified) navigate("/otp-verify");
       else navigate("/home");
     } catch (err: any) {
@@ -134,10 +137,15 @@ export const LoginPage: React.FC = () => {
             </form>
           </div>
 
-          <div className="mt-6 flex items-center justify-between border-t border-white/10 pt-4 text-xs text-slate-400">
-            <span>New to NIGHT GO?</span>
-            <Link to="/register" className="font-semibold text-[#C084FC] hover:underline">
-              Create Free Account →
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4 text-xs text-slate-400">
+            <span>
+              New to NIGHT GO?{" "}
+              <Link to="/register" className="font-semibold text-[#C084FC] hover:underline">
+                Create Free Account →
+              </Link>
+            </span>
+            <Link to="/admin-login" className="text-[11px] text-slate-500 hover:text-slate-300">
+              Admin Panel →
             </Link>
           </div>
         </div>
