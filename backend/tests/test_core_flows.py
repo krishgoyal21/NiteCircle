@@ -5,6 +5,7 @@ from decimal import Decimal
 import pytest
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+os.environ.setdefault("DATABASE_URL", "sqlite:///:memory:")
 
 from app import create_app
 from config import TestConfig
@@ -533,7 +534,66 @@ def test_tidb_uri_normalization_ssl_and_mysql_ddl(monkeypatch):
     monkeypatch.delenv("TIDB_HOST", raising=False)
     monkeypatch.delenv("TIDB_USER", raising=False)
     monkeypatch.delenv("TIDB_PASSWORD", raising=False)
+    monkeypatch.setenv("DATABASE_URL", "sqlite:///:memory:")
     importlib.reload(config)
+
+
+def test_admin_dedicated_login_and_venue_creation(client):
+    with client.application.app_context():
+        admin = User(
+            username="nightgoadmin",
+            full_name="NIGHT GO Super Admin",
+            email="admin@nightgo.in",
+            phone="+919810000001",
+            date_of_birth=date(1993, 5, 14),
+            city_area="Connaught Place, New Delhi",
+            role="admin",
+            otp_verified=True,
+            terms_accepted=True,
+            privacy_accepted=True,
+        )
+        admin.set_password("Nightgo@admin2026@")
+        db.session.add(admin)
+        _create_user("Member User", "member.test@t.in", "+919000000099")
+        db.session.commit()
+
+    # Regular member cannot authenticate on dedicated admin portal endpoint
+    r_mem = client.post("/api/admin/login", json={"admin_id": "member.test@t.in", "password": "Secret@123"})
+    assert r_mem.status_code == 403
+
+    # Wrong admin password rejected
+    r_bad = client.post("/api/admin/login", json={"admin_id": "nightgoadmin", "password": "WrongPassword"})
+    assert r_bad.status_code == 401
+
+    # Valid admin ID login succeeds
+    r_ok = client.post("/api/admin/login", json={"admin_id": "nightgoadmin", "password": "Nightgo@admin2026@"})
+    assert r_ok.status_code == 200
+    tok = r_ok.get_json()["token"]
+    assert r_ok.get_json()["user"]["username"] == "nightgoadmin"
+    assert r_ok.get_json()["user"]["role"] == "admin"
+
+    # Non-admin blocked from creating venues via admin endpoint
+    mem_tok = _login(client, "member.test@t.in")
+    r_forbid = client.post("/api/admin/venues", headers={"Authorization": f"Bearer {mem_tok}"}, json={
+        "name": "Unauthorized Club", "area": "Saket"
+    })
+    assert r_forbid.status_code == 403
+
+    # Admin can add a real venue directly
+    r_venue = client.post("/api/admin/venues", headers={"Authorization": f"Bearer {tok}"}, json={
+        "name": "SoHo Delhi",
+        "area": "Chanakyapuri",
+        "address": "The Ashok Hotel, Chanakyapuri, New Delhi",
+        "description": "High-energy nightclub at The Ashok Hotel.",
+        "category": "Nightclubs",
+        "partner_status": "verified_partner",
+        "commission_rate_pct": 12,
+        "hours_verified": True,
+        "is_late_night": True,
+    })
+    assert r_venue.status_code == 201
+    assert r_venue.get_json()["venue"]["name"] == "SoHo Delhi"
+
 
 
 

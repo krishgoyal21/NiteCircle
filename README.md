@@ -50,14 +50,14 @@ npm run build
 
 ---
 
-## Seeded Accounts (Delhi NCR Pilot)
+## Admin Panel Access
 
-Default password for seeded accounts: `NightGo@2026`
+The database initializes cleanly with **zero demo/sample users, groups, or venues**.
 
-- **Super Admin**: `admin@nightgo.in`
-- **Venue Partner (The Velvet Rooftop)**: `partner.hauzkhas@nightgo.in`
-- **Host / Verified Member**: `meera.kapoor@nightgo.in`
-- **Verified Member**: `aarav.sharma@nightgo.in`
+- **Dedicated Admin Login Route**: `/admin-login`
+- **Admin ID**: `nightgoadmin`
+- **Password**: `Nightgo@admin2026@`
+- Regular member logins (`Sign In` at `/login`) and venue partner onboarding (`/become-partner`) are strictly separated from `/admin-login`, and `/admin` routes enforce `role === "admin"` on both frontend and backend.
 
 ---
 

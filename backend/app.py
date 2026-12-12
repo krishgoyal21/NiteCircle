@@ -125,6 +125,7 @@ def _ensure_schema_columns():
 
     migrations = {
         "users": [
+            ("username", "VARCHAR(64) NULL"),
             ("nightlife_preferences", "JSON NULL" if is_mysql else f"{json_type} DEFAULT '{{}}'"),
             ("notification_settings", "JSON NULL" if is_mysql else f"{json_type} DEFAULT '{{}}'"),
             ("signup_ip", "VARCHAR(64) DEFAULT ''"),

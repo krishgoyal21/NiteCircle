@@ -284,57 +284,80 @@ export const LandingPage: React.FC = () => {
               className="space-y-4"
             >
               <div className="nc-card-elevated p-5">
-                <Link
-                  to={featuredPlan ? `/plans/${featuredPlan.id}` : "/plans"}
-                  onMouseEnter={() => featuredPlan && prefetchApi(`/plans/${featuredPlan.id}`)}
-                  className="block"
-                >
-                  <div className="flex items-center justify-between">
-                    <Badge variant="violet">
-                      {featuredPlan?.activity_type || "Rooftop Party"} ·{" "}
-                      {featuredPlan?.event_date || "This Weekend"}
-                    </Badge>
-                    <span className="text-[11px] font-semibold text-[#22C55E]">
-                      {featuredPlan?.current_member_count ?? 8}/{featuredPlan?.desired_capacity ?? 12} joined
-                    </span>
-                  </div>
-                  <div className="mt-4 flex items-center justify-between gap-4">
-                    <div>
-                      <h3 className="text-base font-bold text-white">
-                        {featuredPlan?.title || "Aerocity & Khan Market Live Music Session"}
-                      </h3>
-                      <p className="mt-1 text-xs text-[#A6A3AF]">
-                        {featuredPlan?.meeting_area || "Aerocity, New Delhi"} · Est. ₹
-                        {featuredPlan?.budget_per_person_inr ?? 2000}/person
-                      </p>
+                {featuredPlan ? (
+                  <Link
+                    to={`/plans/${featuredPlan.id}`}
+                    onMouseEnter={() => prefetchApi(`/plans/${featuredPlan.id}`)}
+                    className="block"
+                  >
+                    <div className="flex items-center justify-between">
+                      <Badge variant="violet">
+                        {featuredPlan.activity_type} · {featuredPlan.event_date}
+                      </Badge>
+                      <span className="text-[11px] font-semibold text-[#22C55E]">
+                        {featuredPlan.current_member_count}/{featuredPlan.desired_capacity} joined
+                      </span>
                     </div>
-                    <MilestoneRing
-                      current={Math.min(10, featuredPlan?.current_member_count ?? 8)}
-                      target={10}
-                      size={62}
-                    />
-                  </div>
-                  <div className="mt-4 flex items-center justify-between rounded-xl border border-white/[0.07] bg-[#111017] px-3 py-2 text-xs">
-                    <span className="text-[#A6A3AF]">Host-approved chat + polls</span>
-                    <span className="font-semibold text-[#22C55E]">₹29.70 reward at 10</span>
-                  </div>
-                </Link>
+                    <div className="mt-4 flex items-center justify-between gap-4">
+                      <div>
+                        <h3 className="text-base font-bold text-white">{featuredPlan.title}</h3>
+                        <p className="mt-1 text-xs text-[#A6A3AF]">
+                          {featuredPlan.meeting_area} · Est. ₹
+                          {featuredPlan.budget_per_person_inr ?? 1500}/person
+                        </p>
+                      </div>
+                      <MilestoneRing
+                        current={Math.min(10, featuredPlan.current_member_count)}
+                        target={10}
+                        size={62}
+                      />
+                    </div>
+                    <div className="mt-4 flex items-center justify-between rounded-xl border border-white/[0.07] bg-[#111017] px-3 py-2 text-xs">
+                      <span className="text-[#A6A3AF]">Host-approved chat + polls</span>
+                      <span className="font-semibold text-[#22C55E]">₹29.70 reward at 10</span>
+                    </div>
+                  </Link>
+                ) : (
+                  <Link to="/create-plan" className="block">
+                    <div className="flex items-center justify-between">
+                      <Badge variant="violet">Delhi NCR · Live Platform</Badge>
+                      <span className="text-[11px] font-semibold text-[#22C55E]">Up to 10+ seats</span>
+                    </div>
+                    <div className="mt-4 flex items-center justify-between gap-4">
+                      <div>
+                        <h3 className="text-base font-bold text-white">
+                          Host the First Group Tonight
+                        </h3>
+                        <p className="mt-1 text-xs text-[#A6A3AF]">
+                          Connaught Place, Hauz Khas, Aerocity, Cyber Hub &amp; Noida
+                        </p>
+                      </div>
+                      <MilestoneRing current={0} target={10} size={62} />
+                    </div>
+                    <div className="mt-4 flex items-center justify-between rounded-xl border border-white/[0.07] bg-[#111017] px-3 py-2 text-xs">
+                      <span className="text-[#A6A3AF]">Verified host approval &amp; chat</span>
+                      <span className="font-semibold text-[#22C55E]">₹29.70 credit at 10</span>
+                    </div>
+                  </Link>
+                )}
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <Link
-                  to={featuredVenue ? `/venues/${featuredVenue.id}` : "/venues"}
+                  to={featuredVenue ? `/venues/${featuredVenue.id}` : "/become-partner"}
                   onMouseEnter={() => featuredVenue && prefetchApi(`/venues/${featuredVenue.id}`)}
                   className="nc-card p-4 transition duration-200 hover:-translate-y-0.5"
                 >
                   <div className="text-[10px] font-semibold uppercase tracking-wider text-[#C084FC]">
-                    Verified Partner
+                    {featuredVenue ? "Verified Partner" : "Venue Partnerships"}
                   </div>
                   <div className="mt-1 truncate text-sm font-bold text-white">
-                    {featuredVenue?.name || "The Velvet Rooftop & Terrace"}
+                    {featuredVenue ? featuredVenue.name : "List Your Venue Free"}
                   </div>
                   <div className="mt-1 truncate text-[11px] text-[#A6A3AF]">
-                    {featuredVenue?.active_offers?.[0]?.title || "18% Off Eligible Group Bills"}
+                    {featuredVenue
+                      ? featuredVenue.active_offers?.[0]?.title || featuredVenue.area
+                      : "₹0 onboarding · Verified group bills"}
                   </div>
                 </Link>
                 <Link to="/register" className="nc-holo-card rounded-2xl p-4">
@@ -456,30 +479,44 @@ export const LandingPage: React.FC = () => {
             Browse all groups →
           </Link>
         </div>
-        <div className="grid gap-4 md:grid-cols-3">
-          {plans.slice(0, 3).map((p) => (
-            <Link
-              key={p.id}
-              to={`/plans/${p.id}`}
-              className="nc-card flex flex-col justify-between p-5 hover:-translate-y-1"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <Badge variant="violet">{p.activity_type}</Badge>
-                  <span className="text-[11px] font-semibold text-[#22C55E]">
-                    {p.current_member_count}/{p.desired_capacity} members
-                  </span>
+        {plans.length > 0 ? (
+          <div className="grid gap-4 md:grid-cols-3">
+            {plans.slice(0, 3).map((p) => (
+              <Link
+                key={p.id}
+                to={`/plans/${p.id}`}
+                className="nc-card flex flex-col justify-between p-5 hover:-translate-y-1"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <Badge variant="violet">{p.activity_type}</Badge>
+                    <span className="text-[11px] font-semibold text-[#22C55E]">
+                      {p.current_member_count}/{p.desired_capacity} members
+                    </span>
+                  </div>
+                  <h3 className="mt-3 text-base font-bold text-white">{p.title}</h3>
+                  <p className="mt-1 line-clamp-2 text-xs text-[#A6A3AF]">{p.description}</p>
                 </div>
-                <h3 className="mt-3 text-base font-bold text-white">{p.title}</h3>
-                <p className="mt-1 line-clamp-2 text-xs text-[#A6A3AF]">{p.description}</p>
-              </div>
-              <div className="mt-4 flex items-center justify-between border-t border-white/[0.06] pt-3 text-xs text-[#A6A3AF]">
-                <span>{p.meeting_area}</span>
-                <span className="font-semibold text-white">₹{p.budget_per_person_inr || 1500}</span>
-              </div>
+                <div className="mt-4 flex items-center justify-between border-t border-white/[0.06] pt-3 text-xs text-[#A6A3AF]">
+                  <span>{p.meeting_area}</span>
+                  <span className="font-semibold text-white">₹{p.budget_per_person_inr || 1500}</span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <div className="nc-card flex flex-col items-start justify-between gap-4 p-6 sm:flex-row sm:items-center">
+            <div>
+              <div className="text-base font-bold text-white">Be the First to Launch a Plan Tonight</div>
+              <p className="mt-1 text-xs text-[#A6A3AF]">
+                No open groups are listed yet. Create a verified Delhi NCR group and let our matching engine bring compatible people to you.
+              </p>
+            </div>
+            <Link to="/create-plan" className="nc-btn-primary shrink-0 px-5 py-2.5 text-xs">
+              Create Your Group <ArrowRight className="h-3.5 w-3.5" />
             </Link>
-          ))}
-        </div>
+          </div>
+        )}
       </section>
 
       {/* SECTION 5: EXPLORE NIGHTLIFE ACROSS DELHI NCR */}
@@ -760,6 +797,7 @@ export const LandingPage: React.FC = () => {
                 <Link to="/terms" className="hover:text-white">Terms &amp; Conditions</Link>
                 <Link to="/privacy" className="hover:text-white">Privacy Policy (DPDP)</Link>
                 <Link to="/register" className="hover:text-white">Create Free Account</Link>
+                <Link to="/admin-login" className="hover:text-white">Admin Panel</Link>
               </div>
             </div>
           </div>

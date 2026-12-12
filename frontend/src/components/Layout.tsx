@@ -344,6 +344,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               <Link to="/contact" className="hover:text-white">Contact</Link>
               <Link to="/terms" className="hover:text-white">Terms</Link>
               <Link to="/privacy" className="hover:text-white">Privacy</Link>
+              <Link to="/admin-login" className="hover:text-white">Admin Panel</Link>
             </div>
           </div>
           <div className="mx-auto mt-2 max-w-7xl text-[11px] text-[#A6A3AF]/80">

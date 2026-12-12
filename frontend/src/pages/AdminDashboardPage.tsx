@@ -60,6 +60,18 @@ export const AdminDashboardPage: React.FC = () => {
     group_size: 10,
   });
   const [userSearch, setUserSearch] = useState("");
+  const [newVenue, setNewVenue] = useState({
+    name: "",
+    area: "",
+    address: "",
+    description: "",
+    category: "Nightclubs",
+    price_band: "₹2,500 for two",
+    partner_status: "verified_partner",
+    commission_rate_pct: 12,
+    hours_verified: false,
+    is_late_night: false,
+  });
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
 
@@ -565,6 +577,125 @@ export const AdminDashboardPage: React.FC = () => {
       {/* Venues & Partner Commercial Agreements */}
       {tab === "venues" && (
         <div className="space-y-6">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setError("");
+              setFeedback("");
+              try {
+                await apiRequest("/admin/venues", {
+                  method: "POST",
+                  body: JSON.stringify(newVenue),
+                });
+                setFeedback(`Venue "${newVenue.name}" added to Delhi NCR directory.`);
+                setNewVenue({
+                  name: "",
+                  area: "",
+                  address: "",
+                  description: "",
+                  category: "Nightclubs",
+                  price_band: "₹2,500 for two",
+                  partner_status: "verified_partner",
+                  commission_rate_pct: 12,
+                  hours_verified: false,
+                  is_late_night: false,
+                });
+                loadTab("venues");
+              } catch (err: any) {
+                setError(err.message);
+              }
+            }}
+            className="nc-card space-y-3 p-5"
+          >
+            <div className="text-sm font-bold text-white">Add Verified Venue / Directory Listing</div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <input
+                required
+                value={newVenue.name}
+                onChange={(e) => setNewVenue({ ...newVenue, name: e.target.value })}
+                placeholder="Venue Name"
+                className="nc-input text-xs"
+              />
+              <input
+                required
+                value={newVenue.area}
+                onChange={(e) => setNewVenue({ ...newVenue, area: e.target.value })}
+                placeholder="Area (e.g., Hauz Khas, Cyber Hub)"
+                className="nc-input text-xs"
+              />
+              <input
+                value={newVenue.address}
+                onChange={(e) => setNewVenue({ ...newVenue, address: e.target.value })}
+                placeholder="Full Address"
+                className="nc-input text-xs"
+              />
+              <input
+                value={newVenue.description}
+                onChange={(e) => setNewVenue({ ...newVenue, description: e.target.value })}
+                placeholder="Short Description"
+                className="nc-input text-xs sm:col-span-2"
+              />
+              <select
+                value={newVenue.category}
+                onChange={(e) => setNewVenue({ ...newVenue, category: e.target.value })}
+                className="nc-input text-xs"
+              >
+                <option value="Nightclubs">Nightclubs</option>
+                <option value="Pubs">Pubs</option>
+                <option value="Lounges">Lounges</option>
+                <option value="Rooftop restaurants">Rooftop restaurants</option>
+                <option value="Live music venues">Live music venues</option>
+                <option value="Party venues">Party venues</option>
+              </select>
+              <input
+                value={newVenue.price_band}
+                onChange={(e) => setNewVenue({ ...newVenue, price_band: e.target.value })}
+                placeholder="Price Band (e.g., ₹2,500 for two)"
+                className="nc-input text-xs"
+              />
+              <select
+                value={newVenue.partner_status}
+                onChange={(e) => setNewVenue({ ...newVenue, partner_status: e.target.value })}
+                className="nc-input text-xs"
+              >
+                <option value="verified_partner">Verified Partner</option>
+                <option value="general_info">General Info Listing</option>
+              </select>
+              <input
+                type="number"
+                min={0}
+                max={30}
+                value={newVenue.commission_rate_pct}
+                onChange={(e) =>
+                  setNewVenue({ ...newVenue, commission_rate_pct: Number(e.target.value) })
+                }
+                placeholder="Commission %"
+                className="nc-input text-xs"
+              />
+              <button type="submit" className="nc-btn-primary text-xs">
+                Add Venue
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-4 text-xs text-slate-300">
+              <label className="inline-flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={newVenue.hours_verified}
+                  onChange={(e) => setNewVenue({ ...newVenue, hours_verified: e.target.checked })}
+                />
+                Verified Operating Hours
+              </label>
+              <label className="inline-flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={newVenue.is_late_night}
+                  onChange={(e) => setNewVenue({ ...newVenue, is_late_night: e.target.checked })}
+                />
+                Late-Night Venue
+              </label>
+            </div>
+          </form>
+
           <div className="nc-card overflow-x-auto">
             <table className="w-full border-collapse text-left text-xs">
               <thead className="border-b border-white/10 bg-[#080C1A] text-slate-400">

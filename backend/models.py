@@ -19,6 +19,7 @@ class User(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     public_id = db.Column(db.String(32), unique=True, nullable=False, default=lambda: new_uid("USR"))
+    username = db.Column(db.String(64), unique=True, nullable=True, index=True)
     full_name = db.Column(db.String(120), nullable=False)
     email = db.Column(db.String(180), unique=True, nullable=False, index=True)
     phone = db.Column(db.String(24), unique=True, nullable=False, index=True)
@@ -158,6 +159,7 @@ class User(db.Model):
         """Authenticated user's own account view (still masks raw ID docs)."""
         return {
             **self.to_public_dict(),
+            "username": self.username,
             "email": self.email,
             "phone": self.phone,
             "date_of_birth": self.date_of_birth.isoformat() if self.date_of_birth else None,

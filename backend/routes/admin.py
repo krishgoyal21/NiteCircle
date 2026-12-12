@@ -21,11 +21,46 @@ from models import (
     AuditLog,
     PlatformSetting,
 )
-from services.auth_service import require_roles, get_current_user
+from services.auth_service import require_roles, get_current_user, issue_access_token, check_rate_limit
 from services.audit_service import record_audit, notify_user
 from services.reward_service import retry_failed_reward_credit, evaluate_group_milestone
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/api/admin")
+
+
+@admin_bp.route("/login", methods=["POST"])
+def admin_login():
+    """Dedicated authentication endpoint exclusively for Super Admin accounts."""
+    ip = request.remote_addr or "unknown"
+    if not check_rate_limit(f"admin_login:{ip}", 20, 60):
+        return jsonify({"error": "Too many admin login attempts. Wait a minute."}), 429
+
+    data = request.get_json(silent=True) or {}
+    admin_id = (data.get("admin_id") or data.get("username") or data.get("identifier") or "").strip().lower()
+    password = data.get("password") or ""
+    if not admin_id or not password:
+        return jsonify({"error": "Admin ID and password are required."}), 400
+
+    user = User.query.filter((User.username == admin_id) | (User.email == admin_id)).first()
+    if not user or not user.check_password(password):
+        return jsonify({"error": "Invalid admin credentials."}), 401
+    if user.role != "admin":
+        return jsonify({"error": "Access denied: this login portal is reserved for Platform Admins."}), 403
+    if user.account_status in {"suspended", "deleted"}:
+        return jsonify({"error": "Admin account is inactive."}), 403
+
+    user.last_login_ip = ip
+    user.last_login_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    record_audit(
+        action="admin_login_succeeded",
+        entity_type="user",
+        entity_id=user.id,
+        actor_id=user.id,
+        actor_role="admin",
+        details={"admin_id": admin_id},
+    )
+    db.session.commit()
+    return jsonify({"token": issue_access_token(user), "user": user.to_self_dict()})
 
 
 @admin_bp.route("/overview", methods=["GET"])
@@ -310,9 +345,69 @@ def admin_reconcile_milestone(plan_id):
     return jsonify(res)
 
 
-@admin_bp.route("/venues", methods=["GET"])
+@admin_bp.route("/venues", methods=["GET", "POST"])
 @require_roles("admin")
 def admin_list_venues():
+    if request.method == "POST":
+        import re
+        admin = get_current_user()
+        data = request.get_json(silent=True) or {}
+        name = (data.get("name") or "").strip()
+        area = (data.get("area") or "").strip()
+        address = (data.get("address") or "").strip() or f"{area}, Delhi NCR"
+        description = (data.get("description") or "").strip() or f"{name} — curated Delhi NCR nightlife venue in {area}."
+        category = (data.get("category") or "Nightclubs").strip()
+        partner_status = (data.get("partner_status") or "general_info").strip()
+        if not name or not area:
+            return jsonify({"error": "Venue name and area are required."}), 400
+        if partner_status not in {"general_info", "pending_partner", "verified_partner"}:
+            partner_status = "general_info"
+
+        slug_base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "venue"
+        slug = slug_base
+        if Venue.query.filter_by(slug=slug).first():
+            slug = f"{slug}-{int(datetime.now(timezone.utc).timestamp())}"
+
+        venue = Venue(
+            name=name,
+            slug=slug,
+            area=area,
+            address=address,
+            category=category,
+            description=description,
+            price_band=(data.get("price_band") or "₹2,000 for two (approx.)").strip(),
+            contact_phone=(data.get("contact_phone") or "").strip(),
+            entry_cover_info=(data.get("entry_cover_info") or "Confirm at venue").strip(),
+            age_restriction=(data.get("age_restriction") or "21+").strip(),
+            dress_code=(data.get("dress_code") or "Smart Casual").strip(),
+            gallery_urls=data.get("gallery_urls") or [],
+            ambience_tags=data.get("ambience_tags") or [category],
+            music_genres=data.get("music_genres") or [],
+            partner_status=partner_status,
+            hours_verified=bool(data.get("hours_verified", False)),
+            is_late_night=bool(data.get("is_late_night", False)),
+            map_url=(data.get("map_url") or f"https://maps.google.com/?q={name}+{area}").strip(),
+        )
+        db.session.add(venue)
+        db.session.flush()
+        if partner_status == "verified_partner":
+            db.session.add(VenuePartnershipAgreement(
+                venue_id=venue.id,
+                commission_rate_pct=Decimal(str(data.get("commission_rate_pct") or 12.0)),
+                onboarding_fee_inr=Decimal("0.00"),
+                status="pilot_active",
+            ))
+        record_audit(
+            action="admin_venue_created",
+            entity_type="venue",
+            entity_id=venue.id,
+            actor_id=admin.id,
+            actor_role="admin",
+            details={"name": name, "partner_status": partner_status},
+        )
+        db.session.commit()
+        return jsonify({"venue": venue.to_dict()}), 201
+
     venues = Venue.query.order_by(Venue.created_at.desc()).all()
     visits = VenueVisitBill.query.order_by(VenueVisitBill.created_at.desc()).all()
     return jsonify({

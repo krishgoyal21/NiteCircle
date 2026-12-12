@@ -343,7 +343,7 @@ export const PartnerDashboardPage: React.FC = () => {
             required
             value={redeemForm.redemption_code}
             onChange={(e) => setRedeemForm({ ...redeemForm, redemption_code: e.target.value })}
-            placeholder="Enter Redemption Code (e.g., VNT-DEMO10X1500)"
+            placeholder="Enter Redemption Code (e.g., VNT-8F3A19C0)"
             className="nc-input font-mono"
           />
           <select value={redeemForm.action} onChange={(e) => setRedeemForm({ ...redeemForm, action: e.target.value })} className="nc-input text-xs">

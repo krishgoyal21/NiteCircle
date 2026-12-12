@@ -221,12 +221,14 @@ def login():
         return jsonify({"error": "Too many login attempts."}), 429
 
     data = request.get_json(silent=True) or {}
-    identifier = (data.get("identifier") or data.get("email") or "").strip().lower()
+    identifier = (data.get("identifier") or data.get("email") or data.get("username") or "").strip().lower()
     password = data.get("password") or ""
     if not identifier or not password:
-        return jsonify({"error": "Email/phone and password are required."}), 400
+        return jsonify({"error": "Login ID/email/phone and password are required."}), 400
 
-    user = User.query.filter((User.email == identifier) | (User.phone == identifier)).first()
+    user = User.query.filter(
+        (User.username == identifier) | (User.email == identifier) | (User.phone == identifier)
+    ).first()
     if not user or not user.check_password(password):
         return jsonify({"error": "Invalid credentials."}), 401
     if user.account_status == "suspended":
