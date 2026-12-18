@@ -337,7 +337,13 @@ def test_venue_partner_application_flow(client):
 
 
 def test_signup_email_otp_and_forgot_password_flow(client):
-    reg = client.post("/api/auth/register", json={
+    import base64
+
+    valid_face_bytes = b"\xff\xd8\xff\xe0" + (b"\x11" * 2048) + b"\xff\xd9"
+    valid_face_uri = "data:image/jpeg;base64," + base64.b64encode(valid_face_bytes).decode("ascii")
+
+    # Signup without face verification is blocked (400)
+    r_no_face = client.post("/api/auth/register", json={
         "full_name": "Kriti Verma",
         "email": "kriti@example.com",
         "phone": "+919899000111",
@@ -346,9 +352,41 @@ def test_signup_email_otp_and_forgot_password_flow(client):
         "terms_accepted": True,
         "privacy_accepted": True,
     })
+    assert r_no_face.status_code == 400
+
+    # Signup with fake non-image / tiny payload is blocked (400)
+    r_fake_face = client.post("/api/auth/register", json={
+        "full_name": "Kriti Verma",
+        "email": "kriti@example.com",
+        "phone": "+919899000111",
+        "password": "OldPassword@123",
+        "date_of_birth": "1998-04-12",
+        "terms_accepted": True,
+        "privacy_accepted": True,
+        "face_verified": True,
+        "face_photo_data_url": "data:image/jpeg;base64,aGVsbG8=",
+    })
+    assert r_fake_face.status_code == 400
+
+    # Valid signup with verified face photo succeeds and stores face photo in DB
+    reg = client.post("/api/auth/register", json={
+        "full_name": "Kriti Verma",
+        "email": "kriti@example.com",
+        "phone": "+919899000111",
+        "password": "OldPassword@123",
+        "date_of_birth": "1998-04-12",
+        "terms_accepted": True,
+        "privacy_accepted": True,
+        "face_verified": True,
+        "face_confidence": 94.0,
+        "face_detector": "mediapipe_blazeface",
+        "face_photo_data_url": valid_face_uri,
+    })
     assert reg.status_code == 201
     reg_data = reg.get_json()
     assert reg_data["otp_delivery"]["sent"] is True
+    assert reg_data["user"]["avatar_url"].startswith("data:image/jpeg;base64,")
+    assert reg_data["user"]["liveness_passed"] is True
     otp_code = reg_data["otp_delivery"]["sandbox_otp_preview"]
     tok = reg_data["token"]
 
@@ -644,7 +682,7 @@ def test_document_upload_age_check_face_verification_and_admin_review(client):
             "date_of_birth": "2012-01-01",
             "id_last_four": "4821",
             "document_file": (io.BytesIO(b"PK\x03\x04fake-docx-aadhaar"), "aadhaar_minor.docx"),
-            "face_photo_file": (io.BytesIO(b"\xff\xd8\xff\xe0fake-jpeg"), "selfie_minor.jpg"),
+            "face_photo_file": (io.BytesIO(b"\xff\xd8\xff\xe0" + (b"\x11" * 2048) + b"\xff\xd9"), "selfie_minor.jpg"),
         },
         content_type="multipart/form-data",
     )
@@ -661,7 +699,7 @@ def test_document_upload_age_check_face_verification_and_admin_review(client):
             "date_of_birth": "1999-05-15",
             "id_last_four": "9912",
             "document_file": (io.BytesIO(b"PK\x03\x04real-docx-pan-content"), "pan_card.docx"),
-            "face_photo_file": (io.BytesIO(b"\xff\xd8\xff\xe0real-face-jpeg"), "live_face.jpg"),
+            "face_photo_file": (io.BytesIO(b"\xff\xd8\xff\xe0" + (b"\x22" * 2048) + b"\xff\xd9"), "live_face.jpg"),
         },
         content_type="multipart/form-data",
     )

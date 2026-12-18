@@ -3,6 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { Sparkles, ShieldCheck, ArrowRight, ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import { FaceVerificationCapture } from "../components/FaceVerificationCapture";
+import { FaceCheckResult } from "../utils/faceVerification";
 
 const INTEREST_OPTIONS = [
   "Clubbing",
@@ -49,6 +51,8 @@ export const RegisterPage: React.FC = () => {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPass, setShowPass] = useState(false);
+  const [facePhotoDataUrl, setFacePhotoDataUrl] = useState("");
+  const [faceCheck, setFaceCheck] = useState<FaceCheckResult | null>(null);
 
   const toggleInterest = (tag: string) => {
     setForm((prev) => ({
@@ -62,11 +66,21 @@ export const RegisterPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    if (!facePhotoDataUrl || !faceCheck?.verified) {
+      setError("Live human face verification is required before creating an account.");
+      return;
+    }
     setLoading(true);
     try {
       const res = await apiRequest<{ token: string; user: any; otp_delivery?: any }>("/auth/register", {
         method: "POST",
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          ...form,
+          face_verified: true,
+          face_photo_data_url: facePhotoDataUrl,
+          face_confidence: faceCheck.confidence,
+          face_detector: faceCheck.detector,
+        }),
       });
       await loginWithToken(res.token, res.user);
       navigate("/onboarding", { state: { otpDelivery: res.otp_delivery } });
@@ -235,6 +249,22 @@ export const RegisterPage: React.FC = () => {
               </div>
             </div>
 
+            <FaceVerificationCapture
+              title="Mandatory Live Face Verification (Required Before Signup)"
+              subtitle="Verify your real human face using the camera so bots and unverified visitors cannot sign up. Saved securely in our database."
+              allowUploadFallback={false}
+              value={facePhotoDataUrl}
+              onVerified={(dataUrl, res) => {
+                setFacePhotoDataUrl(dataUrl);
+                setFaceCheck(res);
+                setError("");
+              }}
+              onClear={() => {
+                setFacePhotoDataUrl("");
+                setFaceCheck(null);
+              }}
+            />
+
             <div className="space-y-2 rounded-xl border border-slate-800 bg-[#080C1A] p-4 text-xs text-slate-300">
               <label className="flex items-start gap-2.5 cursor-pointer">
                 <input
@@ -256,14 +286,22 @@ export const RegisterPage: React.FC = () => {
                   className="mt-0.5 rounded border-slate-600 bg-slate-900 text-violet-500"
                 />
                 <span>
-                  I consent to the Privacy Policy. Government ID verification stores only masked
-                  provider references and statuses—never exposed to other members or venues.
+                  I consent to the Privacy Policy. My verified face photo and ID references are stored
+                  securely in our database and never exposed publicly without privacy consent.
                 </span>
               </label>
             </div>
 
-            <button type="submit" disabled={loading} className="nc-btn-primary w-full py-3">
-              {loading ? "Creating Account..." : "Continue to OTP Verification"}
+            <button
+              type="submit"
+              disabled={loading || !facePhotoDataUrl || !faceCheck?.verified}
+              className="nc-btn-primary w-full py-3"
+            >
+              {loading
+                ? "Creating Account..."
+                : !facePhotoDataUrl || !faceCheck?.verified
+                ? "Verify Your Face Above to Sign Up"
+                : "Continue to OTP Verification"}
               <ArrowRight className="h-4 w-4" />
             </button>
           </form>

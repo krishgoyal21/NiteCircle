@@ -1,18 +1,16 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useState } from "react";
 import {
   ShieldCheck,
   Upload,
-  Camera,
   CheckCircle2,
   FileText,
-  RefreshCw,
   AlertTriangle,
   Calendar,
   Mail,
 } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
-import { compressImageToDataUrl } from "../utils/imageUpload";
+import { FaceVerificationCapture } from "./FaceVerificationCapture";
 
 const DOC_OPTIONS = [
   { id: "AADHAAR_REF", label: "Aadhaar Card", hint: "Age & address ID" },
@@ -51,90 +49,13 @@ export const KycVerificationForm: React.FC<KycVerificationFormProps> = ({
   const [dob, setDob] = useState<string>(user?.date_of_birth || "1999-05-15");
   const [lastFour, setLastFour] = useState<string>("");
   const [docFile, setDocFile] = useState<File | null>(null);
-
   const [faceDataUrl, setFaceDataUrl] = useState<string>("");
-  const [cameraOpen, setCameraOpen] = useState(false);
-  const [cameraError, setCameraError] = useState("");
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
 
   const [error, setError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
   const [loading, setLoading] = useState(false);
 
   const age = calculateAge(dob);
-
-  const stopCamera = () => {
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
-    }
-    setCameraOpen(false);
-  };
-
-  useEffect(() => {
-    return () => {
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((t) => t.stop());
-      }
-    };
-  }, []);
-
-  const startCamera = async () => {
-    setCameraError("");
-    setError("");
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setCameraError("Live camera is unavailable in this browser. Upload a clear face selfie photo below instead.");
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
-        audio: false,
-      });
-      streamRef.current = stream;
-      setCameraOpen(true);
-      requestAnimationFrame(() => {
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          videoRef.current.play().catch(() => {});
-        }
-      });
-    } catch {
-      setCameraError("Camera permission was denied or unavailable. Please upload a clear face selfie photo instead.");
-    }
-  };
-
-  const captureLiveFace = () => {
-    const video = videoRef.current;
-    if (!video) return;
-    const w = Math.min(480, video.videoWidth || 480);
-    const ratio = (video.videoHeight || 360) / (video.videoWidth || 480);
-    const h = Math.round(w * ratio);
-
-    const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.drawImage(video, 0, 0, w, h);
-    const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
-    setFaceDataUrl(dataUrl);
-    stopCamera();
-  };
-
-  const handleFaceFileUpload = async (file: File | undefined) => {
-    if (!file) return;
-    setError("");
-    setCameraError("");
-    try {
-      const compressed = await compressImageToDataUrl(file, 480, 0.82);
-      setFaceDataUrl(compressed);
-      stopCamera();
-    } catch (err: any) {
-      setError(err.message || "Could not process face photo.");
-    }
-  };
 
   const handleDocSelect = (file: File | undefined) => {
     if (!file) return;
@@ -160,7 +81,7 @@ export const KycVerificationForm: React.FC<KycVerificationFormProps> = ({
       return;
     }
     if (!faceDataUrl) {
-      setError("Please complete Face Verification by capturing or uploading your selfie photo.");
+      setError("Please complete human face verification before submitting.");
       return;
     }
 
@@ -211,7 +132,6 @@ export const KycVerificationForm: React.FC<KycVerificationFormProps> = ({
         </div>
       )}
 
-      {/* 1. Select ID Document Type */}
       <div>
         <label className="mb-2 block text-xs font-semibold text-slate-200">
           1. Select Government ID Document (For 18+ Age &amp; Identity Check)
@@ -238,7 +158,6 @@ export const KycVerificationForm: React.FC<KycVerificationFormProps> = ({
         </div>
       </div>
 
-      {/* 2. Date of Birth (Age Check) + Optional Masked Last 4 */}
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label className="mb-1.5 flex items-center justify-between text-xs font-semibold text-slate-200">
@@ -248,9 +167,7 @@ export const KycVerificationForm: React.FC<KycVerificationFormProps> = ({
             {age !== null && (
               <span
                 className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                  age >= 18
-                    ? "bg-emerald-500/20 text-emerald-300"
-                    : "bg-rose-500/20 text-rose-300"
+                  age >= 18 ? "bg-emerald-500/20 text-emerald-300" : "bg-rose-500/20 text-rose-300"
                 }`}
               >
                 Age {age} {age >= 18 ? "· 18+ Eligible" : "· Under 18"}
@@ -280,7 +197,6 @@ export const KycVerificationForm: React.FC<KycVerificationFormProps> = ({
         </div>
       </div>
 
-      {/* 3. Upload Document (DOCX / DOC / PDF / Image) */}
       <div>
         <label className="mb-1.5 block text-xs font-semibold text-slate-200">
           3. Upload Selected ID Document (DOCX, DOC, PDF, JPG, PNG · Max 3.5 MB)
@@ -315,103 +231,15 @@ export const KycVerificationForm: React.FC<KycVerificationFormProps> = ({
         </label>
       </div>
 
-      {/* 4. Face Verification (Live Camera + Upload Fallback) */}
-      <div className="rounded-xl border border-white/10 bg-[#111017] p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div className="text-xs font-bold text-white">
-              4. Live Face Verification Selfie
-            </div>
-            <div className="text-[11px] text-[#A6A3AF]">
-              Capture a live selfie via camera or upload a clear front-facing photo (stored in DB).
-            </div>
-          </div>
-          {faceDataUrl && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
-              <CheckCircle2 className="h-3.5 w-3.5" /> Face Captured
-            </span>
-          )}
-        </div>
+      <FaceVerificationCapture
+        title="4. Verified Human Face Selfie"
+        subtitle="Human face detection ensures only real applicants can verify. Photo is stored in DB."
+        allowUploadFallback
+        value={faceDataUrl}
+        onVerified={(dataUrl) => setFaceDataUrl(dataUrl)}
+        onClear={() => setFaceDataUrl("")}
+      />
 
-        {cameraError && (
-          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] text-amber-200">
-            {cameraError}
-          </div>
-        )}
-
-        {cameraOpen && (
-          <div className="space-y-2.5">
-            <div className="overflow-hidden rounded-xl border border-[#A855F7]/40 bg-black">
-              <video
-                ref={videoRef}
-                playsInline
-                muted
-                className="mx-auto max-h-60 w-full -scale-x-100 object-cover"
-              />
-            </div>
-            <div className="flex gap-2">
-              <button type="button" onClick={captureLiveFace} className="nc-btn-primary flex-1 text-xs">
-                <Camera className="h-4 w-4" /> Capture Face Photo
-              </button>
-              <button type="button" onClick={stopCamera} className="nc-btn-secondary text-xs">
-                Cancel
-              </button>
-            </div>
-          </div>
-        )}
-
-        {!cameraOpen && faceDataUrl && (
-          <div className="flex items-center gap-4">
-            <img
-              src={faceDataUrl}
-              alt="Captured face verification"
-              className="h-20 w-20 rounded-xl border border-emerald-500/40 object-cover"
-            />
-            <div className="space-y-1.5">
-              <div className="text-xs font-semibold text-white">Face verification photo ready</div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={startCamera}
-                  className="nc-btn-secondary py-1.5 text-[11px]"
-                >
-                  <RefreshCw className="h-3 w-3" /> Retake with Camera
-                </button>
-                <label className="nc-btn-secondary cursor-pointer py-1.5 text-[11px]">
-                  <Upload className="h-3 w-3" /> Replace Photo
-                  <input
-                    type="file"
-                    accept="image/*"
-                    capture="user"
-                    className="hidden"
-                    onChange={(e) => handleFaceFileUpload(e.target.files?.[0])}
-                  />
-                </label>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {!cameraOpen && !faceDataUrl && (
-          <div className="flex flex-wrap gap-2.5">
-            <button type="button" onClick={startCamera} className="nc-btn-secondary text-xs">
-              <Camera className="h-4 w-4 text-[#C084FC]" /> Open Live Camera
-            </button>
-            <label className="nc-btn-secondary cursor-pointer text-xs">
-              <Upload className="h-4 w-4 text-[#C084FC]" /> Upload Face Photo
-              <input
-                type="file"
-                accept="image/*"
-                capture="user"
-                className="hidden"
-                onChange={(e) => handleFaceFileUpload(e.target.files?.[0])}
-              />
-            </label>
-          </div>
-        )}
-      </div>
-
-      {/* Transparency Note */}
       <div className="flex items-start gap-2 rounded-xl border border-white/10 bg-[#080C1A] p-3 text-[11px] text-[#A6A3AF]">
         <Mail className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#C084FC]" />
         <span>

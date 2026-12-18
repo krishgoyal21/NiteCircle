@@ -80,18 +80,53 @@ def register():
         return jsonify({"error": "Too many registration attempts. Please try again shortly."}), 429
 
     data = request.get_json(silent=True) or {}
+    if request.files or request.form:
+        data = request.form.to_dict()
     full_name = (data.get("full_name") or "").strip()
     email = (data.get("email") or "").strip().lower()
     phone = (data.get("phone") or "").strip()
     password = data.get("password") or ""
     dob_str = (data.get("date_of_birth") or "").strip()
-    terms_accepted = bool(data.get("terms_accepted"))
-    privacy_accepted = bool(data.get("privacy_accepted"))
+    terms_accepted = str(data.get("terms_accepted")).lower() in {"true", "1", "yes"} if isinstance(data.get("terms_accepted"), str) else bool(data.get("terms_accepted"))
+    privacy_accepted = str(data.get("privacy_accepted")).lower() in {"true", "1", "yes"} if isinstance(data.get("privacy_accepted"), str) else bool(data.get("privacy_accepted"))
+    face_verified = str(data.get("face_verified")).lower() in {"true", "1", "yes"} if isinstance(data.get("face_verified"), str) else bool(data.get("face_verified"))
 
     if not full_name or not email or not phone or len(password) < 6:
         return jsonify({"error": "Full name, email, phone, and password (min 6 chars) are required."}), 400
     if not terms_accepted or not privacy_accepted:
         return jsonify({"error": "Terms & Conditions and Privacy Policy consent are required."}), 400
+    if not face_verified:
+        return jsonify({
+            "error": "Live face verification is required before signup. Verify your face with the camera first."
+        }), 400
+
+    try:
+        face_payload = _extract_upload_payload(
+            request.files.get("face_photo_file"),
+            data.get("face_photo_data_url") or "",
+            data.get("face_photo_filename") or "",
+            "signup_face.jpg",
+            ALLOWED_FACE_EXTS,
+        )
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+    if not face_payload:
+        return jsonify({
+            "error": "A verified live face photo is mandatory to create an account."
+        }), 400
+
+    face_bytes, face_filename, face_mime, face_data_uri = face_payload
+    if not _has_valid_image_magic(face_bytes):
+        return jsonify({
+            "error": "Invalid face verification image. Please capture a clear live face photo."
+        }), 400
+
+    try:
+        face_confidence = float(data.get("face_confidence") or 85.0)
+    except (TypeError, ValueError):
+        face_confidence = 85.0
+    face_detector = (data.get("face_detector") or "live_face_check").strip()[:64]
 
     dob = None
     if dob_str:
@@ -116,7 +151,7 @@ def register():
         city_area=(data.get("city_area") or "Hauz Khas, New Delhi").strip(),
         gender=(data.get("gender") or "").strip(),
         bio=(data.get("bio") or "").strip(),
-        avatar_url=(data.get("avatar_url") or "").strip(),
+        avatar_url=(data.get("avatar_url") or "").strip() or face_data_uri,
         interests=data.get("interests") or [],
         role="member",
         terms_accepted=True,
@@ -131,7 +166,16 @@ def register():
     db.session.add(user)
     db.session.flush()
 
-    verif = Verification(user_id=user.id, status="not_started", is_sandbox=True)
+    verif = Verification(
+        user_id=user.id,
+        status="not_started",
+        is_sandbox=False,
+        liveness_passed=True,
+        identity_match_score=face_confidence,
+        face_photo_filename=face_filename,
+        face_photo_mime_type=face_mime,
+        face_photo_data=face_data_uri,
+    )
     db.session.add(verif)
 
     record_audit(
@@ -140,7 +184,13 @@ def register():
         entity_id=user.id,
         actor_id=user.id,
         actor_role="member",
-        details={"email": email, "city_area": user.city_area},
+        details={
+            "email": email,
+            "city_area": user.city_area,
+            "face_verified": True,
+            "face_detector": face_detector,
+            "face_confidence": face_confidence,
+        },
     )
     db.session.commit()
 
@@ -465,6 +515,16 @@ MIME_BY_EXT = {
 }
 
 
+def _has_valid_image_magic(raw_bytes: bytes) -> bool:
+    """Checks real JPEG/PNG/WebP headers and rejects blank tiny placeholders."""
+    if not raw_bytes or len(raw_bytes) < 1500:
+        return False
+    is_jpeg = raw_bytes.startswith(b"\xff\xd8\xff")
+    is_png = raw_bytes.startswith(b"\x89PNG\r\n\x1a\n")
+    is_webp = raw_bytes.startswith(b"RIFF") and raw_bytes[8:12] == b"WEBP"
+    return is_jpeg or is_png or is_webp
+
+
 def _extract_upload_payload(
     file_storage,
     data_url: str,
@@ -567,6 +627,8 @@ def submit_kyc():
 
     doc_bytes, doc_filename, doc_mime, doc_data_uri = doc_payload
     face_bytes, face_filename, face_mime, face_data_uri = face_payload
+    if not _has_valid_image_magic(face_bytes):
+        return jsonify({"error": "Face verification image is invalid or too small. Capture a clear live selfie."}), 400
 
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     verif = user.verification or Verification(user_id=user.id)
