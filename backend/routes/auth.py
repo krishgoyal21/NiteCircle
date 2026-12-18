@@ -1,11 +1,16 @@
+import base64
+import os
 import random
+import re
+import uuid
 from datetime import datetime, date, timezone, timedelta
 from decimal import Decimal
 from flask import Blueprint, request, jsonify, current_app
 from werkzeug.security import generate_password_hash, check_password_hash
+from werkzeug.utils import secure_filename
 from extensions import db
 from models import User, OtpSession, Verification, RegistrationPayment
-from providers import get_otp_provider, get_kyc_provider, get_payment_provider
+from providers import get_otp_provider, get_kyc_provider, get_payment_provider, send_smtp_email
 from services.auth_service import (
     issue_access_token,
     require_auth,
@@ -425,57 +430,227 @@ def update_profile():
     return jsonify({"user": user.to_self_dict()})
 
 
+ALLOWED_DOC_EXTS = {".pdf", ".doc", ".docx", ".jpg", ".jpeg", ".png", ".webp"}
+ALLOWED_FACE_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
+MAX_KYC_FILE_BYTES = 3_500_000  # 3.5 MB per file for safe serverless + DB storage
+
+DOC_TYPE_MAP = {
+    "AADHAAR": "AADHAAR_REF",
+    "AADHAAR_REF": "AADHAAR_REF",
+    "PAN": "PAN_REF",
+    "PAN_REF": "PAN_REF",
+    "DL": "DL_REF",
+    "DRIVING_LICENCE": "DL_REF",
+    "DRIVING_LICENSE": "DL_REF",
+    "DL_REF": "DL_REF",
+    "PASSPORT": "PASSPORT_REF",
+    "PASSPORT_REF": "PASSPORT_REF",
+}
+
+DOC_LABELS = {
+    "AADHAAR_REF": "Aadhaar Card",
+    "PAN_REF": "PAN Card",
+    "DL_REF": "Driving Licence",
+    "PASSPORT_REF": "Passport",
+}
+
+MIME_BY_EXT = {
+    ".pdf": "application/pdf",
+    ".doc": "application/msword",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".webp": "image/webp",
+}
+
+
+def _extract_upload_payload(
+    file_storage,
+    data_url: str,
+    provided_filename: str,
+    fallback_stem: str,
+    allowed_exts: set[str],
+):
+    """Normalizes multipart FileStorage or base64 data URI into (raw_bytes, filename, mime_type, data_uri)."""
+    raw_bytes = b""
+    filename = ""
+    mime_type = ""
+
+    if file_storage and getattr(file_storage, "filename", ""):
+        raw_bytes = file_storage.read()
+        filename = secure_filename(file_storage.filename) or f"{fallback_stem}.bin"
+        mime_type = (file_storage.mimetype or "").strip()
+    elif data_url:
+        raw_val = data_url.strip()
+        m = re.match(r"^data:([^;]+);base64,(.+)$", raw_val, re.DOTALL)
+        if m:
+            mime_type = m.group(1).strip()
+            b64_str = m.group(2).strip()
+        else:
+            b64_str = raw_val
+        try:
+            raw_bytes = base64.b64decode(b64_str, validate=True)
+        except Exception:
+            raise ValueError("Invalid uploaded file encoding.")
+        filename = secure_filename(provided_filename or "") or f"{fallback_stem}.jpg"
+    else:
+        return None
+
+    if not raw_bytes:
+        raise ValueError("Uploaded file is empty.")
+    if len(raw_bytes) > MAX_KYC_FILE_BYTES:
+        raise ValueError("Uploaded file exceeds the 3.5 MB size limit.")
+
+    _, ext = os.path.splitext(filename.lower())
+    if ext not in allowed_exts:
+        allowed_list = ", ".join(sorted(allowed_exts))
+        raise ValueError(f"Unsupported file type '{ext or 'unknown'}'. Allowed formats: {allowed_list}.")
+
+    if not mime_type or mime_type == "application/octet-stream":
+        mime_type = MIME_BY_EXT.get(ext, "application/octet-stream")
+
+    encoded = base64.b64encode(raw_bytes).decode("ascii")
+    return raw_bytes, filename, mime_type, f"data:{mime_type};base64,{encoded}"
+
+
 @auth_bp.route("/kyc/submit", methods=["POST"])
 @require_auth
 def submit_kyc():
     user = get_current_user()
-    data = request.get_json(silent=True) or {}
-    document_type = (data.get("document_type") or "AADHAAR_REF").strip().upper()
-    id_last_four = (data.get("id_last_four") or "").strip()[-4:]
-    liveness_confirmed = bool(data.get("liveness_confirmed", True))
-    simulate_outcome = data.get("simulate_outcome")
+    is_multipart = bool(request.files or request.form)
+    data = request.form.to_dict() if is_multipart else (request.get_json(silent=True) or {})
 
-    if document_type not in {"AADHAAR_REF", "PAN_REF", "DL_REF", "PASSPORT_REF"}:
-        return jsonify({"error": "Unsupported document reference type."}), 400
-    if len(id_last_four) < 4:
-        return jsonify({"error": "Provide only the last 4 masked characters for reference; raw documents are never stored."}), 400
+    raw_doc_type = (data.get("document_type") or "AADHAAR_REF").strip().upper()
+    document_type = DOC_TYPE_MAP.get(raw_doc_type)
+    if not document_type:
+        return jsonify({"error": "Select Aadhaar, PAN, Driving Licence, or Passport."}), 400
 
-    age_years = 22
-    if user.date_of_birth:
-        age_years = _calculate_age(user.date_of_birth)
-    elif data.get("date_of_birth"):
+    raw_last_four = re.sub(r"[^A-Za-z0-9]", "", (data.get("id_last_four") or "").strip())
+    id_last_four = raw_last_four[-4:] if len(raw_last_four) >= 4 else "DOCX"
+
+    dob = user.date_of_birth
+    if data.get("date_of_birth"):
         try:
-            dob = date.fromisoformat(data["date_of_birth"])
+            dob = date.fromisoformat(str(data["date_of_birth"]).strip())
             user.date_of_birth = dob
-            age_years = _calculate_age(dob)
         except ValueError:
-            return jsonify({"error": "Invalid date_of_birth."}), 400
+            return jsonify({"error": "Invalid date of birth (use YYYY-MM-DD)."}), 400
+    if not dob:
+        return jsonify({"error": "Date of birth is required for 18+ age verification."}), 400
 
-    kyc_provider = get_kyc_provider()
-    result = kyc_provider.submit_verification(
-        user_id=user.id,
-        document_type=document_type,
-        id_last_four=id_last_four,
-        liveness_confirmed=liveness_confirmed,
-        age_years=age_years,
-        simulate_outcome=simulate_outcome,
-    )
+    age_years = _calculate_age(dob)
+    min_age = int(current_app.config.get("MINIMUM_AGE_POLICY", 18))
 
+    try:
+        doc_payload = _extract_upload_payload(
+            request.files.get("document_file"),
+            data.get("document_data_url") or "",
+            data.get("document_filename") or "",
+            f"id_doc_{user.id}",
+            ALLOWED_DOC_EXTS,
+        )
+        face_payload = _extract_upload_payload(
+            request.files.get("face_photo_file"),
+            data.get("face_photo_data_url") or "",
+            data.get("face_photo_filename") or "",
+            f"face_selfie_{user.id}.jpg",
+            ALLOWED_FACE_EXTS,
+        )
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+    if not doc_payload:
+        return jsonify({"error": "Please upload your Aadhaar, PAN, Driving Licence, or Passport document (DOCX, DOC, PDF, or image)."}), 400
+    if not face_payload:
+        return jsonify({"error": "Please complete live face verification by capturing or uploading a clear selfie photo."}), 400
+
+    doc_bytes, doc_filename, doc_mime, doc_data_uri = doc_payload
+    face_bytes, face_filename, face_mime, face_data_uri = face_payload
+
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
     verif = user.verification or Verification(user_id=user.id)
-    verif.provider_name = result.provider_name
-    verif.provider_reference_id = result.provider_reference_id
+    verif.provider_name = "nightgo_document_review"
+    if not verif.provider_reference_id:
+        verif.provider_reference_id = f"KYC-{uuid.uuid4().hex[:10].upper()}"
     verif.document_type = document_type
     verif.id_last_four_masked = f"XXXX-{id_last_four}"
-    verif.age_verified_18_plus = result.age_verified_18_plus
-    verif.liveness_passed = result.liveness_passed
-    verif.identity_match_score = result.identity_match_score
-    verif.status = result.status
-    verif.rejection_reason = result.reason
-    verif.is_sandbox = result.is_sandbox
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    verif.submitted_dob = dob
+    verif.document_filename = doc_filename
+    verif.document_mime_type = doc_mime
+    verif.document_data = doc_data_uri
+    verif.face_photo_filename = face_filename
+    verif.face_photo_mime_type = face_mime
+    verif.face_photo_data = face_data_uri
     verif.submitted_at = now
-    if result.status == "approved":
-        verif.verified_at = now
+    verif.is_sandbox = False
+    verif.liveness_passed = True
+
+    if age_years < min_age:
+        verif.age_verified_18_plus = False
+        verif.identity_match_score = 0.0
+        verif.status = "rejected"
+        verif.rejection_reason = f"Applicant age ({age_years}) does not meet the {min_age}+ minimum age requirement."
+    else:
+        verif.age_verified_18_plus = True
+        verif.identity_match_score = None
+        verif.status = "manual_review"
+        verif.rejection_reason = None
+
+    team_email = (
+        os.environ.get("KYC_TEAM_EMAIL")
+        or os.environ.get("ADMIN_RECOVERY_EMAIL")
+        or "nightgo.info@gmail.com"
+    ).strip() or "nightgo.info@gmail.com"
+
+    doc_label = DOC_LABELS.get(document_type, document_type)
+    subject = f"NIGHT GO KYC Verification – {user.full_name} ({doc_label}, Age {age_years})"
+    text_body = (
+        "NIGHT GO Identity & Age Verification Submission\n\n"
+        f"Member: {user.full_name} (User ID: {user.id}, Public ID: {user.public_id})\n"
+        f"Email: {user.email}\n"
+        f"Phone: {user.phone}\n"
+        f"Date of Birth: {dob.isoformat()} (Age: {age_years})\n"
+        f"18+ Eligibility Check: {'Passed (18+)' if age_years >= min_age else 'Failed (<18)'}\n"
+        f"Selected Document: {doc_label} ({verif.id_last_four_masked})\n"
+        f"Uploaded Document File: {doc_filename}\n"
+        f"Live Face Selfie File: {face_filename}\n"
+        f"Current Status: {verif.status}\n\n"
+        "Both the uploaded ID document and live face selfie are attached and stored in the NIGHT GO database. "
+        "Review and approve/reject from the Admin Panel (/admin -> Verifications)."
+    )
+    html_body = f"""
+        <div style="font-family:Arial,sans-serif;background:#09090D;color:#FFFFFF;padding:28px;border-radius:16px;max-width:600px;margin:auto;border:1px solid #2A2538;">
+          <h2 style="margin:0 0 8px;color:#C084FC;">NIGHT GO · KYC Document &amp; Face Verification</h2>
+          <p style="color:#A6A3AF;font-size:13px;">A member submitted their identity document and live face verification photo.</p>
+          <div style="margin:16px 0;padding:16px;background:#191620;border:1px solid #A855F7;border-radius:12px;font-size:13px;line-height:1.7;">
+            <div><strong>Member:</strong> {user.full_name} (ID #{user.id})</div>
+            <div><strong>Email / Phone:</strong> {user.email} · {user.phone}</div>
+            <div><strong>Date of Birth / Age:</strong> {dob.isoformat()} ({age_years} yrs · {'18+ Eligible' if age_years >= min_age else 'Under 18'})</div>
+            <div><strong>Selected ID Type:</strong> {doc_label} ({verif.id_last_four_masked})</div>
+            <div><strong>Attached ID Document:</strong> {doc_filename}</div>
+            <div><strong>Attached Face Selfie:</strong> {face_filename}</div>
+            <div><strong>Status:</strong> {verif.status}</div>
+          </div>
+          <p style="color:#A6A3AF;font-size:12px;">Open the NIGHT GO Admin Panel (/admin) to approve or reject this verification.</p>
+        </div>
+    """
+
+    email_sent, smtp_msg, smtp_configured = send_smtp_email(
+        team_email,
+        subject,
+        text_body,
+        html_body,
+        attachments=[
+            (doc_filename, doc_bytes, doc_mime),
+            (face_filename, face_bytes, face_mime),
+        ],
+    )
+
+    verif.team_email_sent = email_sent
+    verif.team_email_recipient = team_email
+    if email_sent:
+        verif.team_email_sent_at = now
 
     db.session.add(verif)
     record_audit(
@@ -484,12 +659,23 @@ def submit_kyc():
         entity_id=user.id,
         actor_id=user.id,
         actor_role=user.role,
-        details={"status": result.status, "provider": result.provider_name, "is_sandbox": result.is_sandbox},
+        details={
+            "status": verif.status,
+            "document_type": document_type,
+            "document_filename": doc_filename,
+            "face_photo_filename": face_filename,
+            "age_years": age_years,
+            "team_email": team_email,
+            "team_email_sent": email_sent,
+        },
     )
     notify_user(
         user_id=user.id,
-        title=f"Verification Status: {result.status.replace('_', ' ').title()}",
-        body=result.reason or "Your identity verification reference was processed in sandbox KYC mode.",
+        title=f"Verification Status: {verif.status.replace('_', ' ').title()}",
+        body=(
+            verif.rejection_reason
+            or f"Your {doc_label} document and live face photo were saved and queued for NIGHT GO verification team review ({team_email})."
+        ),
         kind="verification",
         link_path="/verification-status",
     )
@@ -498,6 +684,10 @@ def submit_kyc():
     return jsonify({
         "verification": verif.to_status_dict(),
         "user": user.to_self_dict(),
+        "team_email": team_email,
+        "team_email_sent": email_sent,
+        "smtp_configured": smtp_configured,
+        "team_email_message": smtp_msg,
     })
 
 

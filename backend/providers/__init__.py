@@ -1,13 +1,20 @@
 import smtplib
 from email.message import EmailMessage
+from typing import Optional
 from flask import current_app
 from .base import OTPProvider, OTPDispatchResult
 from .sandbox import SandboxOTPProvider
 from .sandbox import SandboxKYCProvider, SandboxPaymentProvider
 
 
-def send_smtp_email(recipient: str, subject: str, text_body: str, html_body: str) -> tuple[bool, str, bool]:
-    """Send an email via configured SMTP. Returns (sent, message, smtp_configured)."""
+def send_smtp_email(
+    recipient: str,
+    subject: str,
+    text_body: str,
+    html_body: str,
+    attachments: Optional[list[tuple[str, bytes, str]]] = None,
+) -> tuple[bool, str, bool]:
+    """Send an email via configured SMTP with optional attachments. Returns (sent, message, smtp_configured)."""
     host = current_app.config.get("SMTP_HOST", "")
     port = int(current_app.config.get("SMTP_PORT", 587))
     user = current_app.config.get("SMTP_USER", "")
@@ -24,6 +31,19 @@ def send_smtp_email(recipient: str, subject: str, text_body: str, html_body: str
     msg["To"] = recipient
     msg.set_content(text_body)
     msg.add_alternative(html_body, subtype="html")
+
+    if attachments:
+        for filename, file_bytes, mime_type in attachments:
+            if not file_bytes:
+                continue
+            mime = mime_type or "application/octet-stream"
+            maintype, _, subtype = mime.partition("/")
+            msg.add_attachment(
+                file_bytes,
+                maintype=maintype or "application",
+                subtype=subtype or "octet-stream",
+                filename=filename or "attachment.bin",
+            )
 
     try:
         if port == 465:

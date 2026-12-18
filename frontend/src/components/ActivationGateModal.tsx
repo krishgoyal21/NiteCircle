@@ -14,6 +14,7 @@ import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { openRazorpayCheckout } from "../utils/razorpay";
 import { Badge } from "./Badge";
+import { KycVerificationForm } from "./KycVerificationForm";
 
 export const ActivationGateModal: React.FC<{
   open: boolean;
@@ -22,43 +23,17 @@ export const ActivationGateModal: React.FC<{
   onActivated: () => Promise<void> | void;
 }> = ({ open, actionLabel = "Join This Group", onClose, onActivated }) => {
   const { user, refreshUser } = useAuth();
-  const [docType, setDocType] = useState("AADHAAR_REF");
-  const [lastFour, setLastFour] = useState("");
-  const [liveness, setLiveness] = useState(true);
   const [payMethod, setPayMethod] = useState<"upi" | "card" | "netbanking">("upi");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [showReupload, setShowReupload] = useState(false);
 
   if (!open) return null;
 
   const needsOtp = user && !user.otp_verified;
   const needsKyc = user && user.verification_status !== "approved";
+  const isUnderReview = user?.verification_status === "manual_review" || user?.verification_status === "pending";
   const needsPay = user && user.payment_status !== "paid";
-
-  const handleKycSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
-    setLoading(true);
-    try {
-      await apiRequest("/auth/kyc/submit", {
-        method: "POST",
-        body: JSON.stringify({
-          document_type: docType,
-          id_last_four: lastFour,
-          liveness_confirmed: liveness,
-        }),
-      });
-      await refreshUser();
-      if (!needsPay) {
-        await onActivated();
-        onClose();
-      }
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handlePay99 = async () => {
     setError("");
@@ -175,54 +150,62 @@ export const ActivationGateModal: React.FC<{
                 Verify Email OTP →
               </Link>
             </div>
-          ) : needsKyc ? (
-            <form onSubmit={handleKycSubmit} className="mt-5 space-y-4">
-              <div className="flex items-center gap-2 text-xs font-bold text-white">
-                <ShieldCheck className="h-4 w-4 text-emerald-400" />
-                Step 1: Quick Identity Verification
+          ) : needsKyc && (!isUnderReview || showReupload) ? (
+            <div className="mt-5 max-h-[65vh] space-y-3 overflow-y-auto pr-1">
+              <div className="flex items-center justify-between text-xs font-bold text-white">
+                <span className="flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 text-emerald-400" />
+                  Step 1: ID Document &amp; Face Verification
+                </span>
+                {isUnderReview && (
+                  <button
+                    type="button"
+                    onClick={() => setShowReupload(false)}
+                    className="text-[11px] font-medium text-[#C084FC] hover:underline"
+                  >
+                    Cancel Re-upload
+                  </button>
+                )}
               </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <select
-                  value={docType}
-                  onChange={(e) => setDocType(e.target.value)}
-                  className="nc-input text-xs"
-                >
-                  <option value="AADHAAR_REF">Aadhaar Reference (Masked)</option>
-                  <option value="PAN_REF">PAN Reference (Masked)</option>
-                  <option value="DL_REF">Driving Licence Reference</option>
-                  <option value="PASSPORT_REF">Passport Reference</option>
-                </select>
-                <input
-                  required
-                  minLength={4}
-                  maxLength={4}
-                  value={lastFour}
-                  onChange={(e) => setLastFour(e.target.value)}
-                  placeholder="Last 4 digits (e.g. 4821)"
-                  className="nc-input font-mono text-xs"
-                />
-              </div>
-              <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-black/30 p-3 text-xs text-slate-200">
-                <input
-                  type="checkbox"
-                  checked={liveness}
-                  onChange={(e) => setLiveness(e.target.checked)}
-                />
-                Confirm live selfie / liveness identity match
-              </label>
-              <button type="submit" disabled={loading} className="nc-btn-primary nc-shimmer w-full py-3">
-                {loading ? "Verifying..." : "Verify Identity & Continue to ₹99"}
-              </button>
-            </form>
+              <KycVerificationForm
+                compact
+                submitLabel="Submit Docs & Face Verification"
+                onSuccess={async (res) => {
+                  setShowReupload(false);
+                  if (res?.verification?.status === "approved" && !needsPay) {
+                    await onActivated();
+                    onClose();
+                  }
+                }}
+              />
+            </div>
           ) : needsPay ? (
             <div className="mt-5 space-y-4">
+              {isUnderReview && (
+                <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-200">
+                  <div className="font-bold">Verification Under Team Review</div>
+                  <div className="mt-1 text-[11px] leading-relaxed">
+                    Your ID document and face photo have been saved and shared with{" "}
+                    <strong>nightgo.info@gmail.com</strong>. You can complete your ₹99/mo pass now
+                    or{" "}
+                    <button
+                      type="button"
+                      onClick={() => setShowReupload(true)}
+                      className="font-semibold underline"
+                    >
+                      re-upload files
+                    </button>
+                    .
+                  </div>
+                </div>
+              )}
               <div className="flex items-center justify-between text-xs font-bold text-white">
                 <span className="flex items-center gap-2">
                   <CreditCard className="h-4 w-4 text-violet-400" />
                   Pay ₹99/mo Group Pass
                 </span>
-                <span className="inline-flex items-center gap-1 text-emerald-300">
-                  <CheckCircle2 className="h-3.5 w-3.5" /> KYC Verified
+                <span className={`inline-flex items-center gap-1 ${isUnderReview ? "text-amber-300" : "text-emerald-300"}`}>
+                  <CheckCircle2 className="h-3.5 w-3.5" /> {isUnderReview ? "Docs Submitted" : "KYC Verified"}
                 </span>
               </div>
 
@@ -255,6 +238,29 @@ export const ActivationGateModal: React.FC<{
                 <Lock className="h-4 w-4" />
                 {loading ? "Activating..." : `Pay ₹99 & ${actionLabel}`}
               </button>
+            </div>
+          ) : isUnderReview ? (
+            <div className="mt-5 space-y-3">
+              <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-4 text-xs text-amber-200">
+                <div className="font-bold">Verification Under Team Review</div>
+                <p className="mt-1 text-[11px] leading-relaxed">
+                  Your ₹99/mo pass is active and your ID document + live face photo have been saved
+                  and shared with <strong>nightgo.info@gmail.com</strong>. Once an admin approves
+                  your verification, group joining unlocks automatically.
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowReupload(true)}
+                  className="nc-btn-secondary flex-1 text-xs"
+                >
+                  Re-upload Docs / Face
+                </button>
+                <Link to="/verification-status" onClick={onClose} className="nc-btn-primary flex-1 text-xs">
+                  View Status
+                </Link>
+              </div>
             </div>
           ) : (
             <div className="mt-6 text-center">

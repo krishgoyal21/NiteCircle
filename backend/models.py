@@ -219,6 +219,16 @@ class Verification(db.Model):
     provider_reference_id = db.Column(db.String(128), unique=True, nullable=True)
     document_type = db.Column(db.String(40), nullable=True)  # AADHAAR_REF | PAN_REF | DL_REF | PASSPORT_REF
     id_last_four_masked = db.Column(db.String(16), nullable=True)  # e.g. XXXX-1234
+    submitted_dob = db.Column(db.Date, nullable=True)
+    document_filename = db.Column(db.String(255), nullable=True)
+    document_mime_type = db.Column(db.String(120), nullable=True)
+    document_data = db.Column(db.Text().with_variant(MEDIUMTEXT(), "mysql"), nullable=True)
+    face_photo_filename = db.Column(db.String(255), nullable=True)
+    face_photo_mime_type = db.Column(db.String(120), nullable=True)
+    face_photo_data = db.Column(db.Text().with_variant(MEDIUMTEXT(), "mysql"), nullable=True)
+    team_email_sent = db.Column(db.Boolean, default=False, nullable=False)
+    team_email_sent_at = db.Column(db.DateTime, nullable=True)
+    team_email_recipient = db.Column(db.String(180), nullable=True)
     age_verified_18_plus = db.Column(db.Boolean, default=False, nullable=False)
     liveness_passed = db.Column(db.Boolean, default=False, nullable=False)
     identity_match_score = db.Column(db.Float, nullable=True)
@@ -239,6 +249,15 @@ class Verification(db.Model):
         return {
             "status": self.status,
             "provider_name": self.provider_name,
+            "document_type": self.document_type,
+            "id_last_four_masked": self.id_last_four_masked,
+            "submitted_dob": self.submitted_dob.isoformat() if self.submitted_dob else None,
+            "has_document": bool(self.document_data),
+            "document_filename": self.document_filename,
+            "has_face_photo": bool(self.face_photo_data),
+            "face_photo_filename": self.face_photo_filename,
+            "team_email_sent": bool(self.team_email_sent),
+            "team_email_recipient": self.team_email_recipient,
             "is_sandbox": self.is_sandbox,
             "age_verified_18_plus": self.age_verified_18_plus,
             "liveness_passed": self.liveness_passed,
@@ -255,6 +274,16 @@ class Verification(db.Model):
             "provider_reference_id": self.provider_reference_id,
             "document_type": self.document_type,
             "id_last_four_masked": self.id_last_four_masked,
+            "submitted_dob": self.submitted_dob.isoformat() if self.submitted_dob else None,
+            "has_document": bool(self.document_data),
+            "document_filename": self.document_filename,
+            "document_mime_type": self.document_mime_type,
+            "has_face_photo": bool(self.face_photo_data),
+            "face_photo_filename": self.face_photo_filename,
+            "face_photo_data": self.face_photo_data,
+            "team_email_sent": bool(self.team_email_sent),
+            "team_email_sent_at": self.team_email_sent_at.isoformat() if self.team_email_sent_at else None,
+            "team_email_recipient": self.team_email_recipient,
             "age_verified_18_plus": self.age_verified_18_plus,
             "liveness_passed": self.liveness_passed,
             "identity_match_score": self.identity_match_score,

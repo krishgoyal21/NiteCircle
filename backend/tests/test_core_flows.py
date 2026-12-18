@@ -607,5 +607,112 @@ def test_admin_dedicated_login_and_venue_creation(client):
     assert "Kindly%20provide%20me%20ID%20and%20password%20for%20admin%20login" in f_body["gmail_compose_url"]
 
 
+def test_document_upload_age_check_face_verification_and_admin_review(client):
+    import io
+    from models import Verification
+
+    with client.application.app_context():
+        underage = _create_user("Minor User", "minor@t.in", "+919000000077", kyc="not_started", paid=False)
+        underage.date_of_birth = date(2012, 1, 1)
+        adult = _create_user("Adult User", "adult@t.in", "+919000000078", kyc="not_started", paid=False)
+        adult.date_of_birth = date(1999, 5, 15)
+        admin = User(
+            username="nightgoadmin",
+            full_name="NIGHT GO Super Admin",
+            email="admin@nightgo.in",
+            phone="+919810000001",
+            date_of_birth=date(1993, 5, 14),
+            role="admin",
+            otp_verified=True,
+            terms_accepted=True,
+            privacy_accepted=True,
+        )
+        admin.set_password("Nightgo@admin2026@")
+        db.session.add(admin)
+        db.session.commit()
+        adult_id = adult.id
+
+    minor_tok = _login(client, "minor@t.in")
+    adult_tok = _login(client, "adult@t.in")
+
+    # Under-18 applicant gets rejected automatically even with valid DOCX + face photo
+    r_minor = client.post(
+        "/api/auth/kyc/submit",
+        headers={"Authorization": f"Bearer {minor_tok}"},
+        data={
+            "document_type": "AADHAAR_REF",
+            "date_of_birth": "2012-01-01",
+            "id_last_four": "4821",
+            "document_file": (io.BytesIO(b"PK\x03\x04fake-docx-aadhaar"), "aadhaar_minor.docx"),
+            "face_photo_file": (io.BytesIO(b"\xff\xd8\xff\xe0fake-jpeg"), "selfie_minor.jpg"),
+        },
+        content_type="multipart/form-data",
+    )
+    assert r_minor.status_code == 200
+    assert r_minor.get_json()["verification"]["status"] == "rejected"
+    assert r_minor.get_json()["verification"]["age_verified_18_plus"] is False
+
+    # 18+ applicant uploads PAN .docx + live face selfie -> stored in DB & queued for team review
+    r_adult = client.post(
+        "/api/auth/kyc/submit",
+        headers={"Authorization": f"Bearer {adult_tok}"},
+        data={
+            "document_type": "PAN_REF",
+            "date_of_birth": "1999-05-15",
+            "id_last_four": "9912",
+            "document_file": (io.BytesIO(b"PK\x03\x04real-docx-pan-content"), "pan_card.docx"),
+            "face_photo_file": (io.BytesIO(b"\xff\xd8\xff\xe0real-face-jpeg"), "live_face.jpg"),
+        },
+        content_type="multipart/form-data",
+    )
+    assert r_adult.status_code == 200
+    body = r_adult.get_json()
+    assert body["verification"]["status"] == "manual_review"
+    assert body["verification"]["age_verified_18_plus"] is True
+    assert body["verification"]["has_document"] is True
+    assert body["verification"]["has_face_photo"] is True
+    assert body["verification"]["document_filename"] == "pan_card.docx"
+    assert body["team_email"] == "nightgo.info@gmail.com"
+    assert "document_data" not in body["verification"]
+    assert "face_photo_data" not in body["verification"]
+
+    # DB persistence verified and isolated from regular members
+    with client.application.app_context():
+        v_row = Verification.query.filter_by(user_id=adult_id).first()
+        assert v_row is not None
+        assert v_row.document_data.startswith("data:")
+        assert v_row.face_photo_data.startswith("data:image/jpeg;base64,")
+
+    assert client.get(
+        f"/api/admin/verifications/{adult_id}/document",
+        headers={"Authorization": f"Bearer {adult_tok}"},
+    ).status_code == 403
+
+    # Admin logs in, downloads stored .docx document, inspects face photo, and approves
+    a_tok = client.post(
+        "/api/admin/login",
+        json={"admin_id": "nightgoadmin", "password": "Nightgo@admin2026@"},
+    ).get_json()["token"]
+    doc_dl = client.get(
+        f"/api/admin/verifications/{adult_id}/document",
+        headers={"Authorization": f"Bearer {a_tok}"},
+    )
+    assert doc_dl.status_code == 200
+    assert b"real-docx-pan-content" in doc_dl.data
+
+    verifs = client.get("/api/admin/verifications", headers={"Authorization": f"Bearer {a_tok}"}).get_json()["verifications"]
+    adult_v = [x for x in verifs if x["user_id"] == adult_id][0]
+    assert adult_v["face_photo_data"].startswith("data:image/jpeg;base64,")
+
+    dec = client.post(
+        f"/api/admin/verifications/{adult_id}/decide",
+        headers={"Authorization": f"Bearer {a_tok}"},
+        json={"status": "approved", "notes": "PAN and live face verified"},
+    )
+    assert dec.status_code == 200
+    assert dec.get_json()["verification"]["status"] == "approved"
+
+
+
 
 

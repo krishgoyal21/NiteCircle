@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from decimal import Decimal
+import base64
 import csv
 import io
 import os
@@ -300,6 +301,30 @@ def admin_list_verifications():
         d["user_email"] = v.user.email if v.user else None
         items.append(d)
     return jsonify({"verifications": items})
+
+
+@admin_bp.route("/verifications/<int:user_id>/document", methods=["GET"])
+@require_roles("admin")
+def admin_download_verification_document(user_id):
+    """Allows Platform Admins only to download/view a member's uploaded verification document."""
+    verif = Verification.query.filter_by(user_id=user_id).first_or_404()
+    if not verif.document_data:
+        return jsonify({"error": "No uploaded document found for this verification."}), 404
+
+    raw_b64 = verif.document_data.split(",", 1)[1] if "," in verif.document_data else verif.document_data
+    try:
+        file_bytes = base64.b64decode(raw_b64)
+    except Exception:
+        return jsonify({"error": "Stored document could not be decoded."}), 500
+
+    filename = verif.document_filename or f"kyc_user_{user_id}.bin"
+    mime = verif.document_mime_type or "application/octet-stream"
+    disposition = "inline" if request.args.get("inline") == "1" else "attachment"
+    return Response(
+        file_bytes,
+        mimetype=mime,
+        headers={"Content-Disposition": f'{disposition}; filename="{filename}"'},
+    )
 
 
 @admin_bp.route("/verifications/<int:user_id>/decide", methods=["POST"])

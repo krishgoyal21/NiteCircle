@@ -14,6 +14,7 @@ import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { openRazorpayCheckout } from "../utils/razorpay";
 import { Badge } from "../components/Badge";
+import { KycVerificationForm } from "../components/KycVerificationForm";
 
 export const OtpVerifyPage: React.FC = () => {
   const { user, refreshUser } = useAuth();
@@ -171,14 +172,9 @@ export const OtpVerifyPage: React.FC = () => {
 };
 
 export const VerificationStatusPage: React.FC = () => {
-  const { user, refreshUser } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [verif, setVerif] = useState<any>(null);
-  const [docType, setDocType] = useState("AADHAAR_REF");
-  const [lastFour, setLastFour] = useState("");
-  const [liveness, setLiveness] = useState(true);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
 
   const loadStatus = async () => {
     try {
@@ -191,35 +187,13 @@ export const VerificationStatusPage: React.FC = () => {
     loadStatus();
   }, []);
 
-  const submitKyc = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
-    setLoading(true);
-    try {
-      const res = await apiRequest<{ verification: any }>("/auth/kyc/submit", {
-        method: "POST",
-        body: JSON.stringify({
-          document_type: docType,
-          id_last_four: lastFour,
-          liveness_confirmed: liveness,
-        }),
-      });
-      setVerif(res.verification);
-      await refreshUser();
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const statusBadge =
     verif?.status === "approved"
       ? { variant: "verified" as const, icon: CheckCircle2, label: "Approved" }
       : verif?.status === "rejected"
       ? { variant: "danger" as const, icon: AlertTriangle, label: "Rejected" }
       : verif?.status === "manual_review"
-      ? { variant: "pending" as const, icon: Clock, label: "Requires Manual Review" }
+      ? { variant: "pending" as const, icon: Clock, label: "Under Team Review" }
       : { variant: "neutral" as const, icon: Clock, label: verif?.status || "Pending / Not Started" };
 
   return (
@@ -231,31 +205,51 @@ export const VerificationStatusPage: React.FC = () => {
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Badge variant="violet" icon="shield">
-            Step 3 of 4 · KYC & Liveness
+            Step 3 of 4 · Age, Document &amp; Face Verification
           </Badge>
           <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
         </div>
 
-        <h1 className="mt-4 text-2xl font-extrabold text-white">Identity Verification Status</h1>
+        <h1 className="mt-4 text-2xl font-extrabold text-white">Identity &amp; Age Verification</h1>
         <p className="mt-1.5 text-sm text-slate-400">
-          Only masked verification references and statuses are retained—raw government ID
-          documents are never stored or shared with members or venues.
+          Select Aadhaar, PAN, Driving Licence, or Passport, upload your document (DOCX, PDF, or
+          photo), and complete live face verification. Your files are stored securely in our
+          database and shared with our verification team at{" "}
+          <span className="font-semibold text-white">nightgo.info@gmail.com</span>—never shown to
+          other members or venues.
         </p>
 
         {verif && verif.status !== "not_started" && (
-          <div className="mt-5 space-y-1.5 rounded-xl border border-white/10 bg-[#080C1A] p-4 text-xs">
+          <div className="mt-5 space-y-2 rounded-xl border border-white/10 bg-[#080C1A] p-4 text-xs">
             <div className="flex justify-between">
               <span className="text-slate-400">Verification Status</span>
               <span className="font-bold uppercase text-white">{verif.status}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-400">Liveness Check</span>
-              <span className="text-slate-200">{verif.liveness_passed ? "Passed" : "Pending"}</span>
+              <span className="text-slate-400">18+ Age Policy</span>
+              <span className="text-slate-200">
+                {verif.age_verified_18_plus ? "18+ Verified" : "Not Met"}
+                {verif.submitted_dob ? ` (DOB: ${verif.submitted_dob})` : ""}
+              </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-400">18+ Proposed Age Policy</span>
+              <span className="text-slate-400">ID Document Stored</span>
               <span className="text-slate-200">
-                {verif.age_verified_18_plus ? "Verified" : "Not Met"}
+                {verif.has_document ? verif.document_filename || "Stored in DB" : "Not uploaded"}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-400">Live Face Selfie Stored</span>
+              <span className="text-slate-200">
+                {verif.has_face_photo && verif.liveness_passed ? "Captured & Stored in DB" : "Pending"}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-400">Team Review Sharing</span>
+              <span className="text-slate-200">
+                {verif.team_email_sent
+                  ? `Emailed to ${verif.team_email_recipient || "nightgo.info@gmail.com"}`
+                  : `Queued in Admin Review (${verif.team_email_recipient || "nightgo.info@gmail.com"})`}
               </span>
             </div>
             {verif.rejection_reason && (
@@ -264,71 +258,26 @@ export const VerificationStatusPage: React.FC = () => {
           </div>
         )}
 
-        {error && (
-          <div className="mt-4 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-200">
-            {error}
-          </div>
-        )}
+        <div className="mt-6">
+          <KycVerificationForm
+            onSuccess={(res) => {
+              if (res?.verification) setVerif(res.verification);
+              else loadStatus();
+            }}
+          />
+        </div>
 
-        <form onSubmit={submitKyc} className="mt-6 space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-300">
-                Government ID Reference Type
-              </label>
-              <select
-                value={docType}
-                onChange={(e) => setDocType(e.target.value)}
-                className="nc-input"
-              >
-                <option value="AADHAAR_REF">Aadhaar Reference (Masked)</option>
-                <option value="PAN_REF">PAN Reference (Masked)</option>
-                <option value="DL_REF">Driving Licence Reference</option>
-                <option value="PASSPORT_REF">Passport Reference</option>
-              </select>
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-300">
-                Last 4 Characters Only
-              </label>
-              <input
-                maxLength={4}
-                minLength={4}
-                required
-                placeholder="e.g. 4821"
-                value={lastFour}
-                onChange={(e) => setLastFour(e.target.value)}
-                className="nc-input font-mono"
-              />
-            </div>
-          </div>
-
-          <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-white/10 bg-[#080C1A] p-3.5 text-xs text-slate-200 transition hover:border-violet-400/40">
-            <input
-              type="checkbox"
-              checked={liveness}
-              onChange={(e) => setLiveness(e.target.checked)}
-              className="rounded border-slate-600 text-violet-500"
-            />
-            Confirm live selfie / liveness identity match check
-          </label>
-
-          <div className="flex flex-wrap gap-3">
-            <button type="submit" disabled={loading} className="nc-btn-primary nc-shimmer flex-1">
-              <ShieldCheck className="h-4 w-4" />
-              {loading ? "Verifying Identity..." : "Submit Identity Verification"}
+        <div className="mt-4 flex flex-wrap gap-3">
+          {user?.payment_status !== "paid" ? (
+            <Link to="/payment" className="nc-btn-secondary w-full text-xs">
+              Continue to ₹99/mo Pass →
+            </Link>
+          ) : (
+            <button type="button" onClick={() => navigate("/home")} className="nc-btn-secondary w-full text-xs">
+              Go to Home Dashboard →
             </button>
-            {user?.payment_status !== "paid" ? (
-              <Link to="/payment" className="nc-btn-secondary">
-                Continue to ₹99 Payment →
-              </Link>
-            ) : (
-              <button type="button" onClick={() => navigate("/home")} className="nc-btn-secondary">
-                Go to Home Dashboard →
-              </button>
-            )}
-          </div>
-        </form>
+          )}
+        </div>
       </motion.div>
     </div>
   );

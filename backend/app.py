@@ -150,6 +150,18 @@ def _ensure_schema_columns():
             ("map_lng", "FLOAT"),
             ("map_url", "VARCHAR(400) DEFAULT ''"),
         ],
+        "verifications": [
+            ("submitted_dob", "DATE NULL"),
+            ("document_filename", "VARCHAR(255) NULL"),
+            ("document_mime_type", "VARCHAR(120) NULL"),
+            ("document_data", "MEDIUMTEXT NULL" if is_mysql else "TEXT NULL"),
+            ("face_photo_filename", "VARCHAR(255) NULL"),
+            ("face_photo_mime_type", "VARCHAR(120) NULL"),
+            ("face_photo_data", "MEDIUMTEXT NULL" if is_mysql else "TEXT NULL"),
+            ("team_email_sent", "BOOLEAN DEFAULT FALSE NOT NULL"),
+            ("team_email_sent_at", "DATETIME NULL" if is_mysql else "TIMESTAMP NULL"),
+            ("team_email_recipient", "VARCHAR(180) NULL"),
+        ],
     }
 
     for table, cols in migrations.items():

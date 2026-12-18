@@ -13,6 +13,8 @@ import {
 import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { Badge } from "../components/Badge";
+import { KycVerificationForm } from "../components/KycVerificationForm";
+import { compressImageToDataUrl } from "../utils/imageUpload";
 
 const MUSIC_OPTIONS = ["Bollywood", "EDM", "Punjabi", "Hip-hop", "Techno", "Live music"];
 const VENUE_OPTIONS = ["Clubs", "Pubs", "Lounges", "Rooftop parties"];
@@ -44,15 +46,11 @@ export const OnboardingWizardPage: React.FC = () => {
   const [otpCode, setOtpCode] = useState("");
   const [devPreview, setDevPreview] = useState("");
 
-  // Step 2: 18+ KYC
-  const [docType, setDocType] = useState("AADHAAR_REF");
-  const [idLastFour, setIdLastFour] = useState("4242");
-  const [liveness, setLiveness] = useState(true);
-
   // Step 3: Profile
   const [cityArea, setCityArea] = useState(user?.city_area || "Hauz Khas, New Delhi");
   const [gender, setGender] = useState(user?.gender || "");
   const [bio, setBio] = useState(user?.bio || "");
+  const [avatarUrl, setAvatarUrl] = useState(user?.avatar_url || "");
   const [interestsText, setInterestsText] = useState((user?.interests || ["Clubbing", "Live Music"]).join(", "));
 
   // Step 4: Nightlife Preferences
@@ -116,28 +114,6 @@ export const OnboardingWizardPage: React.FC = () => {
     }
   };
 
-  const submitKyc = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
-    setLoading(true);
-    try {
-      await apiRequest("/auth/kyc/submit", {
-        method: "POST",
-        body: JSON.stringify({
-          document_type: docType,
-          id_last_four: idLastFour,
-          liveness_confirmed: liveness,
-        }),
-      });
-      await refreshUser();
-      setStep(3);
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const saveProfileStep = (e: React.FormEvent) => {
     e.preventDefault();
     setStep(4);
@@ -154,6 +130,7 @@ export const OnboardingWizardPage: React.FC = () => {
           city_area: cityArea,
           gender,
           bio,
+          avatar_url: avatarUrl,
           interests: interestsText.split(",").map((s) => s.trim()).filter(Boolean),
           nightlife_preferences: {
             music_genres: musicGenres,
@@ -276,51 +253,56 @@ export const OnboardingWizardPage: React.FC = () => {
       )}
 
       {step === 2 && (
-        <form onSubmit={submitKyc} className="nc-card space-y-4 p-6">
-          <h2 className="text-lg font-bold text-white">Step 2: 18+ Age &amp; Identity Verification</h2>
+        <div className="nc-card space-y-4 p-6">
+          <h2 className="text-lg font-bold text-white">Step 2: 18+ Age, Document &amp; Face Verification</h2>
           <p className="text-xs text-[#A6A3AF]">
-            Raw identity documents are never exposed to other members or venues. Only masked provider references are stored.
+            Upload Aadhaar, PAN, Driving Licence, or Passport along with your live face selfie. Files are stored securely in the database and reviewed by our team at nightgo.info@gmail.com—never exposed to other members or venues.
           </p>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-xs text-[#A6A3AF]">Document Type</label>
-              <select value={docType} onChange={(e) => setDocType(e.target.value)} className="nc-input">
-                <option value="AADHAAR_REF">Aadhaar Masked Reference</option>
-                <option value="PAN_REF">PAN Card Reference</option>
-                <option value="DL_REF">Driving License</option>
-                <option value="PASSPORT_REF">Passport</option>
-              </select>
-            </div>
-            <div>
-              <label className="mb-1 block text-xs text-[#A6A3AF]">Last 4 Characters Only</label>
-              <input
-                required
-                maxLength={4}
-                minLength={4}
-                value={idLastFour}
-                onChange={(e) => setIdLastFour(e.target.value)}
-                className="nc-input font-mono"
-              />
-            </div>
-          </div>
-          <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-[#111017] p-3 text-xs text-white">
-            <input type="checkbox" checked={liveness} onChange={(e) => setLiveness(e.target.checked)} />
-            Complete live selfie / liveness match check (sandbox provider)
-          </label>
-          <div className="flex justify-between">
+          <KycVerificationForm
+            submitLabel="Submit Docs & Face Verification →"
+            onSuccess={() => setStep(3)}
+          />
+          <div className="flex justify-end">
             <button type="button" onClick={() => setStep(3)} className="text-xs text-[#A6A3AF] hover:text-white">
               Skip for now
             </button>
-            <button type="submit" disabled={loading} className="nc-btn-primary">
-              Submit Verification <ArrowRight className="h-4 w-4" />
-            </button>
           </div>
-        </form>
+        </div>
       )}
 
       {step === 3 && (
         <form onSubmit={saveProfileStep} className="nc-card space-y-4 p-6">
           <h2 className="text-lg font-bold text-white">Step 3: Create Your Social Profile</h2>
+          <div className="flex flex-wrap items-center gap-4 rounded-xl border border-white/10 bg-[#111017] p-3.5">
+            {avatarUrl ? (
+              <img src={avatarUrl} alt="Profile preview" className="h-14 w-14 rounded-xl object-cover border border-[#A855F7]/40" />
+            ) : (
+              <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-gradient-to-br from-[#A855F7] to-[#EC4899] text-sm font-bold text-white">
+                {user?.full_name?.slice(0, 2).toUpperCase() || "NG"}
+              </div>
+            )}
+            <div className="space-y-1">
+              <div className="text-xs font-bold text-white">Profile Photo (Stored in Database)</div>
+              <label className="nc-btn-secondary inline-flex cursor-pointer py-1.5 text-[11px]">
+                {avatarUrl ? "Change Profile Photo" : "Upload Profile Photo"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    try {
+                      const compressed = await compressImageToDataUrl(file, 400, 0.78);
+                      setAvatarUrl(compressed);
+                    } catch (err: any) {
+                      setError(err.message);
+                    }
+                  }}
+                />
+              </label>
+            </div>
+          </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs text-[#A6A3AF]">Preferred Delhi NCR Area</label>

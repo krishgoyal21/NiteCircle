@@ -14,8 +14,9 @@ import {
   MessageSquare,
   CreditCard,
   Sliders,
+  Download,
 } from "lucide-react";
-import { apiRequest } from "../api/client";
+import { apiRequest, getStoredToken } from "../api/client";
 import { Badge } from "../components/Badge";
 import { ActionModal } from "../components/MotionPrimitives";
 
@@ -394,9 +395,9 @@ export const AdminDashboardPage: React.FC = () => {
             <thead className="border-b border-white/10 bg-[#080C1A] text-slate-400">
               <tr>
                 <th className="whitespace-nowrap px-4 py-3 font-semibold">User</th>
-                <th className="whitespace-nowrap px-4 py-3 font-semibold">Provider Ref (Masked)</th>
-                <th className="whitespace-nowrap px-4 py-3 font-semibold">Liveness / Match</th>
-                <th className="whitespace-nowrap px-4 py-3 font-semibold">Status</th>
+                <th className="whitespace-nowrap px-4 py-3 font-semibold">ID Document &amp; Age</th>
+                <th className="whitespace-nowrap px-4 py-3 font-semibold">Face Photo</th>
+                <th className="whitespace-nowrap px-4 py-3 font-semibold">Team Mail &amp; Status</th>
                 <th className="whitespace-nowrap px-4 py-3 font-semibold">Decision</th>
               </tr>
             </thead>
@@ -406,17 +407,73 @@ export const AdminDashboardPage: React.FC = () => {
                   <td className="whitespace-nowrap px-4 py-3 align-middle">
                     <div className="font-bold text-white">{v.user_name}</div>
                     <div className="text-slate-400">{v.user_email}</div>
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3 align-middle font-mono text-slate-300">
-                    {v.provider_reference_id || "—"} ({v.id_last_four_masked || "—"})
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3 align-middle tabular-nums">
-                    {v.liveness_passed ? "Passed" : "Incomplete"} · {v.identity_match_score ?? 0}%
+                    {v.submitted_dob && (
+                      <div className="text-[11px] text-slate-400">
+                        DOB: {v.submitted_dob} ({v.age_verified_18_plus ? "18+" : "<18"})
+                      </div>
+                    )}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 align-middle">
-                    <Badge variant={v.status === "approved" ? "verified" : v.status === "rejected" ? "danger" : "pending"}>
-                      {v.status}
-                    </Badge>
+                    <div className="font-mono text-slate-200">
+                      {v.document_type || "—"} ({v.id_last_four_masked || "—"})
+                    </div>
+                    {v.has_document ? (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const token = getStoredToken();
+                          const res = await fetch(`/api/admin/verifications/${v.user_id}/document`, {
+                            headers: { Authorization: `Bearer ${token}` },
+                          });
+                          if (!res.ok) return;
+                          const blob = await res.blob();
+                          const url = URL.createObjectURL(blob);
+                          const a = document.createElement("a");
+                          a.href = url;
+                          a.download = v.document_filename || `kyc_user_${v.user_id}`;
+                          a.click();
+                          URL.revokeObjectURL(url);
+                        }}
+                        className="mt-1 inline-flex items-center gap-1 rounded-lg border border-violet-400/30 bg-violet-500/10 px-2.5 py-1 text-[11px] font-semibold text-violet-200 hover:border-violet-400"
+                      >
+                        <Download className="h-3 w-3" /> {v.document_filename || "Download Doc"}
+                      </button>
+                    ) : (
+                      <span className="text-[11px] text-slate-500">No file uploaded</span>
+                    )}
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3 align-middle">
+                    {v.face_photo_data ? (
+                      <a
+                        href={v.face_photo_data}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2"
+                      >
+                        <img
+                          src={v.face_photo_data}
+                          alt={`${v.user_name} live face`}
+                          className="h-12 w-12 rounded-xl border border-white/15 object-cover"
+                        />
+                        <span className="text-[11px] text-emerald-300 underline">View Selfie</span>
+                      </a>
+                    ) : (
+                      <span className="text-[11px] text-slate-400">
+                        {v.liveness_passed ? "Passed" : "No Selfie"}
+                      </span>
+                    )}
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3 align-middle space-y-1">
+                    <div>
+                      <Badge variant={v.status === "approved" ? "verified" : v.status === "rejected" ? "danger" : "pending"}>
+                        {v.status}
+                      </Badge>
+                    </div>
+                    <div className="text-[11px] text-slate-400">
+                      {v.team_email_sent
+                        ? `Emailed ${v.team_email_recipient || "nightgo.info@gmail.com"}`
+                        : "Stored in DB"}
+                    </div>
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 align-middle">
                     <div className="flex items-center gap-1.5">
