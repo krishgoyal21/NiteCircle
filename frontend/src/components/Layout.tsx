@@ -142,10 +142,21 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 
       {/* Mobile Header */}
       <header className="sticky top-0 z-40 flex items-center justify-between border-b border-white/[0.08] bg-[#09090D]/90 px-4 py-3 backdrop-blur-xl lg:hidden">
-        <Link to={user ? "/home" : "/"} className="flex items-center gap-2.5">
-          <BrandCrest size={32} />
-          <span className="text-base font-extrabold tracking-tight text-white">NIGHT GO</span>
-        </Link>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/"))}
+            className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-[#191620] text-[#A6A3AF] transition hover:border-[#A855F7]/50 hover:text-white active:scale-95"
+            aria-label="Go Back"
+            title="Go Back"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </button>
+          <Link to={user ? "/home" : "/"} className="flex items-center gap-2">
+            <BrandCrest size={30} />
+            <span className="text-base font-extrabold tracking-tight text-white">NIGHT GO</span>
+          </Link>
+        </div>
         <div className="flex items-center gap-2">
           {user && (
             <Link

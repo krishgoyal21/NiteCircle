@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   ShieldCheck,
   Users,
   MapPin,
   Award,
+  ArrowLeft,
   ArrowRight,
   Lock,
   MessageSquare,
@@ -99,6 +100,7 @@ const FAQS = [
 ];
 
 export const LandingPage: React.FC = () => {
+  const navigate = useNavigate();
   const [plans, setPlans] = useState<Plan[]>(() => getCachedData("/plans")?.plans || []);
   const [venues, setVenues] = useState<Venue[]>(() => getCachedData("/venues")?.venues || []);
   const [offers, setOffers] = useState<Offer[]>(() => getCachedData("/venues/offers")?.offers || []);
@@ -137,17 +139,28 @@ export const LandingPage: React.FC = () => {
       {/* Navigation Header */}
       <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#09090D]/85 backdrop-blur-2xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
-          <Link to="/" className="flex items-center gap-2.5">
-            <BrandCrest size={34} />
-            <div className="flex items-baseline gap-2">
-              <span className="text-base font-extrabold tracking-[-0.02em] text-white sm:text-lg">
-                NIGHT GO
-              </span>
-              <span className="hidden text-[11px] font-medium uppercase tracking-[0.14em] text-[#A6A3AF] sm:inline">
-                Delhi NCR
-              </span>
-            </div>
-          </Link>
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-[#191620] text-[#A6A3AF] transition hover:border-[#A855F7]/50 hover:text-white active:scale-95"
+              aria-label="Go Back"
+              title="Go Back"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </button>
+            <Link to="/" className="flex items-center gap-2.5">
+              <BrandCrest size={34} />
+              <div className="flex items-baseline gap-2">
+                <span className="text-base font-extrabold tracking-[-0.02em] text-white sm:text-lg">
+                  NIGHT GO
+                </span>
+                <span className="hidden text-[11px] font-medium uppercase tracking-[0.14em] text-[#A6A3AF] sm:inline">
+                  Delhi NCR
+                </span>
+              </div>
+            </Link>
+          </div>
 
           <nav className="hidden items-center gap-6 md:flex">
             <Link
