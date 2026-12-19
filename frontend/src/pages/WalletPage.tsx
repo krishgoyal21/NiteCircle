@@ -209,66 +209,63 @@ export const WalletPage: React.FC = () => {
           )}
         </div>
 
-        {/* Desktop Table View */}
-        <div className="hidden overflow-x-auto md:block">
-          <table className="w-full border-collapse text-left text-xs">
-            <thead className="border-b border-white/10 bg-black/30 text-slate-400">
-              <tr>
-                <th className="whitespace-nowrap px-4 py-3 font-semibold">Ledger ID</th>
-                <th className="whitespace-nowrap px-4 py-3 font-semibold">Type</th>
-                <th className="whitespace-nowrap px-4 py-3 font-semibold">Group</th>
-                <th className="whitespace-nowrap px-4 py-3 text-right font-semibold">Amount</th>
-                <th className="whitespace-nowrap px-4 py-3 font-semibold">Status</th>
-                <th className="whitespace-nowrap px-4 py-3 font-semibold">Idempotency Key</th>
-                <th className="whitespace-nowrap px-4 py-3 font-semibold">Timestamp</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/5">
-              {wallet?.transactions?.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
-                    No reward ledger transactions yet.
-                  </td>
-                </tr>
-              ) : (
-                wallet?.transactions?.map((t: any) => (
-                  <tr key={t.id} className="hover:bg-white/[0.02]">
-                    <td className="whitespace-nowrap px-4 py-3 align-middle font-mono text-violet-300">
-                      {t.ledger_uid}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 align-middle capitalize">
-                      {t.transaction_type.replace("_", " ")}
-                    </td>
-                    <td className="px-4 py-3 align-middle text-slate-300">
-                      {t.group_title || "—"}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right align-middle font-bold tabular-nums text-white">
-                      ₹{t.amount_inr.toFixed(2)}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 align-middle">
-                      <Badge
-                        variant={
-                          t.status === "credited" || t.status === "redeemed"
-                            ? "verified"
-                            : t.status === "failed"
-                            ? "danger"
-                            : "pending"
-                        }
-                      >
-                        {t.status}
-                      </Badge>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 align-middle font-mono text-[11px] text-slate-400">
-                      {t.idempotency_key}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 align-middle tabular-nums text-slate-400">
-                      {new Date(t.created_at).toLocaleString()}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+        {/* Desktop Responsive Ledger Grid (Tablet & Desktop) */}
+        <div className="hidden divide-y divide-white/[0.06] md:block">
+          <div className="grid grid-cols-12 gap-3 bg-[#0a0910] px-6 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+            <div className="col-span-2">Ledger ID</div>
+            <div className="col-span-3">Type &amp; Group</div>
+            <div className="col-span-2 text-right">Amount</div>
+            <div className="col-span-2">Status</div>
+            <div className="col-span-3 text-right">Key &amp; Time</div>
+          </div>
+          {wallet?.transactions?.length === 0 ? (
+            <div className="px-6 py-8 text-center text-xs text-slate-500">
+              No reward ledger transactions yet.
+            </div>
+          ) : (
+            wallet?.transactions?.map((t: any) => (
+              <div
+                key={t.id}
+                className="grid grid-cols-12 items-center gap-3 px-6 py-3.5 text-xs transition-colors hover:bg-white/[0.02]"
+              >
+                <div className="min-w-0 truncate font-mono text-violet-300 col-span-2">
+                  {t.ledger_uid}
+                </div>
+                <div className="min-w-0 col-span-3">
+                  <div className="font-medium capitalize text-white">
+                    {t.transaction_type.replace("_", " ")}
+                  </div>
+                  <div className="truncate text-[11px] text-slate-400">
+                    {t.group_title || "—"}
+                  </div>
+                </div>
+                <div className="col-span-2 text-right font-bold tabular-nums text-white">
+                  ₹{t.amount_inr.toFixed(2)}
+                </div>
+                <div className="col-span-2">
+                  <Badge
+                    variant={
+                      t.status === "credited" || t.status === "redeemed"
+                        ? "verified"
+                        : t.status === "failed"
+                        ? "danger"
+                        : "pending"
+                    }
+                  >
+                    {t.status}
+                  </Badge>
+                </div>
+                <div className="min-w-0 col-span-3 text-right">
+                  <div className="truncate font-mono text-[11px] text-slate-400" title={t.idempotency_key}>
+                    {t.idempotency_key}
+                  </div>
+                  <div className="text-[11px] tabular-nums text-slate-500">
+                    {new Date(t.created_at).toLocaleString()}
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
         </div>
       </div>
     </div>

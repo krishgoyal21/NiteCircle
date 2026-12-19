@@ -1319,7 +1319,7 @@ export const AdminConsolePage: React.FC = () => {
                 <Download className="h-4 w-4" /> Export Ledger CSV
               </button>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 xl:grid-cols-5">
               {analytics.kpis?.map((k: any) => (
                 <div key={k.id} className="nc-card p-4">
                   <div className="text-[11px] text-slate-400">KPI {k.id} · {k.label}</div>
@@ -1461,8 +1461,15 @@ export const AdminConsolePage: React.FC = () => {
       </div>
 
       {ticketPrompt && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" onClick={() => setTicketPrompt(null)}>
-          <form onSubmit={submitTicketResponse} onClick={(e) => e.stopPropagation()} className="nc-card-elevated w-full max-w-md space-y-4 p-6">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-3 sm:p-5"
+          onClick={() => setTicketPrompt(null)}
+        >
+          <form
+            onSubmit={submitTicketResponse}
+            onClick={(e) => e.stopPropagation()}
+            className="nc-card-elevated my-auto max-h-[90dvh] w-full max-w-md space-y-4 overflow-y-auto p-5 sm:p-6"
+          >
             <h3 className="text-base font-bold text-white">Resolve Ticket: {ticketPrompt.subject}</h3>
             <textarea
               required

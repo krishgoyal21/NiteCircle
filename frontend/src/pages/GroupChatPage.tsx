@@ -319,7 +319,7 @@ export const GroupChatPage: React.FC = () => {
     <div className="grid gap-5 lg:grid-cols-12">
       {/* Main Chat Pane */}
       <div
-        className={`nc-card-elevated flex h-[calc(100dvh-12rem)] flex-col lg:col-span-7 lg:h-[78vh] ${
+        className={`nc-card-elevated flex h-[calc(100dvh-14.5rem)] min-h-[420px] flex-col overflow-hidden lg:col-span-7 lg:h-[calc(100vh-11rem)] ${
           mobileTab !== "chat" ? "hidden lg:flex" : "flex"
         }`}
       >
@@ -484,7 +484,7 @@ export const GroupChatPage: React.FC = () => {
 
       {/* Right Coordination Column: Polls / Venue Voting & Members */}
       <div
-        className={`nc-card flex h-[calc(100dvh-12rem)] flex-col overflow-hidden lg:col-span-5 lg:h-[78vh] ${
+        className={`nc-card flex h-[calc(100dvh-14.5rem)] min-h-[420px] flex-col overflow-hidden lg:col-span-5 lg:h-[calc(100vh-11rem)] ${
           mobileTab === "chat" ? "hidden lg:flex" : "flex"
         }`}
       >

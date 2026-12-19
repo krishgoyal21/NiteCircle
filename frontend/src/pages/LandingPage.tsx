@@ -143,18 +143,18 @@ export const LandingPage: React.FC = () => {
       {/* Navigation Header */}
       <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#07070b]/95">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-2.5">
+          <div className="flex min-w-0 items-center gap-2">
             <button
               type="button"
               onClick={() => navigate(-1)}
-              className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-[#191620] text-[#A6A3AF] transition hover:border-[#A855F7]/50 hover:text-white active:scale-95"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[#14131c] text-[#A6A3AF] transition hover:border-[#A855F7]/50 hover:text-white active:scale-95"
               aria-label="Go Back"
               title="Go Back"
             >
               <ArrowLeft className="h-4 w-4" />
             </button>
-            <Link to="/" className="flex items-center gap-2.5">
-              <BrandWordmark height={38} />
+            <Link to="/" className="flex min-w-0 items-center gap-2">
+              <BrandWordmark height={36} className="h-8 w-auto sm:h-9" />
               <span className="hidden text-[11px] font-medium uppercase tracking-[0.14em] text-[#A6A3AF] sm:inline">
                 Delhi NCR
               </span>

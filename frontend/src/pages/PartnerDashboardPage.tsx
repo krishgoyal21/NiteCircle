@@ -219,7 +219,7 @@ export const PartnerDashboardPage: React.FC = () => {
 
       {tab === "overview" && (
         <div className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
+          <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 xl:grid-cols-6">
             {[
               ["Attributed Visits", metrics.attributed_visits],
               ["Completed Bills", metrics.completed_bills_count],
@@ -290,7 +290,7 @@ export const PartnerDashboardPage: React.FC = () => {
             </p>
             <input required value={offerForm.title} onChange={(e) => setOfferForm({ ...offerForm, title: e.target.value })} placeholder="Offer Title (e.g. 15% Off Group Bill)" className="nc-input" />
             <textarea required rows={2} value={offerForm.description} onChange={(e) => setOfferForm({ ...offerForm, description: e.target.value })} placeholder="Offer details" className="nc-input" />
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <select value={offerForm.offer_type} onChange={(e) => setOfferForm({ ...offerForm, offer_type: e.target.value })} className="nc-input text-xs">
                 <option value="percentage_discount">Percentage Discount</option>
                 <option value="complimentary_item">Complimentary Item</option>
@@ -353,7 +353,7 @@ export const PartnerDashboardPage: React.FC = () => {
             <option value="dispute">Flag Bill Dispute</option>
           </select>
           {redeemForm.action === "complete_bill" && (
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs text-slate-400">Eligible Bill (₹)</label>
                 <input
@@ -419,55 +419,51 @@ export const PartnerDashboardPage: React.FC = () => {
       )}
 
       {tab === "statements" && (
-        <div className="nc-card overflow-hidden">
-          <div className="flex items-center justify-between border-b border-slate-800 px-6 py-4">
+        <div className="nc-card divide-y divide-white/[0.06] overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-5 py-4 sm:px-6">
             <h2 className="flex items-center gap-2 text-base font-bold text-white">
-              <FileText className="h-4 w-4 text-cyan-400" /> Visits & Commission Statements
+              <FileText className="h-4 w-4 text-cyan-400" /> Visits &amp; Commission Statements
             </h2>
             <span className="text-xs text-slate-400">Settlement Cycle: {venue.agreement?.settlement_cycle}</span>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-xs">
-              <thead className="border-b border-white/10 bg-[#080C1A] text-slate-400">
-                <tr>
-                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Code</th>
-                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Member / Group</th>
-                  <th className="whitespace-nowrap px-4 py-3 text-right font-semibold">Eligible Bill</th>
-                  <th className="whitespace-nowrap px-4 py-3 text-right font-semibold">
-                    Commission ({metrics.commission_rate_pct}%)
-                  </th>
-                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Status</th>
-                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Settlement</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5">
-                {visits.map((v: any) => (
-                  <tr key={v.id} className="hover:bg-white/[0.02]">
-                    <td className="whitespace-nowrap px-4 py-3 align-middle font-mono text-cyan-300">
-                      {v.redemption_code}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 align-middle">
-                      {v.member_name} ({v.group_size_at_visit} pax)
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right align-middle font-bold tabular-nums text-white">
-                      ₹{v.eligible_bill_inr.toLocaleString()}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right align-middle font-bold tabular-nums text-emerald-300">
-                      ₹{v.commission_amount_inr.toLocaleString()}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 align-middle">
-                      <Badge variant={v.status === "completed" ? "verified" : "pending"}>
-                        {v.status}
-                      </Badge>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 align-middle capitalize text-slate-300">
-                      {v.settlement_status}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          {visits.length === 0 ? (
+            <div className="p-8 text-center text-xs text-slate-400">
+              No visits or commission statements recorded yet.
+            </div>
+          ) : (
+            <>
+              <div className="hidden grid-cols-12 gap-4 bg-[#0a0910] px-6 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400 md:grid">
+                <div className="col-span-2">Code</div>
+                <div className="col-span-3">Member / Group</div>
+                <div className="col-span-2 text-right">Eligible Bill</div>
+                <div className="col-span-2 text-right">Commission ({metrics.commission_rate_pct}%)</div>
+                <div className="col-span-3 text-right">Status &amp; Settlement</div>
+              </div>
+              {visits.map((v: any) => (
+                <div
+                  key={v.id}
+                  className="grid grid-cols-1 items-center gap-2.5 px-5 py-4 transition-colors hover:bg-white/[0.02] sm:px-6 md:grid-cols-12"
+                >
+                  <div className="font-mono text-xs text-cyan-300 md:col-span-2">
+                    {v.redemption_code}
+                  </div>
+                  <div className="truncate text-xs text-white md:col-span-3">
+                    {v.member_name} <span className="text-slate-400">({v.group_size_at_visit} pax)</span>
+                  </div>
+                  <div className="text-xs font-semibold tabular-nums text-white md:col-span-2 md:text-right">
+                    ₹{v.eligible_bill_inr.toLocaleString()}
+                  </div>
+                  <div className="text-xs font-semibold tabular-nums text-emerald-300 md:col-span-2 md:text-right">
+                    ₹{v.commission_amount_inr.toLocaleString()}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 md:col-span-3 md:justify-end">
+                    <Badge variant={v.status === "completed" ? "verified" : "pending"}>{v.status}</Badge>
+                    <span className="text-xs capitalize text-slate-300">{v.settlement_status}</span>
+                  </div>
+                </div>
+              ))}
+            </>
+          )}
         </div>
       )}
 

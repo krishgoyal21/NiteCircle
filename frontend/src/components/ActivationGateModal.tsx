@@ -81,16 +81,16 @@ export const ActivationGateModal: React.FC<{
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 z-[90] flex items-center justify-center bg-black/80 p-4"
+        className="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-black/80 p-3 sm:p-5"
         onClick={onClose}
       >
         <motion.div
-          initial={{ opacity: 0, scale: 0.92, y: 16 }}
+          initial={{ opacity: 0, scale: 0.94, y: 12 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.94, y: 10 }}
-          transition={{ type: "spring", stiffness: 360, damping: 26 }}
+          exit={{ opacity: 0, scale: 0.95, y: 8 }}
+          transition={{ duration: 0.16, ease: "easeOut" }}
           onClick={(e) => e.stopPropagation()}
-          className="nc-card-elevated w-full max-w-lg p-6 sm:p-7"
+          className="nc-card-elevated my-auto max-h-[90dvh] w-full max-w-lg overflow-y-auto p-5 sm:p-7"
         >
           <div className="flex items-start justify-between gap-3">
             <div>

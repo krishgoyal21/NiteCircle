@@ -296,7 +296,7 @@ export const PlanDetailPage: React.FC = () => {
           </div>
         )}
 
-        <div className="mt-6 grid gap-3 sm:grid-cols-5">
+        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           <div className="rounded-xl border border-white/10 bg-[#111017] p-3 text-xs">
             <div className="flex items-center gap-1.5 text-[#A6A3AF]">
               <Calendar className="h-3.5 w-3.5 text-[#A855F7]" /> Date

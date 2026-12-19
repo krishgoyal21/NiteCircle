@@ -162,7 +162,7 @@ export const OnboardingWizardPage: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 py-4">
-      <div className="nc-card-elevated p-6">
+      <div className="nc-card-elevated p-5 sm:p-8">
         <Badge variant="violet" icon="sparkles">NIGHT GO Onboarding · Free To Browse</Badge>
         <h1 className="mt-3 text-2xl font-extrabold text-white">Complete Your Verified Profile</h1>
         <p className="mt-1 text-xs text-[#A6A3AF]">

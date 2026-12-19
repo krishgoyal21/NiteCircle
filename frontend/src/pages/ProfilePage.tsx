@@ -509,13 +509,13 @@ export const ProfilePage: React.FC = () => {
 
       {deleteOpen && (
         <div
-          className="fixed inset-0 z-[95] flex items-center justify-center bg-black/80 p-4"
+          className="fixed inset-0 z-[95] flex items-center justify-center overflow-y-auto bg-black/80 p-3 sm:p-5"
           onClick={() => setDeleteOpen(false)}
         >
           <form
             onSubmit={submitDeletionRequest}
             onClick={(e) => e.stopPropagation()}
-            className="nc-card-elevated w-full max-w-lg space-y-4 border-rose-500/35 p-6"
+            className="nc-card-elevated my-auto max-h-[90dvh] w-full max-w-lg space-y-4 overflow-y-auto border-rose-500/35 p-5 sm:p-6"
           >
             <div>
               <h3 className="text-lg font-extrabold text-white">
