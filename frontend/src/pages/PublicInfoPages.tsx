@@ -231,6 +231,12 @@ export const TermsPage: React.FC = () => (
         <strong className="text-white">5. Safety Disclaimer:</strong> Identity verification helps
         improve trust but does not guarantee another member&apos;s behaviour or personal safety.
       </p>
+      <p>
+        <strong className="text-white">6. Account Deletion Policy (Groups &amp; Non-Refundable Funds):</strong>{" "}
+        Account deletion requests are processed via the NIGHT GO Admin Panel. Once executed, all
+        groups and plans created by the user are permanently deleted, and all account funds,
+        membership fees, and promotional wallet credits are forfeited and non-refundable.
+      </p>
     </div>
   </div>
 );

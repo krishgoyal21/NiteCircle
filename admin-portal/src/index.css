@@ -1,0 +1,45 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    background-color: #09090D;
+    color: #FFFFFF;
+    font-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+    overflow-x: hidden;
+  }
+}
+
+@layer components {
+  .nc-card {
+    @apply relative rounded-2xl border border-white/[0.08] bg-[#191620]/90 backdrop-blur-xl transition-all duration-200;
+    box-shadow: 0 10px 30px -15px rgba(0, 0, 0, 0.75), inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+  }
+
+  .nc-card-elevated {
+    @apply relative rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[#191620] to-[#111017] backdrop-blur-xl transition-all duration-200;
+    box-shadow: 0 24px 56px -18px rgba(0, 0, 0, 0.85), inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+  }
+
+  .nc-input {
+    @apply w-full rounded-xl border border-white/10 bg-[#111017] px-3.5 py-2.5 text-sm text-white placeholder-[#A6A3AF]/60 outline-none transition duration-200 focus:border-[#A855F7]/70 focus:bg-[#09090D] focus:ring-2 focus:ring-[#A855F7]/20;
+  }
+
+  .nc-btn-primary {
+    @apply relative inline-flex min-h-[38px] items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] px-4 py-2 text-xs font-semibold text-white transition-all duration-200 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .nc-btn-secondary {
+    @apply inline-flex min-h-[38px] items-center justify-center gap-2 rounded-xl border border-white/[0.12] bg-[#191620]/80 px-4 py-2 text-xs font-medium text-white transition-all duration-200 hover:border-[#C084FC]/40 hover:bg-[#191620] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

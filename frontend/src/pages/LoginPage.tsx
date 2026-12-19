@@ -31,9 +31,8 @@ export const LoginPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (authLoading || !user) return;
-    if (user.role === "admin") navigate("/admin", { replace: true });
-    else if (user.role === "venue_partner") navigate("/partner", { replace: true });
+    if (authLoading || !user || user.role === "admin") return;
+    if (user.role === "venue_partner") navigate("/partner", { replace: true });
     else if (!user.otp_verified) navigate("/otp-verify", { replace: true });
     else if (user.verification_status !== "approved") navigate("/verification-status", { replace: true });
     else navigate("/home", { replace: true });
@@ -49,7 +48,7 @@ export const LoginPage: React.FC = () => {
         body: JSON.stringify({ identifier, password }),
       });
       if (res.user.role === "admin") {
-        setError("Administrator accounts must sign in at the separate Admin Panel (/admin-login).");
+        setError("Administrator accounts must sign in on the separate NIGHT GO Admin Website.");
         return;
       }
       await loginWithToken(res.token, res.user);
@@ -158,15 +157,10 @@ export const LoginPage: React.FC = () => {
             </form>
           </div>
 
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4 text-xs text-slate-400">
-            <span>
-              New to NIGHT GO?{" "}
-              <Link to="/register" className="font-semibold text-[#C084FC] hover:underline">
-                Create Free Account →
-              </Link>
-            </span>
-            <Link to="/admin-login" className="text-[11px] text-slate-500 hover:text-slate-300">
-              Admin Panel →
+          <div className="mt-6 flex items-center justify-between border-t border-white/10 pt-4 text-xs text-slate-400">
+            <span>New to NIGHT GO?</span>
+            <Link to="/register" className="font-semibold text-[#C084FC] hover:underline">
+              Create Free Account →
             </Link>
           </div>
         </div>
@@ -215,7 +209,7 @@ export const LoginPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="mt-5 space-y-2.5 border-t border-white/10 pt-4">
+          <div className="mt-5 border-t border-white/10 pt-4">
             <Link
               to="/become-partner"
               className="group flex items-center justify-between rounded-xl border border-cyan-500/30 bg-cyan-500/10 p-3 text-xs transition hover:border-cyan-400"
@@ -224,15 +218,6 @@ export const LoginPage: React.FC = () => {
                 <Building2 className="h-4 w-4" /> Own a Delhi NCR Venue?
               </span>
               <ArrowRight className="h-4 w-4 text-cyan-300 transition group-hover:translate-x-1" />
-            </Link>
-            <Link
-              to="/admin-login"
-              className="group flex items-center justify-between rounded-xl border border-violet-500/30 bg-violet-500/10 p-3 text-xs transition hover:border-violet-400"
-            >
-              <span className="flex items-center gap-2 font-semibold text-violet-200">
-                <ShieldCheck className="h-4 w-4 text-[#C084FC]" /> Platform Admin? Open Admin Login
-              </span>
-              <ArrowRight className="h-4 w-4 text-violet-300 transition group-hover:translate-x-1" />
             </Link>
           </div>
         </SpotlightCard>

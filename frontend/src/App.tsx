@@ -4,7 +4,6 @@ import { AuthProvider, useAuth } from "./context/AuthContext";
 import { Layout } from "./components/Layout";
 import { LandingPage } from "./pages/LandingPage";
 import { LoginPage } from "./pages/LoginPage";
-import { AdminLoginPage } from "./pages/AdminLoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
 import { OtpVerifyPage, VerificationStatusPage, PaymentPage } from "./pages/OnboardingPages";
@@ -26,8 +25,6 @@ import { ProfilePage } from "./pages/ProfilePage";
 import { SafetyHelpPage } from "./pages/SafetyHelpPage";
 import { PartnerDashboardPage } from "./pages/PartnerDashboardPage";
 import { BecomePartnerPage } from "./pages/BecomePartnerPage";
-import { AdminDashboardPage } from "./pages/AdminDashboardPage";
-import { AdminAnalyticsPage } from "./pages/AdminAnalyticsPage";
 import {
   AboutPage,
   HowItWorksPage,
@@ -57,19 +54,6 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode; allowUnapproved?: bo
   return <>{children}</>;
 };
 
-const AdminProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user, loading } = useAuth();
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#09090D] text-sm text-[#A6A3AF]">
-        Verifying Admin Session...
-      </div>
-    );
-  }
-  if (!user || user.role !== "admin") return <Navigate to="/admin-login" replace />;
-  return <>{children}</>;
-};
-
 export const App: React.FC = () => {
   return (
     <AuthProvider>
@@ -79,7 +63,6 @@ export const App: React.FC = () => {
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
-          <Route path="/admin-login" element={<AdminLoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
 
@@ -227,29 +210,13 @@ export const App: React.FC = () => {
             }
           />
 
-          {/* Partner & Admin Pages */}
+          {/* Venue Partner Portal */}
           <Route
             path="/partner"
             element={
               <ProtectedRoute>
                 <Layout><PartnerDashboardPage /></Layout>
               </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin"
-            element={
-              <AdminProtectedRoute>
-                <Layout><AdminDashboardPage /></Layout>
-              </AdminProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/analytics"
-            element={
-              <AdminProtectedRoute>
-                <Layout><AdminAnalyticsPage /></Layout>
-              </AdminProtectedRoute>
             }
           />
           <Route path="*" element={<Navigate to="/" replace />} />

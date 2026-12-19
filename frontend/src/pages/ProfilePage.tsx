@@ -15,7 +15,6 @@ import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { compressImageToDataUrl } from "../utils/imageUpload";
 import { Badge } from "../components/Badge";
-import { ActionModal } from "../components/MotionPrimitives";
 
 const MUSIC_OPTIONS = ["Bollywood", "EDM", "Punjabi", "Hip-hop", "Techno", "Live music"];
 const VENUE_OPTIONS = ["Clubs", "Pubs", "Lounges", "Rooftop parties"];
@@ -55,6 +54,11 @@ export const ProfilePage: React.FC = () => {
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteReason, setDeleteReason] = useState("");
+  const [ackGroupsDeleted, setAckGroupsDeleted] = useState(false);
+  const [ackNonRefundable, setAckNonRefundable] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     apiRequest<{ payments: any[] }>("/auth/payments").then((r) => setPayments(r.payments || [])).catch(() => {});
@@ -110,13 +114,39 @@ export const ProfilePage: React.FC = () => {
     setBlockedUsers((prev) => prev.filter((b) => b.blocked_user?.id !== blockedId));
   };
 
-  const confirmDeletion = async (reason: string) => {
-    await apiRequest("/auth/account/delete-request", {
-      method: "POST",
-      body: JSON.stringify({ reason }),
-    });
-    await refreshUser();
-    setFeedback("Account deletion request submitted to compliance & support.");
+  const submitDeletionRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setDeleteError("");
+    if (!ackGroupsDeleted || !ackNonRefundable) {
+      setDeleteError(
+        "Please accept both Account Deletion Terms: all your groups will be deleted and account funds are non-refundable."
+      );
+      return;
+    }
+    setDeleting(true);
+    try {
+      await apiRequest("/auth/account/delete-request", {
+        method: "POST",
+        body: JSON.stringify({
+          reason: deleteReason.trim() || "Member requested account deletion",
+          terms_accepted: true,
+          groups_deletion_acknowledged: ackGroupsDeleted,
+          non_refundable_acknowledged: ackNonRefundable,
+        }),
+      });
+      await refreshUser();
+      setDeleteOpen(false);
+      setDeleteReason("");
+      setAckGroupsDeleted(false);
+      setAckNonRefundable(false);
+      setFeedback(
+        "Account deletion request sent to the Admin Panel. Upon admin processing, all your groups will be deleted and account funds will not be refunded."
+      );
+    } catch (err: any) {
+      setDeleteError(err.message || "Failed to submit account deletion request.");
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const toggleArr = (arr: string[], setArr: (v: string[]) => void, val: string) => {
@@ -461,26 +491,123 @@ export const ProfilePage: React.FC = () => {
 
       <div className="nc-card flex flex-wrap items-center justify-between gap-4 border-rose-500/30 p-6">
         <div>
-          <h3 className="text-sm font-bold text-rose-200">Account Deletion Request</h3>
+          <h3 className="text-sm font-bold text-rose-200">Account Deletion Request &amp; Terms</h3>
           <p className="mt-1 text-xs text-[#A6A3AF]">
-            Submit a formal DPDP-compliant deletion request. Financial ledger audit records remain anonymized as required by law.
+            Managed via the NIGHT GO Admin Panel. By deleting your account,{" "}
+            <strong className="text-rose-200">all groups you created will be permanently deleted</strong>{" "}
+            and <strong className="text-rose-200">all account funds &amp; fees will NOT be refunded</strong>.
           </p>
         </div>
-        <button onClick={() => setDeleteOpen(true)} className="nc-btn-secondary border-rose-500/40 text-xs text-rose-300">
-          <Trash2 className="h-3.5 w-3.5" /> Request Account Deletion
-        </button>
+        {user?.account_status === "deletion_requested" ? (
+          <Badge variant="danger">Deletion Pending Admin Review</Badge>
+        ) : (
+          <button onClick={() => setDeleteOpen(true)} className="nc-btn-secondary border-rose-500/40 text-xs text-rose-300">
+            <Trash2 className="h-3.5 w-3.5" /> Request Account Deletion
+          </button>
+        )}
       </div>
 
-      <ActionModal
-        open={deleteOpen}
-        title="Request Account Deletion"
-        description="Please share a brief reason. Anonymized reward ledger audit records remain retained as required by law."
-        placeholder="Reason for leaving NIGHT GO..."
-        confirmLabel="Submit Deletion Request"
-        danger
-        onClose={() => setDeleteOpen(false)}
-        onConfirm={confirmDeletion}
-      />
+      {deleteOpen && (
+        <div
+          className="fixed inset-0 z-[95] flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
+          onClick={() => setDeleteOpen(false)}
+        >
+          <form
+            onSubmit={submitDeletionRequest}
+            onClick={(e) => e.stopPropagation()}
+            className="nc-card-elevated w-full max-w-lg space-y-4 border-rose-500/35 p-6"
+          >
+            <div>
+              <h3 className="text-lg font-extrabold text-white">
+                Account Deletion — Terms &amp; Conditions
+              </h3>
+              <p className="mt-1 text-xs text-[#A6A3AF]">
+                Deletion requests are reviewed and executed from the separate NIGHT GO Admin Panel.
+                Please review and accept these mandatory conditions:
+              </p>
+            </div>
+
+            <div className="space-y-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-100">
+              <div>
+                <strong>1. All Your Groups Will Be Deleted:</strong> Every plan and group hosted by
+                your account (including group chats, polls, and memberships) will be permanently
+                deleted, and you will be removed from all joined groups.
+              </div>
+              <div>
+                <strong>2. Account Funds Will Not Be Refunded:</strong> Any ₹99 membership fees,
+                Shared Group Wallet promotional credits (₹29.70), and pending balances are strictly{" "}
+                <strong>non-refundable</strong> and permanently forfeited upon deletion.
+              </div>
+              <div>
+                <strong>3. Admin Panel Execution:</strong> Anonymized ledger audit records may remain
+                retained strictly as required by Indian law.
+              </div>
+            </div>
+
+            {deleteError && (
+              <div className="rounded-xl border border-rose-500/50 bg-rose-500/15 p-3 text-xs text-rose-200">
+                {deleteError}
+              </div>
+            )}
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-300">
+                Reason for Deleting Account (Optional)
+              </label>
+              <textarea
+                rows={2}
+                value={deleteReason}
+                onChange={(e) => setDeleteReason(e.target.value)}
+                placeholder="Tell the NIGHT GO team why you are deleting your account..."
+                className="nc-input text-xs"
+              />
+            </div>
+
+            <div className="space-y-2.5 text-xs text-slate-200">
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-white/10 bg-[#111017] p-3">
+                <input
+                  type="checkbox"
+                  checked={ackGroupsDeleted}
+                  onChange={(e) => setAckGroupsDeleted(e.target.checked)}
+                  className="mt-0.5 rounded border-slate-600 text-rose-500"
+                />
+                <span>
+                  I understand and accept that <strong>all groups I created will be permanently deleted</strong>.
+                </span>
+              </label>
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-white/10 bg-[#111017] p-3">
+                <input
+                  type="checkbox"
+                  checked={ackNonRefundable}
+                  onChange={(e) => setAckNonRefundable(e.target.checked)}
+                  className="mt-0.5 rounded border-slate-600 text-rose-500"
+                />
+                <span>
+                  I understand and accept that <strong>my account funds and paid fees will NOT be refunded</strong>.
+                </span>
+              </label>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setDeleteOpen(false)}
+                className="nc-btn-secondary text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={deleting || !ackGroupsDeleted || !ackNonRefundable}
+                className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-rose-500 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {deleting ? "Submitting..." : "Accept Terms & Request Deletion"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 };

@@ -4,6 +4,7 @@ import base64
 import csv
 import io
 import os
+import uuid
 from urllib.parse import quote
 from flask import Blueprint, request, jsonify, Response, current_app
 from extensions import db
@@ -13,12 +14,19 @@ from models import (
     RegistrationPayment,
     Plan,
     GroupMembership,
+    Chat,
     Message,
+    GroupPoll,
+    PollOption,
+    PollVote,
+    GroupAttendance,
     RewardLedger,
     MilestoneSnapshot,
+    UserRewardClaim,
     Venue,
     VenuePartnershipAgreement,
     VenueVisitBill,
+    VenueReservation,
     ReportModeration,
     SupportTicket,
     AuditLog,
@@ -27,7 +35,7 @@ from models import (
 from providers import send_smtp_email
 from services.auth_service import require_roles, get_current_user, issue_access_token, check_rate_limit
 from services.audit_service import record_audit, notify_user
-from services.reward_service import retry_failed_reward_credit, evaluate_group_milestone
+from services.reward_service import retry_failed_reward_credit, evaluate_group_milestone, get_wallet_summary
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/api/admin")
 COMPANY_ADMIN_SUPPORT_EMAIL = os.environ.get("ADMIN_RECOVERY_EMAIL", "nightgo.info@gmail.com").strip() or "nightgo.info@gmail.com"
@@ -252,6 +260,91 @@ def admin_list_users():
     return jsonify({"users": [u.to_admin_dict() for u in users]})
 
 
+def _delete_plan_cascade(plan: Plan):
+    """Permanently deletes a group/plan and cleans up child chats, polls, memberships, and attendance."""
+    RewardLedger.query.filter_by(group_id=plan.id).update({"group_id": None})
+    VenueVisitBill.query.filter_by(plan_id=plan.id).update({"plan_id": None})
+    VenueReservation.query.filter_by(plan_id=plan.id).update({"plan_id": None})
+
+    poll_ids = [p.id for p in GroupPoll.query.filter_by(plan_id=plan.id).all()]
+    if poll_ids:
+        PollVote.query.filter(PollVote.poll_id.in_(poll_ids)).delete(synchronize_session=False)
+        PollOption.query.filter(PollOption.poll_id.in_(poll_ids)).delete(synchronize_session=False)
+        GroupPoll.query.filter(GroupPoll.id.in_(poll_ids)).delete(synchronize_session=False)
+
+    GroupAttendance.query.filter_by(plan_id=plan.id).delete(synchronize_session=False)
+    UserRewardClaim.query.filter_by(plan_id=plan.id).delete(synchronize_session=False)
+    MilestoneSnapshot.query.filter_by(plan_id=plan.id).delete(synchronize_session=False)
+
+    chats = Chat.query.filter_by(plan_id=plan.id).all()
+    for ch in chats:
+        Message.query.filter_by(chat_id=ch.id).delete(synchronize_session=False)
+        db.session.delete(ch)
+
+    GroupMembership.query.filter_by(plan_id=plan.id).delete(synchronize_session=False)
+    db.session.delete(plan)
+
+
+def _execute_account_deletion(target: User, admin: User, reason: str = "") -> dict:
+    """Deletes all user-hosted groups, removes memberships, and forfeits all non-refundable funds."""
+    hosted_plans = Plan.query.filter_by(host_id=target.id).all()
+    deleted_groups_count = len(hosted_plans)
+    for p in hosted_plans:
+        _delete_plan_cascade(p)
+
+    GroupMembership.query.filter_by(user_id=target.id).delete(synchronize_session=False)
+    GroupAttendance.query.filter_by(user_id=target.id).delete(synchronize_session=False)
+
+    # Forfeit non-refundable wallet credits without issuing refunds
+    wallet = get_wallet_summary(target.id)
+    forfeit_amt = Decimal(str(wallet.get("available_credit_inr", 0.0)))
+    for row in RewardLedger.query.filter_by(user_id=target.id).all():
+        if row.status in {"pending", "failed"}:
+            row.status = "expired"
+            row.failure_reason = "Forfeited on account deletion (non-refundable)"
+
+    if forfeit_amt > Decimal("0.00"):
+        db.session.add(RewardLedger(
+            ledger_uid=f"FORFEIT-{target.id}-{uuid.uuid4().hex[:8].upper()}",
+            user_id=target.id,
+            group_id=None,
+            amount_inr=forfeit_amt,
+            transaction_type="account_deletion_forfeiture",
+            status="expired",
+            idempotency_key=f"DEL-FORFEIT-{target.id}-{uuid.uuid4().hex[:10]}",
+            failure_reason="Forfeited on account deletion (non-refundable policy)",
+        ))
+
+    target.account_status = "deleted"
+    open_tickets = SupportTicket.query.filter_by(user_id=target.id, category="account_deletion").all()
+    for t in open_tickets:
+        if t.status in {"open", "in_progress"}:
+            t.status = "resolved"
+            t.assigned_admin_id = admin.id
+            t.admin_response = (
+                f"Account deleted via Admin Panel. {deleted_groups_count} hosted group(s) permanently "
+                f"deleted and ₹{float(forfeit_amt):.2f} non-refundable wallet balance forfeited."
+            )
+
+    record_audit(
+        action="account_deleted_groups_removed_funds_forfeited",
+        entity_type="user",
+        entity_id=target.id,
+        actor_id=admin.id,
+        actor_role="admin",
+        details={
+            "reason": reason,
+            "deleted_groups_count": deleted_groups_count,
+            "forfeited_wallet_inr": float(forfeit_amt),
+            "refund_issued": False,
+        },
+    )
+    return {
+        "deleted_groups_count": deleted_groups_count,
+        "forfeited_wallet_inr": float(forfeit_amt),
+    }
+
+
 @admin_bp.route("/users/<int:user_id>/action", methods=["POST"])
 @require_roles("admin")
 def admin_user_action(user_id):
@@ -261,6 +354,7 @@ def admin_user_action(user_id):
     action = (data.get("action") or "").strip()
     reason = (data.get("reason") or "").strip()
 
+    deletion_summary = None
     if action == "suspend":
         target.account_status = "suspended"
     elif action == "activate":
@@ -270,7 +364,9 @@ def admin_user_action(user_id):
         target.is_flagged = True
         target.risk_score = min(100, target.risk_score + 25)
     elif action == "delete":
-        target.account_status = "deleted"
+        if target.role == "admin":
+            return jsonify({"error": "Cannot delete a Super Admin account."}), 400
+        deletion_summary = _execute_account_deletion(target, admin, reason)
     else:
         return jsonify({"error": "Invalid user action."}), 400
 
@@ -280,10 +376,10 @@ def admin_user_action(user_id):
         entity_id=target.id,
         actor_id=admin.id,
         actor_role="admin",
-        details={"reason": reason},
+        details={"reason": reason, **(deletion_summary or {})},
     )
     db.session.commit()
-    return jsonify({"user": target.to_admin_dict()})
+    return jsonify({"user": target.to_admin_dict(), "deletion_summary": deletion_summary})
 
 
 @admin_bp.route("/verifications", methods=["GET"])
@@ -385,6 +481,25 @@ def admin_list_payments():
 def admin_list_plans():
     plans = Plan.query.order_by(Plan.created_at.desc()).all()
     return jsonify({"plans": [p.to_dict() for p in plans]})
+
+
+@admin_bp.route("/plans/<int:plan_id>", methods=["DELETE"])
+@require_roles("admin")
+def admin_delete_plan(plan_id):
+    admin = get_current_user()
+    plan = Plan.query.get_or_404(plan_id)
+    title = plan.title
+    _delete_plan_cascade(plan)
+    record_audit(
+        action="admin_plan_deleted",
+        entity_type="plan",
+        entity_id=plan_id,
+        actor_id=admin.id,
+        actor_role="admin",
+        details={"title": title},
+    )
+    db.session.commit()
+    return jsonify({"deleted": True, "plan_id": plan_id})
 
 
 @admin_bp.route("/messages", methods=["GET"])
@@ -647,7 +762,14 @@ def admin_resolve_report(report_id):
 @require_roles("admin")
 def admin_list_tickets():
     tickets = SupportTicket.query.order_by(SupportTicket.created_at.desc()).all()
-    return jsonify({"tickets": [t.to_dict() for t in tickets]})
+    items = []
+    for t in tickets:
+        d = t.to_dict()
+        d["user_name"] = t.user.full_name if t.user else None
+        d["user_email"] = t.user.email if t.user else None
+        d["user_account_status"] = t.user.account_status if t.user else None
+        items.append(d)
+    return jsonify({"tickets": items})
 
 
 @admin_bp.route("/tickets/<int:ticket_id>/respond", methods=["POST"])
@@ -658,28 +780,41 @@ def admin_respond_ticket(ticket_id):
     data = request.get_json(silent=True) or {}
     status = (data.get("status") or "resolved").strip()
     response_text = (data.get("admin_response") or "").strip()
+    execute_deletion = bool(data.get("execute_deletion"))
+
+    deletion_summary = None
+    if execute_deletion and ticket.category == "account_deletion" and ticket.user:
+        if ticket.user.role == "admin":
+            return jsonify({"error": "Cannot delete a Super Admin account."}), 400
+        deletion_summary = _execute_account_deletion(
+            ticket.user, admin, response_text or "Approved account deletion ticket"
+        )
+        status = "resolved"
+        if not response_text:
+            response_text = ticket.admin_response or "Account deleted; hosted groups removed and funds forfeited."
 
     ticket.status = status
     ticket.admin_response = response_text
     ticket.assigned_admin_id = admin.id
 
-    notify_user(
-        user_id=ticket.user_id,
-        title=f"Support Ticket Update ({ticket.ticket_uid})",
-        body=response_text or f"Ticket marked as {status}.",
-        kind="support",
-        link_path="/safety",
-    )
+    if not execute_deletion:
+        notify_user(
+            user_id=ticket.user_id,
+            title=f"Support Ticket Update ({ticket.ticket_uid})",
+            body=response_text or f"Ticket marked as {status}.",
+            kind="support",
+            link_path="/safety",
+        )
     record_audit(
         action="support_ticket_updated",
         entity_type="support_ticket",
         entity_id=ticket.id,
         actor_id=admin.id,
         actor_role="admin",
-        details={"status": status},
+        details={"status": status, "execute_deletion": execute_deletion, **(deletion_summary or {})},
     )
     db.session.commit()
-    return jsonify({"ticket": ticket.to_dict()})
+    return jsonify({"ticket": ticket.to_dict(), "deletion_summary": deletion_summary})
 
 
 @admin_bp.route("/analytics", methods=["GET"])

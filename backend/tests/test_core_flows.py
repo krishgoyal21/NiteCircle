@@ -763,6 +763,80 @@ def test_document_upload_age_check_face_verification_and_admin_review(client):
     assert client.get("/api/plans/my-groups", headers={"Authorization": f"Bearer {adult_tok}"}).status_code == 200
 
 
+def test_account_deletion_terms_groups_cleanup_and_forfeiture(client):
+    from services.reward_service import get_wallet_summary
+
+    with client.application.app_context():
+        admin = User(
+            username="nightgoadmin",
+            full_name="NIGHT GO Super Admin",
+            email="admin@nightgo.in",
+            phone="+919810000001",
+            date_of_birth=date(1993, 5, 14),
+            role="admin",
+            otp_verified=True,
+            terms_accepted=True,
+            privacy_accepted=True,
+        )
+        admin.set_password("Nightgo@admin2026@")
+        db.session.add(admin)
+        host = _create_user("Delete Host", "delhost@t.in", "+919000000081")
+        db.session.flush()
+        db.session.add(RewardLedger(
+            user_id=host.id,
+            amount_inr=Decimal("29.70"),
+            transaction_type="milestone_cashback",
+            status="credited",
+            idempotency_key="TEST-DEL-CRED-1",
+        ))
+        db.session.commit()
+        host_id = host.id
+
+    h_tok = _login(client, "delhost@t.in")
+
+    # Host creates two plans
+    p1 = client.post("/api/plans", headers={"Authorization": f"Bearer {h_tok}"}, json={
+        "title": "Delete Me Group 1", "activity_type": "Night-out", "description": "Test",
+        "event_date": "2026-12-25", "start_time": "21:00", "meeting_area": "Hauz Khas", "desired_capacity": 6,
+    })
+    assert p1.status_code == 201
+
+    # Deletion request without accepting mandatory terms is rejected
+    bad_del = client.post("/api/auth/account/delete-request", headers={"Authorization": f"Bearer {h_tok}"}, json={
+        "reason": "Leaving", "terms_accepted": True, "groups_deletion_acknowledged": False, "non_refundable_acknowledged": True
+    })
+    assert bad_del.status_code == 400
+
+    # Deletion request with all terms accepted succeeds
+    ok_del = client.post("/api/auth/account/delete-request", headers={"Authorization": f"Bearer {h_tok}"}, json={
+        "reason": "Closing my account",
+        "terms_accepted": True,
+        "groups_deletion_acknowledged": True,
+        "non_refundable_acknowledged": True,
+    })
+    assert ok_del.status_code == 200
+    ticket_id = ok_del.get_json()["ticket"]["id"]
+
+    # Admin executes deletion from Admin Portal -> deletes user's groups & forfeits non-refundable wallet credit
+    a_tok = client.post("/api/admin/login", json={"admin_id": "nightgoadmin", "password": "Nightgo@admin2026@"}).get_json()["token"]
+    exec_r = client.post(
+        f"/api/admin/tickets/{ticket_id}/respond",
+        headers={"Authorization": f"Bearer {a_tok}"},
+        json={"execute_deletion": True},
+    )
+    assert exec_r.status_code == 200
+    summary = exec_r.get_json()["deletion_summary"]
+    assert summary["deleted_groups_count"] == 1
+    assert summary["forfeited_wallet_inr"] == 29.7
+
+    with client.application.app_context():
+        u_after = db.session.get(User, host_id)
+        assert u_after.account_status == "deleted"
+        assert Plan.query.filter_by(host_id=host_id).count() == 0
+        assert get_wallet_summary(host_id)["available_credit_inr"] == 0.0
+
+
+
 
 
 

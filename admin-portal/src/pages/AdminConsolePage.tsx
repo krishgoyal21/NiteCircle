@@ -1,0 +1,1027 @@
+import React, { useEffect, useState } from "react";
+import {
+  ShieldCheck,
+  Users,
+  Award,
+  Building2,
+  Flag,
+  LifeBuoy,
+  FileText,
+  Settings,
+  RefreshCw,
+  BarChart3,
+  MessageSquare,
+  CreditCard,
+  Sliders,
+  Download,
+  Trash2,
+  LogOut,
+  AlertTriangle,
+  Calendar,
+} from "lucide-react";
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
+import { adminRequest, downloadAdminFile, getApiBase } from "../api/client";
+import { useAdminAuth } from "../context/AdminAuthContext";
+import { Badge } from "../components/Badge";
+
+type AdminTab =
+  | "overview"
+  | "users"
+  | "verifications"
+  | "payments"
+  | "plans"
+  | "chat_mod"
+  | "rewards"
+  | "venues"
+  | "reports"
+  | "tickets"
+  | "analytics"
+  | "matching"
+  | "audit"
+  | "settings";
+
+export const AdminConsolePage: React.FC = () => {
+  const { admin, logoutAdmin } = useAdminAuth();
+  const [tab, setTab] = useState<AdminTab>("overview");
+
+  const [overview, setOverview] = useState<any>(null);
+  const [readiness, setReadiness] = useState<any>(null);
+  const [users, setUsers] = useState<any[]>([]);
+  const [verifs, setVerifs] = useState<any[]>([]);
+  const [payments, setPayments] = useState<any[]>([]);
+  const [plans, setPlans] = useState<any[]>([]);
+  const [messages, setMessages] = useState<any[]>([]);
+  const [rewards, setRewards] = useState<any>({ ledger: [], snapshots: [] });
+  const [venuesData, setVenuesData] = useState<any>({ venues: [], visits: [] });
+  const [reports, setReports] = useState<any[]>([]);
+  const [tickets, setTickets] = useState<any[]>([]);
+  const [analytics, setAnalytics] = useState<any>(null);
+  const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  const [settings, setSettings] = useState<any[]>([]);
+  const [matchingWeights, setMatchingWeights] = useState<Record<string, number>>({
+    location: 20,
+    availability: 20,
+    budget: 15,
+    music: 15,
+    venue: 10,
+    social: 10,
+    group_size: 10,
+  });
+
+  const [userSearch, setUserSearch] = useState("");
+  const [newVenue, setNewVenue] = useState({
+    name: "",
+    area: "",
+    address: "",
+    description: "",
+    category: "Nightclubs",
+    price_band: "₹2,500 for two",
+    partner_status: "verified_partner",
+    commission_rate_pct: 12,
+    hours_verified: false,
+    is_late_night: false,
+  });
+  const [ticketPrompt, setTicketPrompt] = useState<{ id: number; subject: string } | null>(null);
+  const [ticketNote, setTicketNote] = useState("");
+  const [feedback, setFeedback] = useState("");
+  const [error, setError] = useState("");
+
+  const loadTab = async (activeTab: AdminTab) => {
+    setError("");
+    try {
+      if (activeTab === "overview") {
+        const [res, hRes] = await Promise.all([
+          adminRequest<any>("/admin/overview"),
+          adminRequest<any>("/health").catch(() => null),
+        ]);
+        setOverview(res.overview);
+        if (hRes?.readiness) setReadiness(hRes.readiness);
+      } else if (activeTab === "users") {
+        const res = await adminRequest<any>(`/admin/users?q=${encodeURIComponent(userSearch)}`);
+        setUsers(res.users || []);
+      } else if (activeTab === "verifications") {
+        const res = await adminRequest<any>("/admin/verifications");
+        setVerifs(res.verifications || []);
+      } else if (activeTab === "payments") {
+        const res = await adminRequest<any>("/admin/payments");
+        setPayments(res.payments || []);
+      } else if (activeTab === "plans") {
+        const res = await adminRequest<any>("/admin/plans");
+        setPlans(res.plans || []);
+      } else if (activeTab === "chat_mod") {
+        const res = await adminRequest<any>("/admin/messages");
+        setMessages(res.messages || []);
+      } else if (activeTab === "rewards") {
+        setRewards(await adminRequest<any>("/admin/rewards"));
+      } else if (activeTab === "venues") {
+        setVenuesData(await adminRequest<any>("/admin/venues"));
+      } else if (activeTab === "reports") {
+        const res = await adminRequest<any>("/admin/reports");
+        setReports(res.reports || []);
+      } else if (activeTab === "tickets") {
+        const res = await adminRequest<any>("/admin/tickets");
+        setTickets(res.tickets || []);
+      } else if (activeTab === "analytics") {
+        setAnalytics(await adminRequest<any>("/admin/analytics"));
+      } else if (activeTab === "audit") {
+        const res = await adminRequest<any>("/admin/audit-logs");
+        setAuditLogs(res.audit_logs || []);
+      } else if (activeTab === "matching") {
+        const res = await adminRequest<any>("/admin/matching-weights");
+        if (res.weights) setMatchingWeights(res.weights);
+      } else if (activeTab === "settings") {
+        const res = await adminRequest<any>("/admin/settings");
+        setSettings(res.settings || []);
+      }
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
+  useEffect(() => {
+    loadTab(tab);
+  }, [tab]);
+
+  const userAction = async (uid: number, action: string) => {
+    setFeedback("");
+    setError("");
+    try {
+      const res = await adminRequest<any>(`/admin/users/${uid}/action`, {
+        method: "POST",
+        body: JSON.stringify({ action, reason: `Admin Console: ${action}` }),
+      });
+      if (action === "delete" && res.deletion_summary) {
+        setFeedback(
+          `User #${uid} deleted. ${res.deletion_summary.deleted_groups_count} hosted group(s) permanently deleted and ₹${res.deletion_summary.forfeited_wallet_inr.toFixed(2)} non-refundable balance forfeited.`
+        );
+      } else {
+        setFeedback(`User #${uid} updated (${action}).`);
+      }
+      loadTab("users");
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
+  const approveDeletionTicket = async (ticketId: number) => {
+    setFeedback("");
+    setError("");
+    try {
+      const res = await adminRequest<any>(`/admin/tickets/${ticketId}/respond`, {
+        method: "POST",
+        body: JSON.stringify({
+          status: "resolved",
+          execute_deletion: true,
+          admin_response:
+            "Account deletion executed per accepted Terms & Conditions (hosted groups deleted; account funds non-refundable).",
+        }),
+      });
+      const sum = res.deletion_summary;
+      setFeedback(
+        sum
+          ? `Deletion completed: ${sum.deleted_groups_count} group(s) deleted & ₹${sum.forfeited_wallet_inr.toFixed(2)} forfeited (no refund).`
+          : `Deletion ticket #${ticketId} resolved.`
+      );
+      loadTab("tickets");
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
+  const decideVerif = async (uid: number, status: string) => {
+    try {
+      await adminRequest(`/admin/verifications/${uid}/decide`, {
+        method: "POST",
+        body: JSON.stringify({ status, notes: `Admin review: ${status}` }),
+      });
+      setFeedback(`Verification for user #${uid} set to ${status}.`);
+      loadTab("verifications");
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
+  const deletePlan = async (planId: number) => {
+    try {
+      await adminRequest(`/admin/plans/${planId}`, { method: "DELETE" });
+      setFeedback(`Group #${planId} permanently deleted.`);
+      loadTab("plans");
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
+  const retryReward = async (ledgerId: number) => {
+    try {
+      await adminRequest(`/admin/rewards/${ledgerId}/retry`, { method: "POST" });
+      setFeedback(`Reward ledger #${ledgerId} retried & reconciled.`);
+      loadTab("rewards");
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
+  const updateVenuePartner = async (venueId: number, partnerStatus: string, commissionRate: number) => {
+    try {
+      await adminRequest(`/admin/venues/${venueId}/partner-config`, {
+        method: "PUT",
+        body: JSON.stringify({ partner_status: partnerStatus, commission_rate_pct: commissionRate }),
+      });
+      setFeedback(`Venue #${venueId} partner terms updated.`);
+      loadTab("venues");
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
+  const settleVisit = async (visitId: number) => {
+    try {
+      await adminRequest(`/admin/visits/${visitId}/settle`, { method: "POST" });
+      setFeedback(`Commission visit #${visitId} marked settled.`);
+      loadTab("venues");
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
+  const resolveReport = async (reportId: number, status: string, suspendUser = false) => {
+    try {
+      await adminRequest(`/admin/reports/${reportId}/resolve`, {
+        method: "POST",
+        body: JSON.stringify({
+          status,
+          suspend_target_user: suspendUser,
+          resolution_notes: `Resolved: ${status}`,
+        }),
+      });
+      setFeedback(`Report #${reportId} updated.`);
+      loadTab("reports");
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
+  const submitTicketResponse = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!ticketPrompt) return;
+    try {
+      await adminRequest(`/admin/tickets/${ticketPrompt.id}/respond`, {
+        method: "POST",
+        body: JSON.stringify({ status: "resolved", admin_response: ticketNote }),
+      });
+      setFeedback(`Ticket #${ticketPrompt.id} resolved.`);
+      setTicketPrompt(null);
+      setTicketNote("");
+      loadTab("tickets");
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
+  const saveMatchingWeights = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setFeedback("");
+    try {
+      const res = await adminRequest<any>("/admin/matching-weights", {
+        method: "PUT",
+        body: JSON.stringify(matchingWeights),
+      });
+      setMatchingWeights(res.weights);
+      setFeedback("AI matching weights saved.");
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
+  const TABS: [AdminTab, string, React.FC<{ className?: string }>][] = [
+    ["overview", "Overview", ShieldCheck],
+    ["users", "Users & Deletions", Users],
+    ["verifications", "KYC Verifications", FileText],
+    ["payments", "Payments", CreditCard],
+    ["plans", "Plans & Groups", Calendar],
+    ["chat_mod", "Chat Moderation", MessageSquare],
+    ["rewards", "Rewards", Award],
+    ["venues", "Venues & Partners", Building2],
+    ["reports", "Reports", Flag],
+    ["tickets", "Support & Deletions", LifeBuoy],
+    ["analytics", "BI Analytics", BarChart3],
+    ["matching", "Matching Weights", Sliders],
+    ["audit", "Audit Logs", FileText],
+    ["settings", "Policy Settings", Settings],
+  ];
+
+  const deletionRequestsCount = users.filter((u) => u.account_status === "deletion_requested").length;
+
+  return (
+    <div className="min-h-screen bg-[#09090D] text-white">
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#09090D]/90 px-4 py-3 backdrop-blur-xl sm:px-6">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-base font-extrabold tracking-tight text-white">
+                NIGHT GO ADMIN WEBSITE
+              </span>
+              <Badge variant="violet">Standalone Governance Console</Badge>
+            </div>
+            <div className="text-[11px] text-[#A6A3AF]">
+              Signed in as {admin?.username || admin?.email} · API: {getApiBase()}
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button onClick={() => loadTab(tab)} className="nc-btn-secondary">
+              <RefreshCw className="h-3.5 w-3.5" /> Refresh
+            </button>
+            <button onClick={logoutAdmin} className="nc-btn-secondary border-rose-500/40 text-rose-300">
+              <LogOut className="h-3.5 w-3.5" /> Sign Out
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
+        <div className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto border-b border-slate-800 pb-3 sm:flex-wrap">
+          {TABS.map(([key, label, Icon]) => (
+            <button
+              key={key}
+              onClick={() => setTab(key)}
+              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                tab === key
+                  ? "border border-violet-500/45 bg-violet-600/25 text-white"
+                  : "text-slate-400 hover:bg-slate-900 hover:text-white"
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5" />
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {feedback && (
+          <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-200">
+            {feedback}
+          </div>
+        )}
+        {error && (
+          <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-200">
+            {error}
+          </div>
+        )}
+
+        {tab === "overview" && overview && (
+          <div className="space-y-4">
+            {readiness && (
+              <div className="nc-card flex flex-wrap items-center justify-between gap-3 p-4 text-xs">
+                <span className="font-bold text-white">Environment Readiness:</span>
+                <div className="flex flex-wrap gap-2">
+                  <Badge variant={readiness.database === "tidb" || readiness.database === "postgresql" ? "success" : "warning"}>
+                    DB: {readiness.database}
+                  </Badge>
+                  <Badge variant={readiness.email_otp === "smtp_live" ? "success" : "warning"}>
+                    Email: {readiness.email_otp}
+                  </Badge>
+                  <Badge variant={readiness.payments === "razorpay_configured" ? "success" : "warning"}>
+                    Payments: {readiness.payments}
+                  </Badge>
+                </div>
+              </div>
+            )}
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                ["Total Registrations", overview.total_registrations],
+                ["Paid Registrations (₹99)", overview.paid_registrations],
+                ["Approved / Pending / Rejected KYC", `${overview.approved_accounts} / ${overview.pending_verifications} / ${overview.rejected_verifications}`],
+                ["Active Groups (Near 10)", `${overview.active_groups} (${overview.groups_approaching_ten} near 10)`],
+                ["Completed Milestones", overview.completed_milestones],
+                ["Total Rewards Credited", `₹${overview.total_rewards_credited_inr.toFixed(2)}`],
+                ["Outstanding Liabilities", `₹${overview.reward_liabilities_inr.toFixed(2)}`],
+                ["Verified Venue Partners", overview.venue_partners],
+                ["Attributed Visits", overview.attributed_visits],
+                ["Registration Gross Revenue", `₹${overview.registration_revenue_inr.toFixed(2)}`],
+                ["Venue Commission", `₹${overview.venue_commission_inr.toFixed(2)}`],
+                ["Open Reports / Tickets", `${overview.open_reports} reports · ${overview.open_tickets} tickets`],
+              ].map(([label, val]) => (
+                <div key={String(label)} className="nc-card p-5">
+                  <div className="text-xs text-slate-400">{label}</div>
+                  <div className="mt-2 text-2xl font-extrabold text-white">{val}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {tab === "users" && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex gap-2">
+                <input
+                  value={userSearch}
+                  onChange={(e) => setUserSearch(e.target.value)}
+                  placeholder="Search name, email, or phone..."
+                  className="nc-input max-w-sm"
+                />
+                <button onClick={() => loadTab("users")} className="nc-btn-secondary">
+                  Search
+                </button>
+              </div>
+              {deletionRequestsCount > 0 && (
+                <Badge variant="danger">{deletionRequestsCount} Deletion Request(s) Pending</Badge>
+              )}
+            </div>
+            <div className="nc-card overflow-x-auto">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead className="border-b border-white/10 bg-[#080C1A] text-slate-400">
+                  <tr>
+                    <th className="whitespace-nowrap px-4 py-3 font-semibold">Member</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-semibold">Role</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-semibold">KYC / Payment</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-semibold">Status</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-semibold">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {users.map((u) => (
+                    <tr key={u.id} className="hover:bg-white/[0.02]">
+                      <td className="whitespace-nowrap px-4 py-3 align-middle">
+                        <div className="font-bold text-white">{u.full_name}</div>
+                        <div className="text-slate-400">{u.email} · {u.phone}</div>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 align-middle capitalize">{u.role}</td>
+                      <td className="whitespace-nowrap px-4 py-3 align-middle">
+                        {u.verification_status} / {u.payment_status}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 align-middle">
+                        <Badge variant={u.account_status === "active" ? "verified" : "danger"}>
+                          {u.account_status}
+                        </Badge>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 align-middle">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {u.account_status === "active" ? (
+                            <button onClick={() => userAction(u.id, "suspend")} className="nc-btn-secondary py-1 text-[11px] text-amber-300">
+                              Suspend
+                            </button>
+                          ) : u.account_status !== "deleted" ? (
+                            <button onClick={() => userAction(u.id, "activate")} className="nc-btn-secondary py-1 text-[11px] text-emerald-300">
+                              Activate
+                            </button>
+                          ) : null}
+                          <button onClick={() => userAction(u.id, "flag")} className="nc-btn-secondary py-1 text-[11px]">
+                            Flag
+                          </button>
+                          {u.role !== "admin" && u.account_status !== "deleted" && (
+                            <button
+                              onClick={() => userAction(u.id, "delete")}
+                              className="inline-flex items-center gap-1 rounded-xl border border-rose-500/40 bg-rose-500/15 px-2.5 py-1 text-[11px] font-semibold text-rose-200 hover:bg-rose-500/30"
+                            >
+                              <Trash2 className="h-3 w-3" /> Delete Account &amp; Groups
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {tab === "verifications" && (
+          <div className="nc-card overflow-x-auto">
+            <table className="w-full border-collapse text-left text-xs">
+              <thead className="border-b border-white/10 bg-[#080C1A] text-slate-400">
+                <tr>
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">User</th>
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">ID Document &amp; Age</th>
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Face Photo</th>
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Status &amp; Email</th>
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Decision</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {verifs.map((v) => (
+                  <tr key={v.id} className="hover:bg-white/[0.02]">
+                    <td className="whitespace-nowrap px-4 py-3 align-middle">
+                      <div className="font-bold text-white">{v.user_name}</div>
+                      <div className="text-slate-400">{v.user_email}</div>
+                      {v.submitted_dob && (
+                        <div className="text-[11px] text-slate-400">
+                          DOB: {v.submitted_dob} ({v.age_verified_18_plus ? "18+" : "<18"})
+                        </div>
+                      )}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 align-middle">
+                      <div className="font-mono text-slate-200">
+                        {v.document_type || "—"} ({v.id_last_four_masked || "—"})
+                      </div>
+                      {v.has_document ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            downloadAdminFile(
+                              `/admin/verifications/${v.user_id}/document`,
+                              v.document_filename || `kyc_${v.user_id}`
+                            )
+                          }
+                          className="mt-1 inline-flex items-center gap-1 rounded-lg border border-violet-400/30 bg-violet-500/10 px-2.5 py-1 text-[11px] font-semibold text-violet-200"
+                        >
+                          <Download className="h-3 w-3" /> {v.document_filename || "Download Doc"}
+                        </button>
+                      ) : (
+                        <span className="text-[11px] text-slate-500">No document uploaded</span>
+                      )}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 align-middle">
+                      {v.face_photo_data ? (
+                        <a href={v.face_photo_data} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2">
+                          <img src={v.face_photo_data} alt={v.user_name} className="h-12 w-12 rounded-xl border border-white/15 object-cover" />
+                          <span className="text-[11px] text-emerald-300 underline">View Selfie</span>
+                        </a>
+                      ) : (
+                        <span className="text-[11px] text-slate-400">No selfie</span>
+                      )}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 align-middle space-y-1">
+                      <div>
+                        <Badge variant={v.status === "approved" ? "verified" : v.status === "rejected" ? "danger" : "pending"}>
+                          {v.status}
+                        </Badge>
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        {v.team_email_sent ? `Emailed ${v.team_email_recipient}` : "Stored in DB"}
+                      </div>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 align-middle">
+                      <div className="flex items-center gap-1.5">
+                        <button onClick={() => decideVerif(v.user_id, "approved")} className="nc-btn-primary py-1 text-[11px]">
+                          Approve (Unlock Account)
+                        </button>
+                        <button onClick={() => decideVerif(v.user_id, "manual_review")} className="nc-btn-secondary py-1 text-[11px]">
+                          Manual Review
+                        </button>
+                        <button onClick={() => decideVerif(v.user_id, "rejected")} className="nc-btn-secondary py-1 text-[11px] text-rose-300">
+                          Reject
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {tab === "payments" && (
+          <div className="nc-card overflow-x-auto">
+            <table className="w-full border-collapse text-left text-xs">
+              <thead className="border-b border-white/10 bg-[#080C1A] text-slate-400">
+                <tr>
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Order ID</th>
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">User</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right font-semibold">Amount</th>
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Status</th>
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Mode</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {payments.map((p) => (
+                  <tr key={p.id}>
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-violet-300">{p.provider_order_id}</td>
+                    <td className="whitespace-nowrap px-4 py-3">{p.user_name} ({p.user_email})</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right font-bold">₹{p.amount_inr.toFixed(2)}</td>
+                    <td className="whitespace-nowrap px-4 py-3"><Badge variant={p.status === "paid" ? "verified" : "pending"}>{p.status}</Badge></td>
+                    <td className="whitespace-nowrap px-4 py-3">{p.is_sandbox ? "Sandbox" : "Live"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {tab === "plans" && (
+          <div className="nc-card overflow-x-auto">
+            <table className="w-full border-collapse text-left text-xs">
+              <thead className="border-b border-white/10 bg-[#080C1A] text-slate-400">
+                <tr>
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Plan</th>
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Host</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right font-semibold">Members</th>
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Milestone</th>
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Status</th>
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {plans.map((p) => (
+                  <tr key={p.id}>
+                    <td className="px-4 py-3 font-bold text-white">{p.title}</td>
+                    <td className="whitespace-nowrap px-4 py-3">{p.host?.full_name}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{p.current_member_count} / {p.desired_capacity}</td>
+                    <td className="whitespace-nowrap px-4 py-3">{p.milestone_achieved ? "Achieved (₹29.70)" : "Open"}</td>
+                    <td className="whitespace-nowrap px-4 py-3"><Badge variant="violet">{p.status}</Badge></td>
+                    <td className="whitespace-nowrap px-4 py-3">
+                      <button onClick={() => deletePlan(p.id)} className="nc-btn-secondary py-1 text-[11px] text-rose-300">
+                        <Trash2 className="h-3 w-3" /> Delete Group
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {tab === "chat_mod" && (
+          <div className="nc-card overflow-x-auto">
+            <table className="w-full border-collapse text-left text-xs">
+              <thead className="border-b border-white/10 bg-[#080C1A] text-slate-400">
+                <tr>
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Group</th>
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Sender</th>
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Message</th>
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {messages.map((m) => (
+                  <tr key={m.id}>
+                    <td className="whitespace-nowrap px-4 py-3 text-slate-300">{m.plan_title}</td>
+                    <td className="whitespace-nowrap px-4 py-3">{m.sender?.full_name || "System"}</td>
+                    <td className="px-4 py-3 text-slate-200">{m.content}</td>
+                    <td className="whitespace-nowrap px-4 py-3">
+                      {m.message_type === "user" && (
+                        <button
+                          onClick={async () => {
+                            await adminRequest(`/admin/messages/${m.id}`, { method: "DELETE" });
+                            loadTab("chat_mod");
+                          }}
+                          className="nc-btn-secondary py-1 text-[11px] text-rose-300"
+                        >
+                          Redact
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {tab === "rewards" && (
+          <div className="nc-card overflow-x-auto">
+            <table className="w-full border-collapse text-left text-xs">
+              <thead className="border-b border-white/10 bg-[#080C1A] text-slate-400">
+                <tr>
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Ledger UID</th>
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Member</th>
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Type</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right font-semibold">Amount</th>
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Status</th>
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {rewards.ledger?.map((e: any) => (
+                  <tr key={e.id}>
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-violet-300">{e.ledger_uid}</td>
+                    <td className="whitespace-nowrap px-4 py-3">{e.user_name}</td>
+                    <td className="whitespace-nowrap px-4 py-3">{e.transaction_type}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right font-bold">₹{e.amount_inr.toFixed(2)}</td>
+                    <td className="whitespace-nowrap px-4 py-3"><Badge variant={e.status === "credited" ? "verified" : e.status === "failed" ? "danger" : "pending"}>{e.status}</Badge></td>
+                    <td className="whitespace-nowrap px-4 py-3">
+                      {e.status === "failed" && (
+                        <button onClick={() => retryReward(e.id)} className="nc-btn-primary py-1 text-[11px]">
+                          Retry Credit
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {tab === "venues" && (
+          <div className="space-y-6">
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setError("");
+                setFeedback("");
+                try {
+                  await adminRequest("/admin/venues", { method: "POST", body: JSON.stringify(newVenue) });
+                  setFeedback(`Venue "${newVenue.name}" added.`);
+                  setNewVenue({
+                    name: "",
+                    area: "",
+                    address: "",
+                    description: "",
+                    category: "Nightclubs",
+                    price_band: "₹2,500 for two",
+                    partner_status: "verified_partner",
+                    commission_rate_pct: 12,
+                    hours_verified: false,
+                    is_late_night: false,
+                  });
+                  loadTab("venues");
+                } catch (err: any) {
+                  setError(err.message);
+                }
+              }}
+              className="nc-card space-y-3 p-5"
+            >
+              <div className="text-sm font-bold text-white">Add Verified Venue / Directory Listing</div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <input required value={newVenue.name} onChange={(e) => setNewVenue({ ...newVenue, name: e.target.value })} placeholder="Venue Name" className="nc-input text-xs" />
+                <input required value={newVenue.area} onChange={(e) => setNewVenue({ ...newVenue, area: e.target.value })} placeholder="Area (e.g., Hauz Khas)" className="nc-input text-xs" />
+                <input value={newVenue.address} onChange={(e) => setNewVenue({ ...newVenue, address: e.target.value })} placeholder="Full Address" className="nc-input text-xs" />
+                <input value={newVenue.description} onChange={(e) => setNewVenue({ ...newVenue, description: e.target.value })} placeholder="Short Description" className="nc-input text-xs" />
+                <select value={newVenue.category} onChange={(e) => setNewVenue({ ...newVenue, category: e.target.value })} className="nc-input text-xs">
+                  <option value="Nightclubs">Nightclubs</option>
+                  <option value="Pubs">Pubs</option>
+                  <option value="Lounges">Lounges</option>
+                  <option value="Rooftop restaurants">Rooftop restaurants</option>
+                  <option value="Live music venues">Live music venues</option>
+                  <option value="Party venues">Party venues</option>
+                </select>
+                <input value={newVenue.price_band} onChange={(e) => setNewVenue({ ...newVenue, price_band: e.target.value })} placeholder="Price Band" className="nc-input text-xs" />
+                <select value={newVenue.partner_status} onChange={(e) => setNewVenue({ ...newVenue, partner_status: e.target.value })} className="nc-input text-xs">
+                  <option value="verified_partner">Verified Partner</option>
+                  <option value="general_info">General Info Listing</option>
+                </select>
+                <button type="submit" className="nc-btn-primary text-xs">Add Venue</button>
+              </div>
+            </form>
+
+            <div className="nc-card overflow-x-auto">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead className="border-b border-white/10 bg-[#080C1A] text-slate-400">
+                  <tr>
+                    <th className="whitespace-nowrap px-4 py-3 font-semibold">Venue</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-semibold">Status</th>
+                    <th className="whitespace-nowrap px-4 py-3 text-right font-semibold">Commission %</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-semibold">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {venuesData.venues?.map((v: any) => (
+                    <tr key={v.id}>
+                      <td className="whitespace-nowrap px-4 py-3 font-bold text-white">{v.name} ({v.area})</td>
+                      <td className="whitespace-nowrap px-4 py-3"><Badge variant={v.partner_status === "verified_partner" ? "partner" : "neutral"}>{v.partner_status}</Badge></td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right">{v.agreement?.commission_rate_pct ?? "N/A"}%</td>
+                      <td className="whitespace-nowrap px-4 py-3">
+                        <div className="flex gap-1.5">
+                          <button onClick={() => updateVenuePartner(v.id, "verified_partner", 12)} className="nc-btn-primary py-1 text-[11px]">Approve 12%</button>
+                          <button onClick={() => updateVenuePartner(v.id, "verified_partner", 15)} className="nc-btn-secondary py-1 text-[11px]">Set 15%</button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="nc-card overflow-x-auto">
+              <div className="border-b border-white/10 px-4 py-3 text-sm font-bold text-white">Attributed Bills &amp; Commission Settlements</div>
+              <table className="w-full border-collapse text-left text-xs">
+                <thead className="border-b border-white/10 bg-[#080C1A] text-slate-400">
+                  <tr>
+                    <th className="whitespace-nowrap px-4 py-3 font-semibold">Code</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-semibold">Venue</th>
+                    <th className="whitespace-nowrap px-4 py-3 text-right font-semibold">Bill</th>
+                    <th className="whitespace-nowrap px-4 py-3 text-right font-semibold">Commission</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-semibold">Settlement</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-semibold">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {venuesData.visits?.map((b: any) => (
+                    <tr key={b.id}>
+                      <td className="whitespace-nowrap px-4 py-3 font-mono text-cyan-300">{b.redemption_code}</td>
+                      <td className="whitespace-nowrap px-4 py-3">{b.venue_name}</td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right">₹{b.eligible_bill_inr.toLocaleString()}</td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right font-bold text-emerald-300">₹{b.commission_amount_inr.toLocaleString()}</td>
+                      <td className="whitespace-nowrap px-4 py-3 capitalize">{b.settlement_status}</td>
+                      <td className="whitespace-nowrap px-4 py-3">
+                        {b.status === "completed" && b.settlement_status === "pending" && (
+                          <button onClick={() => settleVisit(b.id)} className="nc-btn-primary py-1 text-[11px]">Mark Settled</button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {tab === "reports" && (
+          <div className="space-y-3">
+            {reports.map((r) => (
+              <div key={r.id} className="nc-card flex flex-wrap items-center justify-between gap-4 p-4 text-xs">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-white">[{r.target_type.toUpperCase()}] {r.reason}</span>
+                    <Badge variant={r.status === "open" ? "danger" : "verified"}>{r.status}</Badge>
+                  </div>
+                  <div className="mt-1 text-slate-400">Reporter: {r.reporter_name} · Target: {r.target_user_name || `#${r.target_id}`}</div>
+                </div>
+                <div className="flex gap-2">
+                  <button onClick={() => resolveReport(r.id, "resolved_action_taken", true)} className="nc-btn-secondary py-1.5 text-xs text-rose-300">
+                    Suspend Target User
+                  </button>
+                  <button onClick={() => resolveReport(r.id, "dismissed", false)} className="nc-btn-secondary py-1.5 text-xs">
+                    Dismiss
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {tab === "tickets" && (
+          <div className="space-y-3">
+            {tickets.map((t) => (
+              <div key={t.id} className="nc-card flex flex-wrap items-center justify-between gap-4 p-4 text-xs">
+                <div className="max-w-2xl space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-violet-300">{t.ticket_uid}</span>
+                    <Badge variant={t.category === "account_deletion" ? "danger" : "neutral"}>{t.category}</Badge>
+                    <span className="font-bold text-white">{t.subject}</span>
+                    <Badge variant={t.status === "resolved" ? "verified" : "pending"}>{t.status}</Badge>
+                  </div>
+                  <p className="whitespace-pre-line text-slate-300">{t.user_name} ({t.user_email}): {t.description}</p>
+                  {t.admin_response && (
+                    <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-2 text-emerald-200">
+                      Resolution: {t.admin_response}
+                    </div>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {t.category === "account_deletion" && t.user_account_status !== "deleted" && (
+                    <button
+                      onClick={() => approveDeletionTicket(t.id)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-500"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" /> Execute Deletion (Delete Groups &amp; No Refund)
+                    </button>
+                  )}
+                  <button
+                    onClick={() => {
+                      setTicketPrompt({ id: t.id, subject: t.subject });
+                      setTicketNote("");
+                    }}
+                    className="nc-btn-secondary py-1.5 text-xs"
+                  >
+                    Respond &amp; Resolve
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {tab === "analytics" && analytics && (
+          <div className="space-y-6">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-white">10 Pilot KPIs &amp; Unit Economics</h2>
+              <button
+                onClick={() => downloadAdminFile("/admin/analytics/export", "nightgo_reward_ledger_export.csv")}
+                className="nc-btn-primary text-xs"
+              >
+                <Download className="h-4 w-4" /> Export Ledger CSV
+              </button>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+              {analytics.kpis?.map((k: any) => (
+                <div key={k.id} className="nc-card p-4">
+                  <div className="text-[11px] text-slate-400">KPI {k.id} · {k.label}</div>
+                  <div className="mt-2 text-2xl font-extrabold text-white">{k.value}</div>
+                </div>
+              ))}
+            </div>
+            <div className="nc-card p-6">
+              <div className="mb-4 text-sm font-bold text-white">Active Plans by Delhi NCR Micro-Market</div>
+              <div className="h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={analytics.area_series || []}>
+                    <XAxis dataKey="area" stroke="#94a3b8" fontSize={11} />
+                    <YAxis stroke="#94a3b8" fontSize={11} />
+                    <Tooltip contentStyle={{ backgroundColor: "#0D1224", borderColor: "#334155" }} />
+                    <Bar dataKey="plans" fill="#8B5CF6" radius={[6, 6, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+            {analytics.financial_assumptions && (
+              <div className="nc-card-elevated space-y-3 p-5 text-xs">
+                <div className="flex items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-amber-200">
+                  <AlertTriangle className="h-4 w-4 shrink-0" />
+                  <span>{analytics.financial_assumptions.disclaimer}</span>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  {analytics.financial_assumptions.parameters?.map((row: any) => (
+                    <div key={row.parameter} className="rounded-xl border border-white/10 bg-[#111017] p-3">
+                      <div className="text-slate-400">{row.parameter}</div>
+                      <div className="mt-1 text-base font-bold text-white">{row.value}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {tab === "matching" && (
+          <form onSubmit={saveMatchingWeights} className="nc-card space-y-4 p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-bold text-white">AI Matching Engine Weights</h2>
+                <p className="text-xs text-[#A6A3AF]">Total must equal 100%.</p>
+              </div>
+              <Badge variant={Object.values(matchingWeights).reduce((a, b) => a + Number(b || 0), 0) === 100 ? "success" : "danger"}>
+                Total: {Object.values(matchingWeights).reduce((a, b) => a + Number(b || 0), 0)}%
+              </Badge>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {Object.entries(matchingWeights).map(([k, val]) => (
+                <div key={k} className="rounded-xl border border-white/10 bg-[#111017] p-3.5">
+                  <label className="mb-1 block text-xs font-semibold capitalize text-white">{k.replace("_", " ")} (%)</label>
+                  <input type="number" min={0} max={100} value={val} onChange={(e) => setMatchingWeights({ ...matchingWeights, [k]: Number(e.target.value) })} className="nc-input text-xs" />
+                </div>
+              ))}
+            </div>
+            <button type="submit" className="nc-btn-primary text-xs">Save Matching Weights</button>
+          </form>
+        )}
+
+        {tab === "audit" && (
+          <div className="nc-card overflow-x-auto">
+            <table className="w-full border-collapse text-left text-xs">
+              <thead className="border-b border-white/10 bg-[#080C1A] text-slate-400">
+                <tr>
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Time</th>
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Actor</th>
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Action</th>
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Entity</th>
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Details</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {auditLogs.map((l) => (
+                  <tr key={l.id}>
+                    <td className="whitespace-nowrap px-4 py-3 text-slate-400">{new Date(l.created_at).toLocaleString()}</td>
+                    <td className="whitespace-nowrap px-4 py-3">{l.actor_name} ({l.actor_role})</td>
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-violet-300">{l.action}</td>
+                    <td className="whitespace-nowrap px-4 py-3">{l.entity_type} #{l.entity_id}</td>
+                    <td className="px-4 py-3 font-mono text-[11px] text-slate-400">{JSON.stringify(l.details)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {tab === "settings" && (
+          <div className="space-y-4">
+            {settings.map((s) => (
+              <div key={s.id} className="nc-card space-y-2 p-5 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-sm font-bold text-violet-300">{s.key}</span>
+                  {s.is_unresolved_decision && <Badge variant="pending">Pending Final Confirmation</Badge>}
+                </div>
+                <p className="text-slate-300">{s.description}</p>
+                <pre className="overflow-x-auto rounded-xl bg-[#080C1A] p-3 text-[11px] text-emerald-300">
+                  {JSON.stringify(s.value, null, 2)}
+                </pre>
+              </div>
+            ))}
+          </div>
+        )}
+      </main>
+
+      {ticketPrompt && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md" onClick={() => setTicketPrompt(null)}>
+          <form onSubmit={submitTicketResponse} onClick={(e) => e.stopPropagation()} className="nc-card-elevated w-full max-w-md space-y-4 p-6">
+            <h3 className="text-base font-bold text-white">Resolve Ticket: {ticketPrompt.subject}</h3>
+            <textarea
+              required
+              rows={3}
+              value={ticketNote}
+              onChange={(e) => setTicketNote(e.target.value)}
+              placeholder="Enter official resolution response..."
+              className="nc-input text-xs"
+            />
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setTicketPrompt(null)} className="nc-btn-secondary">Cancel</button>
+              <button type="submit" className="nc-btn-primary">Resolve Ticket</button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+};

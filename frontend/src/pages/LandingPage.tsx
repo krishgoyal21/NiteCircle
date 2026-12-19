@@ -203,13 +203,8 @@ export const LandingPage: React.FC = () => {
           </nav>
 
           <div className="flex items-center gap-2.5">
-            {user ? (
-              user.role === "admin" ? (
-                <Link to="/admin" className="nc-btn-primary h-9 px-4 py-1.5 text-xs sm:text-sm">
-                  <LayoutDashboard className="h-3.5 w-3.5" />
-                  Admin Console
-                </Link>
-              ) : user.role === "venue_partner" ? (
+            {user && user.role !== "admin" ? (
+              user.role === "venue_partner" ? (
                 <Link to="/partner" className="nc-btn-primary h-9 px-4 py-1.5 text-xs sm:text-sm">
                   <Building2 className="h-3.5 w-3.5" />
                   Partner Portal
@@ -232,13 +227,6 @@ export const LandingPage: React.FC = () => {
               )
             ) : (
               <>
-                <Link
-                  to="/admin-login"
-                  className="hidden items-center gap-1.5 rounded-lg border border-[#A855F7]/30 bg-[#A855F7]/10 px-2.5 py-1.5 text-xs font-semibold text-[#C084FC] transition hover:border-[#A855F7]/60 hover:text-white sm:inline-flex"
-                >
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  Admin Login
-                </Link>
                 <Link
                   to="/login"
                   className="px-2.5 py-1.5 text-xs font-medium text-[#A6A3AF] transition hover:text-white sm:text-sm"
@@ -852,7 +840,6 @@ export const LandingPage: React.FC = () => {
                 <Link to="/terms" className="hover:text-white">Terms &amp; Conditions</Link>
                 <Link to="/privacy" className="hover:text-white">Privacy Policy (DPDP)</Link>
                 <Link to="/register" className="hover:text-white">Create Free Account</Link>
-                <Link to="/admin-login" className="hover:text-white">Admin Panel</Link>
               </div>
             </div>
           </div>

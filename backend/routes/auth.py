@@ -913,14 +913,31 @@ def request_account_deletion():
     user = get_current_user()
     data = request.get_json(silent=True) or {}
     reason = (data.get("reason") or "Member requested account deletion").strip()
+    terms_accepted = bool(data.get("terms_accepted"))
+    groups_ack = bool(data.get("groups_deletion_acknowledged"))
+    funds_ack = bool(data.get("non_refundable_acknowledged"))
+
+    if not (terms_accepted and groups_ack and funds_ack):
+        return jsonify({
+            "error": (
+                "You must accept all Account Deletion Terms & Conditions: all your groups will be "
+                "deleted and all account funds & fees are strictly non-refundable."
+            )
+        }), 400
 
     from models import SupportTicket
     user.account_status = "deletion_requested"
+    terms_summary = (
+        f"Reason: {reason}\n"
+        "Accepted Terms & Conditions:\n"
+        "- All groups created by this user will be permanently deleted via Admin Panel.\n"
+        "- Account funds, ₹99 fees, and wallet credits are strictly non-refundable."
+    )
     ticket = SupportTicket(
         user_id=user.id,
         category="account_deletion",
-        subject="Account Deletion Request",
-        description=reason,
+        subject="Account Deletion Request (Terms Accepted · Delete Groups & No Refund)",
+        description=terms_summary,
         status="open",
     )
     db.session.add(ticket)
@@ -930,11 +947,19 @@ def request_account_deletion():
         entity_id=user.id,
         actor_id=user.id,
         actor_role=user.role,
-        details={"reason": reason},
+        details={
+            "reason": reason,
+            "terms_accepted": True,
+            "groups_deletion_acknowledged": True,
+            "non_refundable_acknowledged": True,
+        },
     )
     db.session.commit()
     return jsonify({
-        "message": "Account deletion request submitted for compliance review.",
+        "message": (
+            "Account deletion request submitted to the Admin Panel. Upon admin processing, all your "
+            "groups will be deleted and account funds will not be refunded."
+        ),
         "user": user.to_self_dict(),
         "ticket": ticket.to_dict(),
     })
