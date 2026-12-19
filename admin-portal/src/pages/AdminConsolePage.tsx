@@ -612,80 +612,83 @@ export const AdminConsolePage: React.FC = () => {
                 <Badge variant="danger">{deletionRequestsCount} Deletion Request(s) Pending</Badge>
               )}
             </div>
-            <div className="nc-card overflow-x-auto">
-              <table className="w-full border-collapse text-left text-xs">
-                <thead className="border-b border-white/[0.07] bg-[#0a0910] text-[11px] uppercase tracking-[0.08em] text-slate-400">
-                  <tr>
-                    <th className="px-5 py-3.5 font-semibold">Member</th>
-                    <th className="px-5 py-3.5 font-semibold">Role</th>
-                    <th className="px-5 py-3.5 font-semibold">KYC &amp; Pass</th>
-                    <th className="px-5 py-3.5 font-semibold">Status</th>
-                    <th className="px-5 py-3.5 text-right font-semibold">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/[0.05]">
-                  {users.map((u) => (
-                    <tr key={u.id} className="transition-colors hover:bg-white/[0.025]">
-                      <td className="px-5 py-3.5 align-middle">
-                        <div className="font-semibold text-white">{u.full_name}</div>
-                        <div className="mt-0.5 text-[11px] text-slate-400">
-                          {u.email} · {u.phone}
-                        </div>
-                      </td>
-                      <td className="px-5 py-3.5 align-middle capitalize text-slate-300">{u.role}</td>
-                      <td className="px-5 py-3.5 align-middle text-slate-300">
-                        <span className="capitalize">{u.verification_status}</span>
-                        <span className="mx-1.5 text-slate-600">·</span>
-                        <span className="capitalize">{u.payment_status}</span>
-                      </td>
-                      <td className="px-5 py-3.5 align-middle">
-                        <Badge variant={u.account_status === "active" ? "verified" : "danger"}>
-                          {u.account_status}
-                        </Badge>
-                      </td>
-                      <td className="px-5 py-3.5 align-middle">
-                        <div className="flex flex-wrap justify-end gap-1.5">
-                          {u.account_status === "active" ? (
-                            <button
-                              type="button"
-                              onClick={() => userAction(u.id, "suspend")}
-                              className="nc-btn-secondary min-h-[30px] px-2.5 py-1 text-[11px] text-amber-300"
-                            >
-                              Suspend
-                            </button>
-                          ) : u.account_status !== "deleted" ? (
-                            <button
-                              type="button"
-                              onClick={() => userAction(u.id, "activate")}
-                              className="nc-btn-secondary min-h-[30px] px-2.5 py-1 text-[11px] text-emerald-300"
-                            >
-                              Activate
-                            </button>
-                          ) : null}
-                          <button
-                            type="button"
-                            onClick={() => userAction(u.id, "flag")}
-                            className="nc-btn-secondary min-h-[30px] px-2.5 py-1 text-[11px]"
-                          >
-                            Flag
-                          </button>
-                          {u.role !== "admin" && u.account_status !== "deleted" && (
-                            <button
-                              type="button"
-                              onClick={() => userAction(u.id, "delete")}
-                              title="Delete account and all created groups"
-                              className="inline-flex min-h-[30px] items-center gap-1 rounded-xl border border-rose-500/35 bg-rose-500/10 px-2.5 py-1 text-[11px] font-semibold text-rose-200 transition hover:bg-rose-500/25"
-                            >
-                              <Trash2 className="h-3 w-3" /> Delete
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            {users.length === 0 ? (
+              <div className="nc-card p-10 text-center text-sm text-slate-400">
+                No member accounts match your search query.
+              </div>
+            ) : (
+              <div className="nc-card divide-y divide-white/[0.06] overflow-hidden">
+                <div className="hidden grid-cols-12 gap-4 bg-[#0a0910] px-6 py-3.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400 lg:grid">
+                  <div className="col-span-4">Member</div>
+                  <div className="col-span-2">Role &amp; Pass</div>
+                  <div className="col-span-2">Account Status</div>
+                  <div className="col-span-4 text-right">Governance Actions</div>
+                </div>
+                {users.map((u) => (
+                  <div
+                    key={u.id}
+                    className="grid grid-cols-1 items-center gap-4 px-5 py-4 transition-colors hover:bg-white/[0.02] sm:px-6 lg:grid-cols-12"
+                  >
+                    <div className="min-w-0 lg:col-span-4">
+                      <div className="truncate text-sm font-semibold text-white">{u.full_name}</div>
+                      <div className="mt-0.5 truncate text-xs text-slate-400">
+                        {u.email} · {u.phone}
+                      </div>
+                    </div>
+
+                    <div className="text-xs text-slate-300 lg:col-span-2">
+                      <div className="font-medium capitalize text-white">{u.role}</div>
+                      <div className="mt-0.5 text-[11px] capitalize text-slate-400">
+                        {u.verification_status} · {u.payment_status}
+                      </div>
+                    </div>
+
+                    <div className="lg:col-span-2">
+                      <Badge variant={u.account_status === "active" ? "verified" : "danger"}>
+                        {u.account_status}
+                      </Badge>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 lg:col-span-4 lg:justify-end">
+                      {u.account_status === "active" ? (
+                        <button
+                          type="button"
+                          onClick={() => userAction(u.id, "suspend")}
+                          className="nc-btn-secondary min-h-[30px] px-3 py-1 text-[11px] text-amber-300"
+                        >
+                          Suspend
+                        </button>
+                      ) : u.account_status !== "deleted" ? (
+                        <button
+                          type="button"
+                          onClick={() => userAction(u.id, "activate")}
+                          className="nc-btn-secondary min-h-[30px] px-3 py-1 text-[11px] text-emerald-300"
+                        >
+                          Activate
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => userAction(u.id, "flag")}
+                        className="nc-btn-secondary min-h-[30px] px-3 py-1 text-[11px]"
+                      >
+                        Flag
+                      </button>
+                      {u.role !== "admin" && u.account_status !== "deleted" && (
+                        <button
+                          type="button"
+                          onClick={() => userAction(u.id, "delete")}
+                          title="Delete account and all created groups"
+                          className="inline-flex min-h-[30px] items-center gap-1 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 py-1 text-[11px] font-semibold text-rose-200 transition hover:bg-rose-500/25"
+                        >
+                          <Trash2 className="h-3 w-3" /> Delete
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
@@ -823,135 +826,206 @@ export const AdminConsolePage: React.FC = () => {
         )}
 
         {tab === "payments" && (
-          <div className="nc-card overflow-x-auto">
-            <table className="w-full border-collapse text-left text-xs">
-              <thead className="border-b border-white/[0.07] bg-[#0a0910] text-[11px] uppercase tracking-[0.08em] text-slate-400">
-                <tr>
-                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Order ID</th>
-                  <th className="whitespace-nowrap px-4 py-3 font-semibold">User</th>
-                  <th className="whitespace-nowrap px-4 py-3 text-right font-semibold">Amount</th>
-                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Status</th>
-                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Mode</th>
-                </tr>
-              </thead>
-                <tbody className="divide-y divide-white/[0.05]">
-                  {payments.map((p) => (
-                    <tr key={p.id} className="transition-colors hover:bg-white/[0.025]">
-                      <td className="px-5 py-3.5 align-middle font-mono text-violet-300">{p.provider_order_id}</td>
-                      <td className="px-5 py-3.5 align-middle text-slate-200">{p.user_name} <span className="text-slate-400">({p.user_email})</span></td>
-                      <td className="px-5 py-3.5 align-middle text-right font-semibold tabular-nums text-white">₹{p.amount_inr.toFixed(2)}</td>
-                      <td className="px-5 py-3.5 align-middle"><Badge variant={p.status === "paid" ? "verified" : "pending"}>{p.status}</Badge></td>
-                      <td className="px-5 py-3.5 align-middle text-slate-300">{p.is_sandbox ? "Sandbox" : "Live"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-            </table>
+          <div className="space-y-4">
+            {payments.length === 0 ? (
+              <div className="nc-card p-10 text-center text-sm text-slate-400">
+                No payment transactions recorded yet.
+              </div>
+            ) : (
+              <div className="nc-card divide-y divide-white/[0.06] overflow-hidden">
+                <div className="hidden grid-cols-12 gap-4 bg-[#0a0910] px-6 py-3.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400 lg:grid">
+                  <div className="col-span-3">Order Reference</div>
+                  <div className="col-span-4">Member</div>
+                  <div className="col-span-2 text-right">Amount</div>
+                  <div className="col-span-3 text-right">Status &amp; Environment</div>
+                </div>
+                {payments.map((p) => (
+                  <div
+                    key={p.id}
+                    className="grid grid-cols-1 items-center gap-3 px-5 py-4 transition-colors hover:bg-white/[0.02] sm:px-6 lg:grid-cols-12"
+                  >
+                    <div className="min-w-0 truncate font-mono text-xs text-[#C084FC] lg:col-span-3">
+                      {p.provider_order_id}
+                    </div>
+                    <div className="min-w-0 lg:col-span-4">
+                      <div className="truncate text-sm font-semibold text-white">{p.user_name}</div>
+                      <div className="truncate text-xs text-slate-400">{p.user_email}</div>
+                    </div>
+                    <div className="text-sm font-bold text-white tabular-nums lg:col-span-2 lg:text-right">
+                      ₹{p.amount_inr.toFixed(2)}
+                    </div>
+                    <div className="flex items-center gap-2 lg:col-span-3 lg:justify-end">
+                      <Badge variant={p.status === "paid" ? "verified" : "pending"}>{p.status}</Badge>
+                      <span className="rounded-md bg-white/[0.04] px-2 py-0.5 text-[11px] text-slate-300">
+                        {p.is_sandbox ? "Sandbox" : "Live"}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
         {tab === "plans" && (
-          <div className="nc-card overflow-x-auto">
-            <table className="w-full border-collapse text-left text-xs">
-              <thead className="border-b border-white/[0.07] bg-[#0a0910] text-[11px] uppercase tracking-[0.08em] text-slate-400">
-                <tr>
-                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Plan</th>
-                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Host</th>
-                  <th className="whitespace-nowrap px-4 py-3 text-right font-semibold">Members</th>
-                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Milestone</th>
-                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Status</th>
-                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/[0.05]">
+          <div className="space-y-4">
+            {plans.length === 0 ? (
+              <div className="nc-card p-10 text-center text-sm text-slate-400">
+                No plans or groups created yet.
+              </div>
+            ) : (
+              <div className="nc-card divide-y divide-white/[0.06] overflow-hidden">
+                <div className="hidden grid-cols-12 gap-4 bg-[#0a0910] px-6 py-3.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400 lg:grid">
+                  <div className="col-span-4">Group Plan &amp; Host</div>
+                  <div className="col-span-2 text-right">Members</div>
+                  <div className="col-span-3">Milestone (10 Members)</div>
+                  <div className="col-span-3 text-right">Status &amp; Moderation</div>
+                </div>
                 {plans.map((p) => (
-                  <tr key={p.id} className="transition-colors hover:bg-white/[0.025]">
-                    <td className="px-5 py-3.5 align-middle font-semibold text-white">{p.title}</td>
-                    <td className="px-5 py-3.5 align-middle text-slate-300">{p.host?.full_name}</td>
-                    <td className="px-5 py-3.5 align-middle text-right tabular-nums text-slate-200">{p.current_member_count} / {p.desired_capacity}</td>
-                    <td className="px-5 py-3.5 align-middle text-slate-300">{p.milestone_achieved ? "Achieved (₹29.70)" : "Open"}</td>
-                    <td className="px-5 py-3.5 align-middle"><Badge variant="violet">{p.status}</Badge></td>
-                    <td className="px-5 py-3.5 align-middle">
-                      <button type="button" onClick={() => deletePlan(p.id)} className="nc-btn-secondary min-h-[30px] px-2.5 py-1 text-[11px] text-rose-300">
-                        <Trash2 className="h-3 w-3" /> Delete Group
+                  <div
+                    key={p.id}
+                    className="grid grid-cols-1 items-center gap-3 px-5 py-4 transition-colors hover:bg-white/[0.02] sm:px-6 lg:grid-cols-12"
+                  >
+                    <div className="min-w-0 lg:col-span-4">
+                      <div className="truncate text-sm font-semibold text-white">{p.title}</div>
+                      <div className="mt-0.5 truncate text-xs text-slate-400">
+                        Host: {p.host?.full_name || "Unknown"}
+                      </div>
+                    </div>
+                    <div className="text-xs font-semibold text-slate-200 tabular-nums lg:col-span-2 lg:text-right">
+                      {p.current_member_count} / {p.desired_capacity}
+                    </div>
+                    <div className="text-xs text-slate-300 lg:col-span-3">
+                      {p.milestone_achieved ? (
+                        <span className="inline-flex items-center gap-1.5 text-emerald-300">
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Achieved (₹29.70)
+                        </span>
+                      ) : (
+                        <span className="text-slate-400">In Progress</span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 lg:col-span-3 lg:justify-end">
+                      <Badge variant="violet">{p.status}</Badge>
+                      <button
+                        type="button"
+                        onClick={() => deletePlan(p.id)}
+                        className="nc-btn-secondary min-h-[30px] border-rose-500/30 px-2.5 py-1 text-[11px] text-rose-300 hover:bg-rose-500/10"
+                      >
+                        <Trash2 className="h-3 w-3" /> Delete
                       </button>
-                    </td>
-                  </tr>
+                    </div>
+                  </div>
                 ))}
-              </tbody>
-            </table>
+              </div>
+            )}
           </div>
         )}
 
         {tab === "chat_mod" && (
-          <div className="nc-card overflow-x-auto">
-            <table className="w-full border-collapse text-left text-xs">
-              <thead className="border-b border-white/[0.07] bg-[#0a0910] text-[11px] uppercase tracking-[0.08em] text-slate-400">
-                <tr>
-                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Group</th>
-                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Sender</th>
-                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Message</th>
-                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/[0.05]">
+          <div className="space-y-4">
+            {messages.length === 0 ? (
+              <div className="nc-card p-10 text-center text-sm text-slate-400">
+                No group chat messages available for moderation.
+              </div>
+            ) : (
+              <div className="nc-card divide-y divide-white/[0.06] overflow-hidden">
+                <div className="hidden grid-cols-12 gap-4 bg-[#0a0910] px-6 py-3.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400 lg:grid">
+                  <div className="col-span-3">Group &amp; Sender</div>
+                  <div className="col-span-7">Message Content</div>
+                  <div className="col-span-2 text-right">Action</div>
+                </div>
                 {messages.map((m) => (
-                  <tr key={m.id} className="transition-colors hover:bg-white/[0.025]">
-                    <td className="px-5 py-3.5 align-middle font-medium text-slate-300">{m.plan_title}</td>
-                    <td className="px-5 py-3.5 align-middle text-slate-200">{m.sender?.full_name || "System"}</td>
-                    <td className="max-w-md px-5 py-3.5 align-middle text-slate-200">{m.content}</td>
-                    <td className="px-5 py-3.5 align-middle">
-                      {m.message_type === "user" && (
+                  <div
+                    key={m.id}
+                    className="grid grid-cols-1 items-center gap-3 px-5 py-4 transition-colors hover:bg-white/[0.02] sm:px-6 lg:grid-cols-12"
+                  >
+                    <div className="min-w-0 lg:col-span-3">
+                      <div className="truncate text-xs font-semibold text-white">{m.plan_title}</div>
+                      <div className="mt-0.5 truncate text-[11px] text-slate-400">
+                        {m.sender?.full_name || "System Notice"}
+                      </div>
+                    </div>
+                    <div className="text-xs leading-relaxed text-slate-200 lg:col-span-7">
+                      {m.content}
+                    </div>
+                    <div className="flex lg:col-span-2 lg:justify-end">
+                      {m.message_type === "user" ? (
                         <button
                           type="button"
                           onClick={async () => {
                             await adminRequest(`/admin/messages/${m.id}`, { method: "DELETE" });
                             loadTab("chat_mod");
                           }}
-                          className="nc-btn-secondary min-h-[30px] px-2.5 py-1 text-[11px] text-rose-300"
+                          className="nc-btn-secondary min-h-[30px] border-rose-500/30 px-3 py-1 text-[11px] text-rose-300 hover:bg-rose-500/10"
                         >
                           Redact
                         </button>
+                      ) : (
+                        <span className="text-[11px] text-slate-500">System</span>
                       )}
-                    </td>
-                  </tr>
+                    </div>
+                  </div>
                 ))}
-              </tbody>
-            </table>
+              </div>
+            )}
           </div>
         )}
 
         {tab === "rewards" && (
-          <div className="nc-card overflow-x-auto">
-            <table className="w-full border-collapse text-left text-xs">
-              <thead className="border-b border-white/[0.07] bg-[#0a0910] text-[11px] uppercase tracking-[0.08em] text-slate-400">
-                <tr>
-                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Ledger UID</th>
-                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Member</th>
-                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Type</th>
-                  <th className="whitespace-nowrap px-4 py-3 text-right font-semibold">Amount</th>
-                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Status</th>
-                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/[0.05]">
-                {rewards.ledger?.map((e: any) => (
-                  <tr key={e.id} className="transition-colors hover:bg-white/[0.025]">
-                    <td className="px-5 py-3.5 align-middle font-mono text-violet-300">{e.ledger_uid}</td>
-                    <td className="px-5 py-3.5 align-middle text-slate-200">{e.user_name}</td>
-                    <td className="px-5 py-3.5 align-middle text-slate-300">{e.transaction_type}</td>
-                    <td className="px-5 py-3.5 align-middle text-right font-semibold tabular-nums text-white">₹{e.amount_inr.toFixed(2)}</td>
-                    <td className="px-5 py-3.5 align-middle"><Badge variant={e.status === "credited" ? "verified" : e.status === "failed" ? "danger" : "pending"}>{e.status}</Badge></td>
-                    <td className="px-5 py-3.5 align-middle">
+          <div className="space-y-4">
+            {!rewards.ledger?.length ? (
+              <div className="nc-card p-10 text-center text-sm text-slate-400">
+                No promotional reward ledger entries recorded yet.
+              </div>
+            ) : (
+              <div className="nc-card divide-y divide-white/[0.06] overflow-hidden">
+                <div className="hidden grid-cols-12 gap-4 bg-[#0a0910] px-6 py-3.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400 lg:grid">
+                  <div className="col-span-3">Ledger UID</div>
+                  <div className="col-span-3">Member &amp; Type</div>
+                  <div className="col-span-2 text-right">Amount</div>
+                  <div className="col-span-4 text-right">Status &amp; Reconciliation</div>
+                </div>
+                {rewards.ledger.map((e: any) => (
+                  <div
+                    key={e.id}
+                    className="grid grid-cols-1 items-center gap-3 px-5 py-4 transition-colors hover:bg-white/[0.02] sm:px-6 lg:grid-cols-12"
+                  >
+                    <div className="min-w-0 truncate font-mono text-xs text-[#C084FC] lg:col-span-3">
+                      {e.ledger_uid}
+                    </div>
+                    <div className="min-w-0 lg:col-span-3">
+                      <div className="truncate text-sm font-semibold text-white">{e.user_name}</div>
+                      <div className="truncate text-[11px] text-slate-400">{e.transaction_type}</div>
+                    </div>
+                    <div className="text-sm font-bold text-white tabular-nums lg:col-span-2 lg:text-right">
+                      ₹{e.amount_inr.toFixed(2)}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 lg:col-span-4 lg:justify-end">
+                      <Badge
+                        variant={
+                          e.status === "credited"
+                            ? "verified"
+                            : e.status === "failed"
+                            ? "danger"
+                            : "pending"
+                        }
+                      >
+                        {e.status}
+                      </Badge>
                       {e.status === "failed" && (
-                        <button type="button" onClick={() => retryReward(e.id)} className="nc-btn-primary min-h-[30px] px-3 py-1 text-[11px]">
+                        <button
+                          type="button"
+                          onClick={() => retryReward(e.id)}
+                          className="nc-btn-primary min-h-[30px] px-3 py-1 text-[11px]"
+                        >
                           Retry Credit
                         </button>
                       )}
-                    </td>
-                  </tr>
+                    </div>
+                  </div>
                 ))}
-              </tbody>
-            </table>
+              </div>
+            )}
           </div>
         )}
 
@@ -982,10 +1056,13 @@ export const AdminConsolePage: React.FC = () => {
                   setError(err.message);
                 }
               }}
-              className="nc-card space-y-3 p-5"
+              className="nc-card space-y-4 p-6"
             >
-              <div className="text-sm font-bold text-white">Add Verified Venue / Directory Listing</div>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <div className="text-sm font-semibold text-white">Add Verified Venue / Directory Listing</div>
+                <div className="mt-0.5 text-xs text-slate-400">Create a verified partner or general Delhi NCR nightlife listing.</div>
+              </div>
+              <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
                 <input required value={newVenue.name} onChange={(e) => setNewVenue({ ...newVenue, name: e.target.value })} placeholder="Venue Name" className="nc-input text-xs" />
                 <input required value={newVenue.area} onChange={(e) => setNewVenue({ ...newVenue, area: e.target.value })} placeholder="Area (e.g., Hauz Khas)" className="nc-input text-xs" />
                 <input value={newVenue.address} onChange={(e) => setNewVenue({ ...newVenue, address: e.target.value })} placeholder="Full Address" className="nc-input text-xs" />
@@ -1007,131 +1084,226 @@ export const AdminConsolePage: React.FC = () => {
               </div>
             </form>
 
-            <div className="nc-card overflow-x-auto">
-              <table className="w-full border-collapse text-left text-xs">
-                <thead className="border-b border-white/[0.07] bg-[#0a0910] text-[11px] uppercase tracking-[0.08em] text-slate-400">
-                  <tr>
-                    <th className="whitespace-nowrap px-4 py-3 font-semibold">Venue</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-semibold">Status</th>
-                    <th className="whitespace-nowrap px-4 py-3 text-right font-semibold">Commission %</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-semibold">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/[0.05]">
-                  {venuesData.venues?.map((v: any) => (
-                    <tr key={v.id} className="transition-colors hover:bg-white/[0.025]">
-                      <td className="px-5 py-3.5 align-middle font-semibold text-white">{v.name} <span className="font-normal text-slate-400">({v.area})</span></td>
-                      <td className="px-5 py-3.5 align-middle"><Badge variant={v.partner_status === "verified_partner" ? "partner" : "neutral"}>{v.partner_status}</Badge></td>
-                      <td className="px-5 py-3.5 align-middle text-right tabular-nums text-slate-200">{v.agreement?.commission_rate_pct ?? "N/A"}%</td>
-                      <td className="px-5 py-3.5 align-middle">
-                        <div className="flex flex-wrap gap-1.5">
-                          <button type="button" onClick={() => updateVenuePartner(v.id, "verified_partner", 12)} className="nc-btn-primary min-h-[30px] px-3 py-1 text-[11px]">Approve 12%</button>
-                          <button type="button" onClick={() => updateVenuePartner(v.id, "verified_partner", 15)} className="nc-btn-secondary min-h-[30px] px-3 py-1 text-[11px]">Set 15%</button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            {!venuesData.venues?.length ? (
+              <div className="nc-card p-10 text-center text-sm text-slate-400">
+                No venues registered yet.
+              </div>
+            ) : (
+              <div className="nc-card divide-y divide-white/[0.06] overflow-hidden">
+                <div className="hidden grid-cols-12 gap-4 bg-[#0a0910] px-6 py-3.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400 lg:grid">
+                  <div className="col-span-4">Venue &amp; Area</div>
+                  <div className="col-span-3">Partner Status</div>
+                  <div className="col-span-2 text-right">Commission</div>
+                  <div className="col-span-3 text-right">Commercial Terms</div>
+                </div>
+                {venuesData.venues.map((v: any) => (
+                  <div
+                    key={v.id}
+                    className="grid grid-cols-1 items-center gap-3 px-5 py-4 transition-colors hover:bg-white/[0.02] sm:px-6 lg:grid-cols-12"
+                  >
+                    <div className="min-w-0 lg:col-span-4">
+                      <div className="truncate text-sm font-semibold text-white">{v.name}</div>
+                      <div className="truncate text-xs text-slate-400">{v.area}</div>
+                    </div>
+                    <div className="lg:col-span-3">
+                      <Badge variant={v.partner_status === "verified_partner" ? "partner" : "neutral"}>
+                        {v.partner_status}
+                      </Badge>
+                    </div>
+                    <div className="text-xs font-semibold text-slate-200 tabular-nums lg:col-span-2 lg:text-right">
+                      {v.agreement?.commission_rate_pct ?? "N/A"}%
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 lg:col-span-3 lg:justify-end">
+                      <button
+                        type="button"
+                        onClick={() => updateVenuePartner(v.id, "verified_partner", 12)}
+                        className="nc-btn-primary min-h-[30px] px-3 py-1 text-[11px]"
+                      >
+                        Approve 12%
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => updateVenuePartner(v.id, "verified_partner", 15)}
+                        className="nc-btn-secondary min-h-[30px] px-3 py-1 text-[11px]"
+                      >
+                        Set 15%
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
 
-            <div className="nc-card overflow-x-auto">
-              <div className="border-b border-white/10 px-4 py-3 text-sm font-bold text-white">Attributed Bills &amp; Commission Settlements</div>
-              <table className="w-full border-collapse text-left text-xs">
-                <thead className="border-b border-white/[0.07] bg-[#0a0910] text-[11px] uppercase tracking-[0.08em] text-slate-400">
-                  <tr>
-                    <th className="whitespace-nowrap px-4 py-3 font-semibold">Code</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-semibold">Venue</th>
-                    <th className="whitespace-nowrap px-4 py-3 text-right font-semibold">Bill</th>
-                    <th className="whitespace-nowrap px-4 py-3 text-right font-semibold">Commission</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-semibold">Settlement</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-semibold">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/[0.05]">
-                  {venuesData.visits?.map((b: any) => (
-                    <tr key={b.id} className="transition-colors hover:bg-white/[0.025]">
-                      <td className="px-5 py-3.5 align-middle font-mono text-cyan-300">{b.redemption_code}</td>
-                      <td className="px-5 py-3.5 align-middle text-slate-200">{b.venue_name}</td>
-                      <td className="px-5 py-3.5 align-middle text-right tabular-nums text-slate-200">₹{b.eligible_bill_inr.toLocaleString()}</td>
-                      <td className="px-5 py-3.5 align-middle text-right font-semibold tabular-nums text-emerald-300">₹{b.commission_amount_inr.toLocaleString()}</td>
-                      <td className="px-5 py-3.5 align-middle capitalize text-slate-300">{b.settlement_status}</td>
-                      <td className="px-5 py-3.5 align-middle">
+            <div className="nc-card divide-y divide-white/[0.06] overflow-hidden">
+              <div className="bg-[#0a0910] px-6 py-3.5">
+                <div className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-300">
+                  Attributed Bills &amp; Commission Settlements
+                </div>
+              </div>
+              {!venuesData.visits?.length ? (
+                <div className="p-8 text-center text-xs text-slate-400">
+                  No attributed venue visits recorded yet.
+                </div>
+              ) : (
+                <>
+                  <div className="hidden grid-cols-12 gap-4 border-t border-white/[0.05] bg-[#0a0910]/60 px-6 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400 lg:grid">
+                    <div className="col-span-2">Code</div>
+                    <div className="col-span-4">Venue</div>
+                    <div className="col-span-2 text-right">Eligible Bill</div>
+                    <div className="col-span-2 text-right">Commission</div>
+                    <div className="col-span-2 text-right">Settlement</div>
+                  </div>
+                  {venuesData.visits.map((b: any) => (
+                    <div
+                      key={b.id}
+                      className="grid grid-cols-1 items-center gap-3 px-5 py-4 transition-colors hover:bg-white/[0.02] sm:px-6 lg:grid-cols-12"
+                    >
+                      <div className="font-mono text-xs text-sky-300 lg:col-span-2">
+                        {b.redemption_code}
+                      </div>
+                      <div className="truncate text-sm font-medium text-white lg:col-span-4">
+                        {b.venue_name}
+                      </div>
+                      <div className="text-xs text-slate-200 tabular-nums lg:col-span-2 lg:text-right">
+                        ₹{b.eligible_bill_inr.toLocaleString()}
+                      </div>
+                      <div className="text-xs font-semibold text-emerald-300 tabular-nums lg:col-span-2 lg:text-right">
+                        ₹{b.commission_amount_inr.toLocaleString()}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 lg:col-span-2 lg:justify-end">
+                        <span className="text-xs capitalize text-slate-300">{b.settlement_status}</span>
                         {b.status === "completed" && b.settlement_status === "pending" && (
-                          <button type="button" onClick={() => settleVisit(b.id)} className="nc-btn-primary min-h-[30px] px-3 py-1 text-[11px]">Mark Settled</button>
+                          <button
+                            type="button"
+                            onClick={() => settleVisit(b.id)}
+                            className="nc-btn-primary min-h-[28px] px-2.5 py-1 text-[11px]"
+                          >
+                            Settle
+                          </button>
                         )}
-                      </td>
-                    </tr>
+                      </div>
+                    </div>
                   ))}
-                </tbody>
-              </table>
+                </>
+              )}
             </div>
           </div>
         )}
 
         {tab === "reports" && (
-          <div className="space-y-3.5">
-            {reports.map((r) => (
-              <div key={r.id} className="nc-card flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6 text-xs">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-white">[{r.target_type.toUpperCase()}] {r.reason}</span>
-                    <Badge variant={r.status === "open" ? "danger" : "verified"}>{r.status}</Badge>
-                  </div>
-                  <div className="mt-1 text-slate-400">Reporter: {r.reporter_name} · Target: {r.target_user_name || `#${r.target_id}`}</div>
-                </div>
-                <div className="flex gap-2">
-                  <button onClick={() => resolveReport(r.id, "resolved_action_taken", true)} className="nc-btn-secondary py-1.5 text-xs text-rose-300">
-                    Suspend Target User
-                  </button>
-                  <button onClick={() => resolveReport(r.id, "dismissed", false)} className="nc-btn-secondary py-1.5 text-xs">
-                    Dismiss
-                  </button>
-                </div>
+          <div className="space-y-4">
+            {reports.length === 0 ? (
+              <div className="nc-card p-10 text-center text-sm text-slate-400">
+                No moderation reports in the queue.
               </div>
-            ))}
+            ) : (
+              <div className="nc-card divide-y divide-white/[0.06] overflow-hidden">
+                <div className="hidden grid-cols-12 gap-4 bg-[#0a0910] px-6 py-3.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400 lg:grid">
+                  <div className="col-span-6">Incident &amp; Reporter</div>
+                  <div className="col-span-2">Status</div>
+                  <div className="col-span-4 text-right">Moderation Decision</div>
+                </div>
+                {reports.map((r) => (
+                  <div
+                    key={r.id}
+                    className="grid grid-cols-1 items-center gap-4 px-5 py-4 transition-colors hover:bg-white/[0.02] sm:px-6 lg:grid-cols-12"
+                  >
+                    <div className="min-w-0 lg:col-span-6">
+                      <div className="text-sm font-semibold text-white">
+                        <span className="mr-1.5 font-mono text-xs text-[#C084FC]">
+                          [{r.target_type.toUpperCase()}]
+                        </span>
+                        {r.reason}
+                      </div>
+                      <div className="mt-0.5 text-xs text-slate-400">
+                        Reporter: {r.reporter_name} · Target: {r.target_user_name || `#${r.target_id}`}
+                      </div>
+                    </div>
+                    <div className="lg:col-span-2">
+                      <Badge variant={r.status === "open" ? "danger" : "verified"}>{r.status}</Badge>
+                    </div>
+                    <div className="flex flex-wrap gap-2 lg:col-span-4 lg:justify-end">
+                      <button
+                        type="button"
+                        onClick={() => resolveReport(r.id, "resolved_action_taken", true)}
+                        className="nc-btn-secondary min-h-[32px] border-rose-500/30 px-3 py-1 text-[11px] text-rose-300 hover:bg-rose-500/10"
+                      >
+                        Suspend Target
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => resolveReport(r.id, "dismissed", false)}
+                        className="nc-btn-secondary min-h-[32px] px-3 py-1 text-[11px]"
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
         {tab === "tickets" && (
-          <div className="space-y-3.5">
-            {tickets.map((t) => (
-              <div key={t.id} className="nc-card flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6 text-xs">
-                <div className="max-w-2xl space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-violet-300">{t.ticket_uid}</span>
-                    <Badge variant={t.category === "account_deletion" ? "danger" : "neutral"}>{t.category}</Badge>
-                    <span className="font-bold text-white">{t.subject}</span>
-                    <Badge variant={t.status === "resolved" ? "verified" : "pending"}>{t.status}</Badge>
-                  </div>
-                  <p className="whitespace-pre-line text-slate-300">{t.user_name} ({t.user_email}): {t.description}</p>
-                  {t.admin_response && (
-                    <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-2 text-emerald-200">
-                      Resolution: {t.admin_response}
-                    </div>
-                  )}
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {t.category === "account_deletion" && t.user_account_status !== "deleted" && (
-                    <button
-                      onClick={() => approveDeletionTicket(t.id)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-500"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" /> Execute Deletion (Delete Groups &amp; No Refund)
-                    </button>
-                  )}
-                  <button
-                    onClick={() => {
-                      setTicketPrompt({ id: t.id, subject: t.subject });
-                      setTicketNote("");
-                    }}
-                    className="nc-btn-secondary py-1.5 text-xs"
-                  >
-                    Respond &amp; Resolve
-                  </button>
-                </div>
+          <div className="space-y-4">
+            {tickets.length === 0 ? (
+              <div className="nc-card p-10 text-center text-sm text-slate-400">
+                No support or account deletion tickets open.
               </div>
-            ))}
+            ) : (
+              <div className="nc-card divide-y divide-white/[0.06] overflow-hidden">
+                {tickets.map((t) => (
+                  <div
+                    key={t.id}
+                    className="flex flex-col justify-between gap-4 px-5 py-5 transition-colors hover:bg-white/[0.02] sm:px-6 lg:flex-row lg:items-center"
+                  >
+                    <div className="max-w-3xl space-y-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-xs text-[#C084FC]">{t.ticket_uid}</span>
+                        <Badge variant={t.category === "account_deletion" ? "danger" : "neutral"}>
+                          {t.category}
+                        </Badge>
+                        <span className="text-sm font-semibold text-white">{t.subject}</span>
+                        <Badge variant={t.status === "resolved" ? "verified" : "pending"}>
+                          {t.status}
+                        </Badge>
+                      </div>
+                      <p className="whitespace-pre-line text-xs leading-relaxed text-slate-300">
+                        <strong className="text-white">{t.user_name}</strong> ({t.user_email}):{" "}
+                        {t.description}
+                      </p>
+                      {t.admin_response && (
+                        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200">
+                          Resolution: {t.admin_response}
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex shrink-0 flex-wrap gap-2">
+                      {t.category === "account_deletion" && t.user_account_status !== "deleted" && (
+                        <button
+                          type="button"
+                          onClick={() => approveDeletionTicket(t.id)}
+                          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-rose-500"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" /> Execute Deletion
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTicketPrompt({ id: t.id, subject: t.subject });
+                          setTicketNote("");
+                        }}
+                        className="nc-btn-secondary min-h-[34px] text-xs"
+                      >
+                        Respond &amp; Resolve
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
@@ -1161,7 +1333,14 @@ export const AdminConsolePage: React.FC = () => {
                   <BarChart data={analytics.area_series || []}>
                     <XAxis dataKey="area" stroke="#94a3b8" fontSize={11} />
                     <YAxis stroke="#94a3b8" fontSize={11} />
-                    <Tooltip contentStyle={{ backgroundColor: "#0D1224", borderColor: "#334155" }} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: "#0e0d15",
+                        borderColor: "rgba(255,255,255,0.12)",
+                        borderRadius: "12px",
+                        fontSize: "12px",
+                      }}
+                    />
                     <Bar dataKey="plans" fill="#8B5CF6" radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
@@ -1210,42 +1389,66 @@ export const AdminConsolePage: React.FC = () => {
         )}
 
         {tab === "audit" && (
-          <div className="nc-card overflow-x-auto">
-            <table className="w-full border-collapse text-left text-xs">
-              <thead className="border-b border-white/[0.07] bg-[#0a0910] text-[11px] uppercase tracking-[0.08em] text-slate-400">
-                <tr>
-                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Time</th>
-                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Actor</th>
-                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Action</th>
-                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Entity</th>
-                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Details</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/[0.05]">
+          <div className="space-y-4">
+            {auditLogs.length === 0 ? (
+              <div className="nc-card p-10 text-center text-sm text-slate-400">
+                No audit log events recorded yet.
+              </div>
+            ) : (
+              <div className="nc-card divide-y divide-white/[0.06] overflow-hidden">
+                <div className="hidden grid-cols-12 gap-4 bg-[#0a0910] px-6 py-3.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400 lg:grid">
+                  <div className="col-span-3">Timestamp &amp; Actor</div>
+                  <div className="col-span-3">Action</div>
+                  <div className="col-span-2">Entity</div>
+                  <div className="col-span-4">Payload Details</div>
+                </div>
                 {auditLogs.map((l) => (
-                  <tr key={l.id} className="transition-colors hover:bg-white/[0.025]">
-                    <td className="whitespace-nowrap px-5 py-3.5 align-middle text-slate-400 tabular-nums">{new Date(l.created_at).toLocaleString()}</td>
-                    <td className="whitespace-nowrap px-5 py-3.5 align-middle text-slate-200">{l.actor_name} <span className="text-slate-400">({l.actor_role})</span></td>
-                    <td className="whitespace-nowrap px-5 py-3.5 align-middle font-mono text-violet-300">{l.action}</td>
-                    <td className="whitespace-nowrap px-5 py-3.5 align-middle text-slate-300">{l.entity_type} #{l.entity_id}</td>
-                    <td className="max-w-xs truncate px-5 py-3.5 align-middle font-mono text-[11px] text-slate-400" title={JSON.stringify(l.details)}>{JSON.stringify(l.details)}</td>
-                  </tr>
+                  <div
+                    key={l.id}
+                    className="grid grid-cols-1 items-center gap-3 px-5 py-4 transition-colors hover:bg-white/[0.02] sm:px-6 lg:grid-cols-12"
+                  >
+                    <div className="min-w-0 lg:col-span-3">
+                      <div className="truncate text-xs font-semibold text-white">
+                        {l.actor_name}{" "}
+                        <span className="font-normal text-slate-400">({l.actor_role})</span>
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-slate-400 tabular-nums">
+                        {new Date(l.created_at).toLocaleString()}
+                      </div>
+                    </div>
+                    <div className="truncate font-mono text-xs text-[#C084FC] lg:col-span-3">
+                      {l.action}
+                    </div>
+                    <div className="text-xs text-slate-300 lg:col-span-2">
+                      {l.entity_type} #{l.entity_id}
+                    </div>
+                    <div
+                      className="min-w-0 truncate rounded-lg bg-[#0a0910] px-2.5 py-1.5 font-mono text-[11px] text-slate-400 lg:col-span-4"
+                      title={JSON.stringify(l.details)}
+                    >
+                      {JSON.stringify(l.details)}
+                    </div>
+                  </div>
                 ))}
-              </tbody>
-            </table>
+              </div>
+            )}
           </div>
         )}
 
         {tab === "settings" && (
-          <div className="space-y-4">
+          <div className="grid gap-4 md:grid-cols-2">
             {settings.map((s) => (
-              <div key={s.id} className="nc-card space-y-2 p-5 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-sm font-bold text-violet-300">{s.key}</span>
-                  {s.is_unresolved_decision && <Badge variant="pending">Pending Final Confirmation</Badge>}
+              <div key={s.id} className="nc-card flex flex-col justify-between space-y-3 p-6 text-xs">
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-sm font-semibold text-[#C084FC]">{s.key}</span>
+                    {s.is_unresolved_decision && (
+                      <Badge variant="pending">Pending Final Confirmation</Badge>
+                    )}
+                  </div>
+                  <p className="leading-relaxed text-slate-300">{s.description}</p>
                 </div>
-                <p className="text-slate-300">{s.description}</p>
-                <pre className="overflow-x-auto rounded-xl bg-[#080C1A] p-3 text-[11px] text-emerald-300">
+                <pre className="overflow-x-auto rounded-xl border border-white/[0.06] bg-[#0a0910] p-3.5 text-[11px] text-emerald-300">
                   {JSON.stringify(s.value, null, 2)}
                 </pre>
               </div>
