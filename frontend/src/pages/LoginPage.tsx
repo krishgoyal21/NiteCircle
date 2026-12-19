@@ -102,8 +102,16 @@ export const LoginPage: React.FC = () => {
             )}
 
             {error && (
-              <div className="mt-4 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-200">
-                {error}
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-200">
+                <span>{error}</span>
+                {error.toLowerCase().includes("register first") && (
+                  <Link
+                    to="/register"
+                    className="rounded-lg bg-[#8B5CF6] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-[#7C3AED]"
+                  >
+                    Register First →
+                  </Link>
+                )}
               </div>
             )}
 

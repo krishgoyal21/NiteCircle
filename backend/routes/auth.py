@@ -141,8 +141,26 @@ def register():
                 "error": f"Minimum age requirement (proposed policy: {min_age}+) not met."
             }), 400
 
-    if User.query.filter((User.email == email) | (User.phone == phone)).first():
+    existing_active = User.query.filter(
+        User.account_status != "deleted",
+        (User.email == email) | (User.phone == phone),
+    ).first()
+    if existing_active:
         return jsonify({"error": "An account with this email or mobile number already exists."}), 409
+
+    # Free unique email/phone slots held by any previously deleted account so the user can re-register fresh
+    deleted_conflicts = User.query.filter(
+        User.account_status == "deleted",
+        (User.email == email) | (User.phone == phone),
+    ).all()
+    for old in deleted_conflicts:
+        ts_suffix = int(datetime.now(timezone.utc).timestamp())
+        if old.email == email:
+            old.email = f"deleted_{old.id}_{ts_suffix}_{old.email}"[:180]
+        if old.phone == phone:
+            old.phone = f"del_{old.id}_{ts_suffix}"[:32]
+    if deleted_conflicts:
+        db.session.flush()
 
     user = User(
         full_name=full_name,
@@ -285,12 +303,15 @@ def login():
     user = User.query.filter(
         (User.username == identifier) | (User.email == identifier) | (User.phone == identifier)
     ).first()
-    if not user or not user.check_password(password):
-        return jsonify({"error": "Invalid credentials."}), 401
+    if not user or user.account_status == "deleted":
+        return jsonify({
+            "error": "New to NIGHT GO? Please register first.",
+            "requires_registration": True,
+        }), 401 if not user else 403
+    if not user.check_password(password):
+        return jsonify({"error": "Incorrect password. Please try again."}), 401
     if user.account_status == "suspended":
         return jsonify({"error": "Your account is currently suspended. Contact support or submit an appeal."}), 403
-    if user.account_status == "deleted":
-        return jsonify({"error": "This account has been deleted."}), 403
 
     user.last_login_ip = ip
     user.last_login_at = datetime.now(timezone.utc).replace(tzinfo=None)

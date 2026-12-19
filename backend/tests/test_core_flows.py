@@ -835,6 +835,15 @@ def test_account_deletion_terms_groups_cleanup_and_forfeiture(client):
         assert Plan.query.filter_by(host_id=host_id).count() == 0
         assert get_wallet_summary(host_id)["available_credit_inr"] == 0.0
 
+    # Deleted or unregistered accounts prompt "New to NIGHT GO? Please register first."
+    unreg_login = client.post("/api/auth/login", json={"identifier": "never.registered@t.in", "password": "Secret@123"})
+    assert unreg_login.status_code == 401
+    assert "register first" in unreg_login.get_json()["error"].lower()
+
+    del_login = client.post("/api/auth/login", json={"identifier": "delhost@t.in", "password": "Secret@123"})
+    assert del_login.status_code == 403
+    assert "register first" in del_login.get_json()["error"].lower()
+
 
 
 

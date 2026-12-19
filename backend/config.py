@@ -140,3 +140,8 @@ class TestConfig(Config):
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
     RATE_LIMIT_MAX_REQUESTS = 10000
     CHAT_RATE_LIMIT_PER_MIN = 1000
+    PAYMENT_PROVIDER = "sandbox"
+    RAZORPAY_KEY_ID = ""
+    RAZORPAY_KEY_SECRET = ""
+    RAZORPAY_WEBHOOK_SECRET = ""
+    OTP_PROVIDER = "sandbox"
