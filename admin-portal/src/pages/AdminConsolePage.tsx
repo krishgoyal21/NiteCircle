@@ -536,10 +536,13 @@ export const AdminConsolePage: React.FC = () => {
           <div key={tab} className="nc-panel-enter space-y-5">
 
         {tab === "overview" && overview && (
-          <div className="space-y-4">
+          <div className="space-y-6">
             {readiness && (
-              <div className="nc-card flex flex-wrap items-center justify-between gap-3 p-4 text-xs">
-                <span className="font-bold text-white">Environment Readiness:</span>
+              <div className="nc-card flex flex-wrap items-center justify-between gap-4 px-5 py-4 text-xs">
+                <div className="flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                  <span className="font-semibold text-white">Environment Readiness</span>
+                </div>
                 <div className="flex flex-wrap gap-2">
                   <Badge variant={readiness.database === "tidb" || readiness.database === "postgresql" ? "success" : "warning"}>
                     DB: {readiness.database}
@@ -553,41 +556,55 @@ export const AdminConsolePage: React.FC = () => {
                 </div>
               </div>
             )}
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {[
-                ["Total Registrations", overview.total_registrations],
-                ["Paid Registrations (₹99)", overview.paid_registrations],
-                ["Approved / Pending / Rejected KYC", `${overview.approved_accounts} / ${overview.pending_verifications} / ${overview.rejected_verifications}`],
-                ["Active Groups (Near 10)", `${overview.active_groups} (${overview.groups_approaching_ten} near 10)`],
-                ["Completed Milestones", overview.completed_milestones],
-                ["Total Rewards Credited", `₹${overview.total_rewards_credited_inr.toFixed(2)}`],
-                ["Outstanding Liabilities", `₹${overview.reward_liabilities_inr.toFixed(2)}`],
-                ["Verified Venue Partners", overview.venue_partners],
-                ["Attributed Visits", overview.attributed_visits],
-                ["Registration Gross Revenue", `₹${overview.registration_revenue_inr.toFixed(2)}`],
-                ["Venue Commission", `₹${overview.venue_commission_inr.toFixed(2)}`],
-                ["Open Reports / Tickets", `${overview.open_reports} reports · ${overview.open_tickets} tickets`],
-              ].map(([label, val]) => (
-                <div key={String(label)} className="nc-card p-5">
-                  <div className="text-xs text-slate-400">{label}</div>
-                  <div className="mt-2 text-2xl font-extrabold text-white">{val}</div>
-                </div>
+                { label: "Total Registrations", val: overview.total_registrations, go: "users" as AdminTab },
+                { label: "Paid Memberships (₹99/mo)", val: overview.paid_registrations, go: "payments" as AdminTab },
+                {
+                  label: "KYC · Approved / Pending / Rejected",
+                  val: `${overview.approved_accounts} / ${overview.pending_verifications} / ${overview.rejected_verifications}`,
+                  go: "verifications" as AdminTab,
+                },
+                { label: "Active Groups (Near 10)", val: `${overview.active_groups} (${overview.groups_approaching_ten})`, go: "plans" as AdminTab },
+                { label: "Completed Milestones", val: overview.completed_milestones, go: "rewards" as AdminTab },
+                { label: "Rewards Credited", val: `₹${overview.total_rewards_credited_inr.toFixed(2)}`, go: "rewards" as AdminTab },
+                { label: "Pending Reward Liabilities", val: `₹${overview.reward_liabilities_inr.toFixed(2)}`, go: "rewards" as AdminTab },
+                { label: "Verified Venue Partners", val: overview.venue_partners, go: "venues" as AdminTab },
+                { label: "Attributed Venue Visits", val: overview.attributed_visits, go: "venues" as AdminTab },
+                { label: "Registration Revenue", val: `₹${overview.registration_revenue_inr.toFixed(2)}`, go: "payments" as AdminTab },
+                { label: "Venue Commission", val: `₹${overview.venue_commission_inr.toFixed(2)}`, go: "venues" as AdminTab },
+                { label: "Open Reports & Tickets", val: `${overview.open_reports} · ${overview.open_tickets}`, go: "reports" as AdminTab },
+              ].map((kpi) => (
+                <button
+                  key={kpi.label}
+                  type="button"
+                  onClick={() => setTab(kpi.go)}
+                  className="nc-card group p-5 text-left transition hover:-translate-y-0.5 hover:border-[#8B5CF6]/40"
+                >
+                  <div className="text-[11px] font-medium uppercase tracking-[0.08em] text-slate-400 group-hover:text-slate-300">
+                    {kpi.label}
+                  </div>
+                  <div className="mt-2.5 text-2xl font-bold tracking-tight text-white tabular-nums">
+                    {kpi.val}
+                  </div>
+                </button>
               ))}
             </div>
           </div>
         )}
 
         {tab === "users" && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex gap-2">
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex w-full max-w-md gap-2">
                 <input
                   value={userSearch}
                   onChange={(e) => setUserSearch(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && loadTab("users")}
                   placeholder="Search name, email, or phone..."
-                  className="nc-input max-w-sm"
+                  className="nc-input"
                 />
-                <button onClick={() => loadTab("users")} className="nc-btn-secondary">
+                <button type="button" onClick={() => loadTab("users")} className="nc-btn-secondary shrink-0">
                   Search
                 </button>
               </div>
@@ -597,51 +614,69 @@ export const AdminConsolePage: React.FC = () => {
             </div>
             <div className="nc-card overflow-x-auto">
               <table className="w-full border-collapse text-left text-xs">
-                <thead className="border-b border-white/10 bg-[#080C1A] text-slate-400">
+                <thead className="border-b border-white/[0.07] bg-[#0a0910] text-[11px] uppercase tracking-[0.08em] text-slate-400">
                   <tr>
-                    <th className="whitespace-nowrap px-4 py-3 font-semibold">Member</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-semibold">Role</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-semibold">KYC / Payment</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-semibold">Status</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-semibold">Actions</th>
+                    <th className="px-5 py-3.5 font-semibold">Member</th>
+                    <th className="px-5 py-3.5 font-semibold">Role</th>
+                    <th className="px-5 py-3.5 font-semibold">KYC &amp; Pass</th>
+                    <th className="px-5 py-3.5 font-semibold">Status</th>
+                    <th className="px-5 py-3.5 text-right font-semibold">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/5">
+                <tbody className="divide-y divide-white/[0.05]">
                   {users.map((u) => (
-                    <tr key={u.id} className="hover:bg-white/[0.02]">
-                      <td className="whitespace-nowrap px-4 py-3 align-middle">
-                        <div className="font-bold text-white">{u.full_name}</div>
-                        <div className="text-slate-400">{u.email} · {u.phone}</div>
+                    <tr key={u.id} className="transition-colors hover:bg-white/[0.025]">
+                      <td className="px-5 py-3.5 align-middle">
+                        <div className="font-semibold text-white">{u.full_name}</div>
+                        <div className="mt-0.5 text-[11px] text-slate-400">
+                          {u.email} · {u.phone}
+                        </div>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 align-middle capitalize">{u.role}</td>
-                      <td className="whitespace-nowrap px-4 py-3 align-middle">
-                        {u.verification_status} / {u.payment_status}
+                      <td className="px-5 py-3.5 align-middle capitalize text-slate-300">{u.role}</td>
+                      <td className="px-5 py-3.5 align-middle text-slate-300">
+                        <span className="capitalize">{u.verification_status}</span>
+                        <span className="mx-1.5 text-slate-600">·</span>
+                        <span className="capitalize">{u.payment_status}</span>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 align-middle">
+                      <td className="px-5 py-3.5 align-middle">
                         <Badge variant={u.account_status === "active" ? "verified" : "danger"}>
                           {u.account_status}
                         </Badge>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 align-middle">
-                        <div className="flex flex-wrap items-center gap-1.5">
+                      <td className="px-5 py-3.5 align-middle">
+                        <div className="flex flex-wrap justify-end gap-1.5">
                           {u.account_status === "active" ? (
-                            <button onClick={() => userAction(u.id, "suspend")} className="nc-btn-secondary py-1 text-[11px] text-amber-300">
+                            <button
+                              type="button"
+                              onClick={() => userAction(u.id, "suspend")}
+                              className="nc-btn-secondary min-h-[30px] px-2.5 py-1 text-[11px] text-amber-300"
+                            >
                               Suspend
                             </button>
                           ) : u.account_status !== "deleted" ? (
-                            <button onClick={() => userAction(u.id, "activate")} className="nc-btn-secondary py-1 text-[11px] text-emerald-300">
+                            <button
+                              type="button"
+                              onClick={() => userAction(u.id, "activate")}
+                              className="nc-btn-secondary min-h-[30px] px-2.5 py-1 text-[11px] text-emerald-300"
+                            >
                               Activate
                             </button>
                           ) : null}
-                          <button onClick={() => userAction(u.id, "flag")} className="nc-btn-secondary py-1 text-[11px]">
+                          <button
+                            type="button"
+                            onClick={() => userAction(u.id, "flag")}
+                            className="nc-btn-secondary min-h-[30px] px-2.5 py-1 text-[11px]"
+                          >
                             Flag
                           </button>
                           {u.role !== "admin" && u.account_status !== "deleted" && (
                             <button
+                              type="button"
                               onClick={() => userAction(u.id, "delete")}
-                              className="inline-flex items-center gap-1 rounded-xl border border-rose-500/40 bg-rose-500/15 px-2.5 py-1 text-[11px] font-semibold text-rose-200 hover:bg-rose-500/30"
+                              title="Delete account and all created groups"
+                              className="inline-flex min-h-[30px] items-center gap-1 rounded-xl border border-rose-500/35 bg-rose-500/10 px-2.5 py-1 text-[11px] font-semibold text-rose-200 transition hover:bg-rose-500/25"
                             >
-                              <Trash2 className="h-3 w-3" /> Delete Account &amp; Groups
+                              <Trash2 className="h-3 w-3" /> Delete
                             </button>
                           )}
                         </div>
@@ -655,31 +690,40 @@ export const AdminConsolePage: React.FC = () => {
         )}
 
         {tab === "verifications" && (
-          <div className="nc-card overflow-x-auto">
-            <table className="w-full border-collapse text-left text-xs">
-              <thead className="border-b border-white/10 bg-[#080C1A] text-slate-400">
-                <tr>
-                  <th className="whitespace-nowrap px-4 py-3 font-semibold">User</th>
-                  <th className="whitespace-nowrap px-4 py-3 font-semibold">ID Document &amp; Age</th>
-                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Face Photo</th>
-                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Status &amp; Email</th>
-                  <th className="whitespace-nowrap px-4 py-3 font-semibold">Decision</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5">
+          <div className="space-y-4">
+            {verifs.length === 0 ? (
+              <div className="nc-card p-10 text-center text-sm text-slate-400">
+                No identity verification submissions in the queue yet.
+              </div>
+            ) : (
+              <div className="nc-card divide-y divide-white/[0.06] overflow-hidden">
+                {/* Desktop Column Header */}
+                <div className="hidden grid-cols-12 gap-4 bg-[#0a0910] px-6 py-3.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400 lg:grid">
+                  <div className="col-span-3">Applicant</div>
+                  <div className="col-span-3">Government ID &amp; Age</div>
+                  <div className="col-span-2">Live Face Selfie</div>
+                  <div className="col-span-4 text-right">Review Status &amp; Decision</div>
+                </div>
+
                 {verifs.map((v) => (
-                  <tr key={v.id} className="hover:bg-white/[0.02]">
-                    <td className="whitespace-nowrap px-4 py-3 align-middle">
-                      <div className="font-bold text-white">{v.user_name}</div>
-                      <div className="text-slate-400">{v.user_email}</div>
+                  <div
+                    key={v.id}
+                    className="grid grid-cols-1 items-center gap-4 px-5 py-5 transition-colors hover:bg-white/[0.02] sm:px-6 lg:grid-cols-12"
+                  >
+                    {/* Applicant */}
+                    <div className="min-w-0 lg:col-span-3">
+                      <div className="truncate text-sm font-semibold text-white">{v.user_name}</div>
+                      <div className="mt-0.5 truncate text-xs text-slate-400">{v.user_email}</div>
                       {v.submitted_dob && (
-                        <div className="text-[11px] text-slate-400">
-                          DOB: {v.submitted_dob} ({v.age_verified_18_plus ? "18+" : "<18"})
+                        <div className="mt-1 inline-flex items-center gap-1.5 rounded-md bg-white/[0.04] px-2 py-0.5 text-[11px] text-slate-300 tabular-nums">
+                          DOB: {v.submitted_dob} · {v.age_verified_18_plus ? "18+ Verified" : "<18"}
                         </div>
                       )}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 align-middle">
-                      <div className="font-mono text-slate-200">
+                    </div>
+
+                    {/* Government ID Doc */}
+                    <div className="min-w-0 lg:col-span-3">
+                      <div className="font-mono text-xs text-slate-200">
                         {v.document_type || "—"} ({v.id_last_four_masked || "—"})
                       </div>
                       {v.has_document ? (
@@ -691,58 +735,97 @@ export const AdminConsolePage: React.FC = () => {
                               v.document_filename || `kyc_${v.user_id}`
                             )
                           }
-                          className="mt-1 inline-flex items-center gap-1 rounded-lg border border-violet-400/30 bg-violet-500/10 px-2.5 py-1 text-[11px] font-semibold text-violet-200"
+                          title={v.document_filename || "Download ID Document"}
+                          className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-xl border border-[#8B5CF6]/35 bg-[#8B5CF6]/10 px-3 py-1.5 text-[11px] font-medium text-[#C084FC] transition hover:bg-[#8B5CF6]/20"
                         >
-                          <Download className="h-3 w-3" /> {v.document_filename || "Download Doc"}
+                          <Download className="h-3.5 w-3.5 shrink-0" />
+                          <span className="truncate">{v.document_filename || "Download Document"}</span>
                         </button>
                       ) : (
-                        <span className="text-[11px] text-slate-500">No document uploaded</span>
+                        <div className="mt-1 text-xs text-slate-500">No document uploaded</div>
                       )}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 align-middle">
+                    </div>
+
+                    {/* Face Selfie */}
+                    <div className="lg:col-span-2">
                       {v.face_photo_data ? (
-                        <a href={v.face_photo_data} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2">
-                          <img src={v.face_photo_data} alt={v.user_name} className="h-12 w-12 rounded-xl border border-white/15 object-cover" />
-                          <span className="text-[11px] text-emerald-300 underline">View Selfie</span>
+                        <a
+                          href={v.face_photo_data}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="group inline-flex items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.02] p-1.5 pr-3 transition hover:border-emerald-400/40"
+                        >
+                          <img
+                            src={v.face_photo_data}
+                            alt={v.user_name}
+                            className="h-11 w-11 shrink-0 rounded-lg object-cover"
+                          />
+                          <div className="text-[11px]">
+                            <div className="font-semibold text-emerald-300 group-hover:underline">
+                              View Selfie
+                            </div>
+                            <div className="text-[10px] text-slate-500">Live Check</div>
+                          </div>
                         </a>
                       ) : (
-                        <span className="text-[11px] text-slate-400">No selfie</span>
+                        <span className="text-xs text-slate-500">No selfie captured</span>
                       )}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 align-middle space-y-1">
-                      <div>
-                        <Badge variant={v.status === "approved" ? "verified" : v.status === "rejected" ? "danger" : "pending"}>
-                          {v.status}
+                    </div>
+
+                    {/* Status & Decision Toolbar */}
+                    <div className="flex flex-col items-start gap-2.5 lg:col-span-4 lg:items-end">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge
+                          variant={
+                            v.status === "approved"
+                              ? "verified"
+                              : v.status === "rejected"
+                              ? "danger"
+                              : "pending"
+                          }
+                        >
+                          {v.status === "manual_review" ? "Under Process (3–4h)" : v.status}
                         </Badge>
+                        <span className="text-[11px] text-slate-400">
+                          {v.team_email_sent ? `Emailed ${v.team_email_recipient}` : "Stored in DB"}
+                        </span>
                       </div>
-                      <div className="text-[11px] text-slate-400">
-                        {v.team_email_sent ? `Emailed ${v.team_email_recipient}` : "Stored in DB"}
-                      </div>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 align-middle">
-                      <div className="flex items-center gap-1.5">
-                        <button onClick={() => decideVerif(v.user_id, "approved")} className="nc-btn-primary py-1 text-[11px]">
-                          Approve (Unlock Account)
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => decideVerif(v.user_id, "approved")}
+                          className="nc-btn-primary min-h-[32px] px-3 py-1.5 text-[11px]"
+                        >
+                          Approve
                         </button>
-                        <button onClick={() => decideVerif(v.user_id, "manual_review")} className="nc-btn-secondary py-1 text-[11px]">
+                        <button
+                          type="button"
+                          onClick={() => decideVerif(v.user_id, "manual_review")}
+                          className="nc-btn-secondary min-h-[32px] px-3 py-1.5 text-[11px]"
+                        >
                           Manual Review
                         </button>
-                        <button onClick={() => decideVerif(v.user_id, "rejected")} className="nc-btn-secondary py-1 text-[11px] text-rose-300">
+                        <button
+                          type="button"
+                          onClick={() => decideVerif(v.user_id, "rejected")}
+                          className="nc-btn-secondary min-h-[32px] border-rose-500/30 px-3 py-1.5 text-[11px] text-rose-300 hover:border-rose-500/50 hover:bg-rose-500/10"
+                        >
                           Reject
                         </button>
                       </div>
-                    </td>
-                  </tr>
+                    </div>
+                  </div>
                 ))}
-              </tbody>
-            </table>
+              </div>
+            )}
           </div>
         )}
 
         {tab === "payments" && (
           <div className="nc-card overflow-x-auto">
             <table className="w-full border-collapse text-left text-xs">
-              <thead className="border-b border-white/10 bg-[#080C1A] text-slate-400">
+              <thead className="border-b border-white/[0.07] bg-[#0a0910] text-[11px] uppercase tracking-[0.08em] text-slate-400">
                 <tr>
                   <th className="whitespace-nowrap px-4 py-3 font-semibold">Order ID</th>
                   <th className="whitespace-nowrap px-4 py-3 font-semibold">User</th>
@@ -751,17 +834,17 @@ export const AdminConsolePage: React.FC = () => {
                   <th className="whitespace-nowrap px-4 py-3 font-semibold">Mode</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
-                {payments.map((p) => (
-                  <tr key={p.id}>
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-violet-300">{p.provider_order_id}</td>
-                    <td className="whitespace-nowrap px-4 py-3">{p.user_name} ({p.user_email})</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right font-bold">₹{p.amount_inr.toFixed(2)}</td>
-                    <td className="whitespace-nowrap px-4 py-3"><Badge variant={p.status === "paid" ? "verified" : "pending"}>{p.status}</Badge></td>
-                    <td className="whitespace-nowrap px-4 py-3">{p.is_sandbox ? "Sandbox" : "Live"}</td>
-                  </tr>
-                ))}
-              </tbody>
+                <tbody className="divide-y divide-white/[0.05]">
+                  {payments.map((p) => (
+                    <tr key={p.id} className="transition-colors hover:bg-white/[0.025]">
+                      <td className="px-5 py-3.5 align-middle font-mono text-violet-300">{p.provider_order_id}</td>
+                      <td className="px-5 py-3.5 align-middle text-slate-200">{p.user_name} <span className="text-slate-400">({p.user_email})</span></td>
+                      <td className="px-5 py-3.5 align-middle text-right font-semibold tabular-nums text-white">₹{p.amount_inr.toFixed(2)}</td>
+                      <td className="px-5 py-3.5 align-middle"><Badge variant={p.status === "paid" ? "verified" : "pending"}>{p.status}</Badge></td>
+                      <td className="px-5 py-3.5 align-middle text-slate-300">{p.is_sandbox ? "Sandbox" : "Live"}</td>
+                    </tr>
+                  ))}
+                </tbody>
             </table>
           </div>
         )}
@@ -769,7 +852,7 @@ export const AdminConsolePage: React.FC = () => {
         {tab === "plans" && (
           <div className="nc-card overflow-x-auto">
             <table className="w-full border-collapse text-left text-xs">
-              <thead className="border-b border-white/10 bg-[#080C1A] text-slate-400">
+              <thead className="border-b border-white/[0.07] bg-[#0a0910] text-[11px] uppercase tracking-[0.08em] text-slate-400">
                 <tr>
                   <th className="whitespace-nowrap px-4 py-3 font-semibold">Plan</th>
                   <th className="whitespace-nowrap px-4 py-3 font-semibold">Host</th>
@@ -779,16 +862,16 @@ export const AdminConsolePage: React.FC = () => {
                   <th className="whitespace-nowrap px-4 py-3 font-semibold">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
+              <tbody className="divide-y divide-white/[0.05]">
                 {plans.map((p) => (
-                  <tr key={p.id}>
-                    <td className="px-4 py-3 font-bold text-white">{p.title}</td>
-                    <td className="whitespace-nowrap px-4 py-3">{p.host?.full_name}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{p.current_member_count} / {p.desired_capacity}</td>
-                    <td className="whitespace-nowrap px-4 py-3">{p.milestone_achieved ? "Achieved (₹29.70)" : "Open"}</td>
-                    <td className="whitespace-nowrap px-4 py-3"><Badge variant="violet">{p.status}</Badge></td>
-                    <td className="whitespace-nowrap px-4 py-3">
-                      <button onClick={() => deletePlan(p.id)} className="nc-btn-secondary py-1 text-[11px] text-rose-300">
+                  <tr key={p.id} className="transition-colors hover:bg-white/[0.025]">
+                    <td className="px-5 py-3.5 align-middle font-semibold text-white">{p.title}</td>
+                    <td className="px-5 py-3.5 align-middle text-slate-300">{p.host?.full_name}</td>
+                    <td className="px-5 py-3.5 align-middle text-right tabular-nums text-slate-200">{p.current_member_count} / {p.desired_capacity}</td>
+                    <td className="px-5 py-3.5 align-middle text-slate-300">{p.milestone_achieved ? "Achieved (₹29.70)" : "Open"}</td>
+                    <td className="px-5 py-3.5 align-middle"><Badge variant="violet">{p.status}</Badge></td>
+                    <td className="px-5 py-3.5 align-middle">
+                      <button type="button" onClick={() => deletePlan(p.id)} className="nc-btn-secondary min-h-[30px] px-2.5 py-1 text-[11px] text-rose-300">
                         <Trash2 className="h-3 w-3" /> Delete Group
                       </button>
                     </td>
@@ -802,7 +885,7 @@ export const AdminConsolePage: React.FC = () => {
         {tab === "chat_mod" && (
           <div className="nc-card overflow-x-auto">
             <table className="w-full border-collapse text-left text-xs">
-              <thead className="border-b border-white/10 bg-[#080C1A] text-slate-400">
+              <thead className="border-b border-white/[0.07] bg-[#0a0910] text-[11px] uppercase tracking-[0.08em] text-slate-400">
                 <tr>
                   <th className="whitespace-nowrap px-4 py-3 font-semibold">Group</th>
                   <th className="whitespace-nowrap px-4 py-3 font-semibold">Sender</th>
@@ -810,20 +893,21 @@ export const AdminConsolePage: React.FC = () => {
                   <th className="whitespace-nowrap px-4 py-3 font-semibold">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
+              <tbody className="divide-y divide-white/[0.05]">
                 {messages.map((m) => (
-                  <tr key={m.id}>
-                    <td className="whitespace-nowrap px-4 py-3 text-slate-300">{m.plan_title}</td>
-                    <td className="whitespace-nowrap px-4 py-3">{m.sender?.full_name || "System"}</td>
-                    <td className="px-4 py-3 text-slate-200">{m.content}</td>
-                    <td className="whitespace-nowrap px-4 py-3">
+                  <tr key={m.id} className="transition-colors hover:bg-white/[0.025]">
+                    <td className="px-5 py-3.5 align-middle font-medium text-slate-300">{m.plan_title}</td>
+                    <td className="px-5 py-3.5 align-middle text-slate-200">{m.sender?.full_name || "System"}</td>
+                    <td className="max-w-md px-5 py-3.5 align-middle text-slate-200">{m.content}</td>
+                    <td className="px-5 py-3.5 align-middle">
                       {m.message_type === "user" && (
                         <button
+                          type="button"
                           onClick={async () => {
                             await adminRequest(`/admin/messages/${m.id}`, { method: "DELETE" });
                             loadTab("chat_mod");
                           }}
-                          className="nc-btn-secondary py-1 text-[11px] text-rose-300"
+                          className="nc-btn-secondary min-h-[30px] px-2.5 py-1 text-[11px] text-rose-300"
                         >
                           Redact
                         </button>
@@ -839,7 +923,7 @@ export const AdminConsolePage: React.FC = () => {
         {tab === "rewards" && (
           <div className="nc-card overflow-x-auto">
             <table className="w-full border-collapse text-left text-xs">
-              <thead className="border-b border-white/10 bg-[#080C1A] text-slate-400">
+              <thead className="border-b border-white/[0.07] bg-[#0a0910] text-[11px] uppercase tracking-[0.08em] text-slate-400">
                 <tr>
                   <th className="whitespace-nowrap px-4 py-3 font-semibold">Ledger UID</th>
                   <th className="whitespace-nowrap px-4 py-3 font-semibold">Member</th>
@@ -849,17 +933,17 @@ export const AdminConsolePage: React.FC = () => {
                   <th className="whitespace-nowrap px-4 py-3 font-semibold">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
+              <tbody className="divide-y divide-white/[0.05]">
                 {rewards.ledger?.map((e: any) => (
-                  <tr key={e.id}>
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-violet-300">{e.ledger_uid}</td>
-                    <td className="whitespace-nowrap px-4 py-3">{e.user_name}</td>
-                    <td className="whitespace-nowrap px-4 py-3">{e.transaction_type}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right font-bold">₹{e.amount_inr.toFixed(2)}</td>
-                    <td className="whitespace-nowrap px-4 py-3"><Badge variant={e.status === "credited" ? "verified" : e.status === "failed" ? "danger" : "pending"}>{e.status}</Badge></td>
-                    <td className="whitespace-nowrap px-4 py-3">
+                  <tr key={e.id} className="transition-colors hover:bg-white/[0.025]">
+                    <td className="px-5 py-3.5 align-middle font-mono text-violet-300">{e.ledger_uid}</td>
+                    <td className="px-5 py-3.5 align-middle text-slate-200">{e.user_name}</td>
+                    <td className="px-5 py-3.5 align-middle text-slate-300">{e.transaction_type}</td>
+                    <td className="px-5 py-3.5 align-middle text-right font-semibold tabular-nums text-white">₹{e.amount_inr.toFixed(2)}</td>
+                    <td className="px-5 py-3.5 align-middle"><Badge variant={e.status === "credited" ? "verified" : e.status === "failed" ? "danger" : "pending"}>{e.status}</Badge></td>
+                    <td className="px-5 py-3.5 align-middle">
                       {e.status === "failed" && (
-                        <button onClick={() => retryReward(e.id)} className="nc-btn-primary py-1 text-[11px]">
+                        <button type="button" onClick={() => retryReward(e.id)} className="nc-btn-primary min-h-[30px] px-3 py-1 text-[11px]">
                           Retry Credit
                         </button>
                       )}
@@ -925,7 +1009,7 @@ export const AdminConsolePage: React.FC = () => {
 
             <div className="nc-card overflow-x-auto">
               <table className="w-full border-collapse text-left text-xs">
-                <thead className="border-b border-white/10 bg-[#080C1A] text-slate-400">
+                <thead className="border-b border-white/[0.07] bg-[#0a0910] text-[11px] uppercase tracking-[0.08em] text-slate-400">
                   <tr>
                     <th className="whitespace-nowrap px-4 py-3 font-semibold">Venue</th>
                     <th className="whitespace-nowrap px-4 py-3 font-semibold">Status</th>
@@ -933,16 +1017,16 @@ export const AdminConsolePage: React.FC = () => {
                     <th className="whitespace-nowrap px-4 py-3 font-semibold">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/5">
+                <tbody className="divide-y divide-white/[0.05]">
                   {venuesData.venues?.map((v: any) => (
-                    <tr key={v.id}>
-                      <td className="whitespace-nowrap px-4 py-3 font-bold text-white">{v.name} ({v.area})</td>
-                      <td className="whitespace-nowrap px-4 py-3"><Badge variant={v.partner_status === "verified_partner" ? "partner" : "neutral"}>{v.partner_status}</Badge></td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right">{v.agreement?.commission_rate_pct ?? "N/A"}%</td>
-                      <td className="whitespace-nowrap px-4 py-3">
-                        <div className="flex gap-1.5">
-                          <button onClick={() => updateVenuePartner(v.id, "verified_partner", 12)} className="nc-btn-primary py-1 text-[11px]">Approve 12%</button>
-                          <button onClick={() => updateVenuePartner(v.id, "verified_partner", 15)} className="nc-btn-secondary py-1 text-[11px]">Set 15%</button>
+                    <tr key={v.id} className="transition-colors hover:bg-white/[0.025]">
+                      <td className="px-5 py-3.5 align-middle font-semibold text-white">{v.name} <span className="font-normal text-slate-400">({v.area})</span></td>
+                      <td className="px-5 py-3.5 align-middle"><Badge variant={v.partner_status === "verified_partner" ? "partner" : "neutral"}>{v.partner_status}</Badge></td>
+                      <td className="px-5 py-3.5 align-middle text-right tabular-nums text-slate-200">{v.agreement?.commission_rate_pct ?? "N/A"}%</td>
+                      <td className="px-5 py-3.5 align-middle">
+                        <div className="flex flex-wrap gap-1.5">
+                          <button type="button" onClick={() => updateVenuePartner(v.id, "verified_partner", 12)} className="nc-btn-primary min-h-[30px] px-3 py-1 text-[11px]">Approve 12%</button>
+                          <button type="button" onClick={() => updateVenuePartner(v.id, "verified_partner", 15)} className="nc-btn-secondary min-h-[30px] px-3 py-1 text-[11px]">Set 15%</button>
                         </div>
                       </td>
                     </tr>
@@ -954,7 +1038,7 @@ export const AdminConsolePage: React.FC = () => {
             <div className="nc-card overflow-x-auto">
               <div className="border-b border-white/10 px-4 py-3 text-sm font-bold text-white">Attributed Bills &amp; Commission Settlements</div>
               <table className="w-full border-collapse text-left text-xs">
-                <thead className="border-b border-white/10 bg-[#080C1A] text-slate-400">
+                <thead className="border-b border-white/[0.07] bg-[#0a0910] text-[11px] uppercase tracking-[0.08em] text-slate-400">
                   <tr>
                     <th className="whitespace-nowrap px-4 py-3 font-semibold">Code</th>
                     <th className="whitespace-nowrap px-4 py-3 font-semibold">Venue</th>
@@ -964,17 +1048,17 @@ export const AdminConsolePage: React.FC = () => {
                     <th className="whitespace-nowrap px-4 py-3 font-semibold">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/5">
+                <tbody className="divide-y divide-white/[0.05]">
                   {venuesData.visits?.map((b: any) => (
-                    <tr key={b.id}>
-                      <td className="whitespace-nowrap px-4 py-3 font-mono text-cyan-300">{b.redemption_code}</td>
-                      <td className="whitespace-nowrap px-4 py-3">{b.venue_name}</td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right">₹{b.eligible_bill_inr.toLocaleString()}</td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right font-bold text-emerald-300">₹{b.commission_amount_inr.toLocaleString()}</td>
-                      <td className="whitespace-nowrap px-4 py-3 capitalize">{b.settlement_status}</td>
-                      <td className="whitespace-nowrap px-4 py-3">
+                    <tr key={b.id} className="transition-colors hover:bg-white/[0.025]">
+                      <td className="px-5 py-3.5 align-middle font-mono text-cyan-300">{b.redemption_code}</td>
+                      <td className="px-5 py-3.5 align-middle text-slate-200">{b.venue_name}</td>
+                      <td className="px-5 py-3.5 align-middle text-right tabular-nums text-slate-200">₹{b.eligible_bill_inr.toLocaleString()}</td>
+                      <td className="px-5 py-3.5 align-middle text-right font-semibold tabular-nums text-emerald-300">₹{b.commission_amount_inr.toLocaleString()}</td>
+                      <td className="px-5 py-3.5 align-middle capitalize text-slate-300">{b.settlement_status}</td>
+                      <td className="px-5 py-3.5 align-middle">
                         {b.status === "completed" && b.settlement_status === "pending" && (
-                          <button onClick={() => settleVisit(b.id)} className="nc-btn-primary py-1 text-[11px]">Mark Settled</button>
+                          <button type="button" onClick={() => settleVisit(b.id)} className="nc-btn-primary min-h-[30px] px-3 py-1 text-[11px]">Mark Settled</button>
                         )}
                       </td>
                     </tr>
@@ -986,9 +1070,9 @@ export const AdminConsolePage: React.FC = () => {
         )}
 
         {tab === "reports" && (
-          <div className="space-y-3">
+          <div className="space-y-3.5">
             {reports.map((r) => (
-              <div key={r.id} className="nc-card flex flex-wrap items-center justify-between gap-4 p-4 text-xs">
+              <div key={r.id} className="nc-card flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6 text-xs">
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="font-bold text-white">[{r.target_type.toUpperCase()}] {r.reason}</span>
@@ -1010,9 +1094,9 @@ export const AdminConsolePage: React.FC = () => {
         )}
 
         {tab === "tickets" && (
-          <div className="space-y-3">
+          <div className="space-y-3.5">
             {tickets.map((t) => (
-              <div key={t.id} className="nc-card flex flex-wrap items-center justify-between gap-4 p-4 text-xs">
+              <div key={t.id} className="nc-card flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6 text-xs">
                 <div className="max-w-2xl space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-violet-300">{t.ticket_uid}</span>
@@ -1128,7 +1212,7 @@ export const AdminConsolePage: React.FC = () => {
         {tab === "audit" && (
           <div className="nc-card overflow-x-auto">
             <table className="w-full border-collapse text-left text-xs">
-              <thead className="border-b border-white/10 bg-[#080C1A] text-slate-400">
+              <thead className="border-b border-white/[0.07] bg-[#0a0910] text-[11px] uppercase tracking-[0.08em] text-slate-400">
                 <tr>
                   <th className="whitespace-nowrap px-4 py-3 font-semibold">Time</th>
                   <th className="whitespace-nowrap px-4 py-3 font-semibold">Actor</th>
@@ -1137,14 +1221,14 @@ export const AdminConsolePage: React.FC = () => {
                   <th className="whitespace-nowrap px-4 py-3 font-semibold">Details</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
+              <tbody className="divide-y divide-white/[0.05]">
                 {auditLogs.map((l) => (
-                  <tr key={l.id}>
-                    <td className="whitespace-nowrap px-4 py-3 text-slate-400">{new Date(l.created_at).toLocaleString()}</td>
-                    <td className="whitespace-nowrap px-4 py-3">{l.actor_name} ({l.actor_role})</td>
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-violet-300">{l.action}</td>
-                    <td className="whitespace-nowrap px-4 py-3">{l.entity_type} #{l.entity_id}</td>
-                    <td className="px-4 py-3 font-mono text-[11px] text-slate-400">{JSON.stringify(l.details)}</td>
+                  <tr key={l.id} className="transition-colors hover:bg-white/[0.025]">
+                    <td className="whitespace-nowrap px-5 py-3.5 align-middle text-slate-400 tabular-nums">{new Date(l.created_at).toLocaleString()}</td>
+                    <td className="whitespace-nowrap px-5 py-3.5 align-middle text-slate-200">{l.actor_name} <span className="text-slate-400">({l.actor_role})</span></td>
+                    <td className="whitespace-nowrap px-5 py-3.5 align-middle font-mono text-violet-300">{l.action}</td>
+                    <td className="whitespace-nowrap px-5 py-3.5 align-middle text-slate-300">{l.entity_type} #{l.entity_id}</td>
+                    <td className="max-w-xs truncate px-5 py-3.5 align-middle font-mono text-[11px] text-slate-400" title={JSON.stringify(l.details)}>{JSON.stringify(l.details)}</td>
                   </tr>
                 ))}
               </tbody>
