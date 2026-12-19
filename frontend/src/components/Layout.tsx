@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { prefetchApi } from "../api/client";
-import { AmbientBackdrop, LivePulse, PageFade, BrandCrest } from "./MotionPrimitives";
+import { AmbientBackdrop, LivePulse, PageFade, BrandWordmark } from "./MotionPrimitives";
 
 interface NavItem {
   label: string;
@@ -171,9 +171,8 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
-          <Link to={user ? "/home" : "/"} className="flex items-center gap-2">
-            <BrandCrest size={30} />
-            <span className="text-base font-extrabold tracking-tight text-white">NIGHT GO</span>
+          <Link to={user ? "/home" : "/"} className="flex items-center">
+            <BrandWordmark height={32} />
           </Link>
         </div>
         <div className="flex items-center gap-2">
@@ -229,11 +228,10 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           <Link
             to={user ? "/home" : "/"}
             onClick={() => setMobileOpen(false)}
-            className="group flex items-center gap-2.5"
+            className="group flex flex-col gap-1"
           >
-            <BrandCrest size={34} />
-            <div>
-              <div className="text-[15px] font-bold tracking-tight text-white">NIGHT GO</div>
+            <BrandWordmark height={36} />
+            <div className="pl-0.5">
               <LivePulse label={user?.city_area?.split(",")[0] || "Delhi NCR"} color="violet" />
             </div>
           </Link>

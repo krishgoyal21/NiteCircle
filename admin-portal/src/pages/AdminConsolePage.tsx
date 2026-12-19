@@ -25,6 +25,7 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recha
 import { adminRequest, downloadAdminFile, getApiBase } from "../api/client";
 import { useAdminAuth } from "../context/AdminAuthContext";
 import { Badge } from "../components/Badge";
+import { NightGoWordmark } from "../components/BrandMark";
 
 type AdminTab =
   | "overview"
@@ -397,16 +398,16 @@ export const AdminConsolePage: React.FC = () => {
         }`}
       >
         <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#8B5CF6]/40 bg-[#8B5CF6]/15 text-[#C084FC]">
-              <ShieldCheck className="h-4 w-4" />
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center gap-2">
+              <NightGoWordmark height={32} />
+              <span className="rounded-md border border-[#8B5CF6]/35 bg-[#8B5CF6]/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#C084FC]">
+                Admin
+              </span>
             </div>
-            <div>
-              <div className="text-sm font-bold tracking-tight text-white">NIGHT GO ADMIN</div>
-              <div className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.14em] text-emerald-400">
-                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
-                Live Console
-              </div>
+            <div className="flex items-center gap-1.5 pl-0.5 text-[10px] font-medium uppercase tracking-[0.14em] text-emerald-400">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+              Live Console
             </div>
           </div>
           <button

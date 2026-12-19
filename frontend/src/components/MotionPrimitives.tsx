@@ -19,108 +19,89 @@ export const AmbientBackdrop: React.FC = () => {
   );
 };
 
-/** Bespoke sculpted NIGHT GO Eclipse-Orbit & Polaris Star crest */
+/** Official NIGHT GO Eclipse-Crescent compact badge */
 export const BrandCrest: React.FC<{ size?: number; animated?: boolean }> = ({
-  size = 44,
-  animated = false,
+  size = 38,
 }) => {
   const uid = React.useId().replace(/:/g, "");
   return (
-    <motion.svg
+    <svg
       width={size}
       height={size}
       viewBox="0 0 64 64"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className="shrink-0 drop-shadow-[0_4px_14px_rgba(168,85,247,0.35)]"
-      whileHover={{ scale: 1.06, rotate: 3 }}
-      transition={{ type: "spring", stiffness: 360, damping: 22 }}
+      className="shrink-0 transition-transform duration-150 hover:scale-105"
     >
       <defs>
-        <linearGradient id={`${uid}-bg`} x1="2" y1="2" x2="62" y2="62" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#191620" />
-          <stop offset="1" stopColor="#09090D" />
-        </linearGradient>
-        <linearGradient id={`${uid}-rim`} x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#C084FC" stopOpacity="0.7" />
-          <stop offset="0.5" stopColor="#EC4899" stopOpacity="0.4" />
-          <stop offset="1" stopColor="#FFFFFF" stopOpacity="0.12" />
-        </linearGradient>
-        <linearGradient id={`${uid}-moon`} x1="14" y1="13" x2="46" y2="49" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#FFFFFF" />
-          <stop offset="0.48" stopColor="#A855F7" />
-          <stop offset="1" stopColor="#EC4899" />
-        </linearGradient>
-        <linearGradient id={`${uid}-orbit`} x1="10" y1="12" x2="54" y2="52" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#C084FC" />
-          <stop offset="0.5" stopColor="#A855F7" />
-          <stop offset="1" stopColor="#EC4899" />
+        <linearGradient id={`${uid}-arc`} x1="12" y1="8" x2="52" y2="56" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#A855F7" />
+          <stop offset="55%" stopColor="#8B5CF6" />
+          <stop offset="100%" stopColor="#6D28D9" />
         </linearGradient>
       </defs>
-
-      {/* Architectural obsidian squircle badge */}
-      <rect
-        x="2"
-        y="2"
-        width="60"
-        height="60"
-        rx="16"
-        fill={`url(#${uid}-bg)`}
-        stroke={`url(#${uid}-rim)`}
-        strokeWidth="1.6"
-      />
-
-      {/* Subtle inner nocturnal halo */}
-      <circle cx="32" cy="32" r="22" fill="rgba(139,92,246,0.06)" />
-
-      {/* Broken orbital social circle (rotates subtly when animated) */}
-      <motion.g
-        style={{ transformOrigin: "32px 32px" }}
-        animate={animated ? { rotate: 360 } : undefined}
-        transition={animated ? { duration: 14, repeat: Infinity, ease: "linear" } : undefined}
+      <rect width="64" height="64" rx="16" fill="#07070B" />
+      <rect x="1.2" y="1.2" width="61.6" height="61.6" rx="14.8" stroke="rgba(255,255,255,0.12)" strokeWidth="1.2" />
+      <path d="M 12 24 A 21 21 0 0 1 52 24 A 24 19 0 0 0 12 24 Z" fill={`url(#${uid}-arc)`} />
+      <path d="M 52 40 A 21 21 0 0 1 12 40 A 24 19 0 0 0 52 40 Z" fill={`url(#${uid}-arc)`} />
+      <text
+        x="32"
+        y="33"
+        textAnchor="middle"
+        dominantBaseline="central"
+        fontFamily="Plus Jakarta Sans, Inter, system-ui, sans-serif"
+        fontSize="14"
+        fontWeight="800"
+        letterSpacing="1.2"
       >
-        <circle
-          cx="32"
-          cy="32"
-          r="20.5"
-          stroke={`url(#${uid}-orbit)`}
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeDasharray="46 14 14 14"
-          opacity="0.85"
-        />
-      </motion.g>
+        <tspan fill="#FFFFFF">N</tspan>
+        <tspan fill="#8B5CF6">G</tspan>
+      </text>
+    </svg>
+  );
+};
 
-      {/* Sculpted crescent night eclipse */}
-      <motion.path
-        d="M43.5 17.5A17.2 17.2 0 1 0 45 45.2A13.6 13.6 0 1 1 43.5 17.5Z"
-        fill={`url(#${uid}-moon)`}
-        initial={animated ? { scale: 0.75, opacity: 0 } : undefined}
-        animate={{ scale: 1, opacity: 1 }}
-        transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-        style={{ transformOrigin: "30px 32px" }}
-      />
-
-      {/* 4-point Polaris nightlife spark */}
-      <motion.path
-        d="M41.5 18.5L43.2 24.3L49 26L43.2 27.7L41.5 33.5L39.8 27.7L34 26L39.8 24.3L41.5 18.5Z"
-        fill="#FFFFFF"
-        initial={animated ? { scale: 0, rotate: -45, opacity: 0 } : undefined}
-        animate={{ scale: 1, rotate: 0, opacity: 1 }}
-        transition={{ duration: 0.5, delay: 0.18, type: "spring", stiffness: 260, damping: 18 }}
-        style={{ transformOrigin: "41.5px 26px" }}
-      />
-
-      {/* Micro companion star */}
-      <motion.circle
-        cx="49"
-        cy="16.5"
-        r="1.7"
-        fill="#BAE6FD"
-        animate={animated ? { opacity: [0.4, 1, 0.4], scale: [0.9, 1.25, 0.9] } : undefined}
-        transition={animated ? { duration: 2, repeat: Infinity, ease: "easeInOut" } : undefined}
-      />
-    </motion.svg>
+/** Official NIGHT GO Wordmark with tapered violet eclipse arcs */
+export const BrandWordmark: React.FC<{ height?: number; className?: string }> = ({
+  height = 38,
+  className = "",
+}) => {
+  const uid = React.useId().replace(/:/g, "");
+  return (
+    <svg
+      height={height}
+      viewBox="0 0 210 76"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={`shrink-0 ${className}`}
+      aria-label="NIGHT GO"
+    >
+      <defs>
+        <linearGradient id={`${uid}-wm`} x1="60" y1="6" x2="152" y2="70" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#A855F7" />
+          <stop offset="50%" stopColor="#8B5CF6" />
+          <stop offset="100%" stopColor="#7C3AED" />
+        </linearGradient>
+      </defs>
+      {/* Top tapered eclipse arc */}
+      <path d="M 65 25 A 40 40 0 0 1 145 25 A 44 36 0 0 0 65 25 Z" fill={`url(#${uid}-wm)`} />
+      {/* Bottom tapered eclipse arc */}
+      <path d="M 145 51 A 40 40 0 0 1 65 51 A 44 36 0 0 0 145 51 Z" fill={`url(#${uid}-wm)`} />
+      {/* NIGHT (white) + GO (electric violet) */}
+      <text
+        x="105"
+        y="39"
+        textAnchor="middle"
+        dominantBaseline="central"
+        fontFamily="Plus Jakarta Sans, Inter, system-ui, sans-serif"
+        fontSize="24"
+        fontWeight="700"
+        letterSpacing="2.4"
+      >
+        <tspan fill="#FFFFFF">NIGHT </tspan>
+        <tspan fill={`url(#${uid}-wm)`}>GO</tspan>
+      </text>
+    </svg>
   );
 };
 

@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
-import { AmbientBackdrop, BrandCrest } from "../components/MotionPrimitives";
+import { AmbientBackdrop, BrandWordmark } from "../components/MotionPrimitives";
 
 const COMPANY_ADMIN_EMAIL = "nightgo.info@gmail.com";
 
@@ -159,13 +159,10 @@ export const AdminLoginPage: React.FC = () => {
               <ArrowLeft className="h-3.5 w-3.5" /> Back
             </button>
             <Link to="/" className="flex items-center gap-2.5 text-sm font-bold text-white">
-              <BrandCrest size={34} />
-              <div>
-                <div className="text-base font-extrabold tracking-tight text-white">NIGHT GO</div>
-                <div className="text-[10px] font-medium uppercase tracking-widest text-[#C084FC]">
-                  Dedicated Admin Panel
-                </div>
-              </div>
+              <BrandWordmark height={36} />
+              <span className="rounded-md border border-[#8B5CF6]/35 bg-[#8B5CF6]/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-[#C084FC]">
+                Admin
+              </span>
             </Link>
           </div>
           <Link

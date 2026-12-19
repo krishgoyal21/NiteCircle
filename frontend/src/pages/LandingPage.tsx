@@ -32,7 +32,7 @@ import {
   MilestoneRing,
   StaggerGrid,
   StaggerItem,
-  BrandCrest,
+  BrandWordmark,
 } from "../components/MotionPrimitives";
 
 const DELHI_NCR_ZONES = [
@@ -154,15 +154,10 @@ export const LandingPage: React.FC = () => {
               <ArrowLeft className="h-4 w-4" />
             </button>
             <Link to="/" className="flex items-center gap-2.5">
-              <BrandCrest size={34} />
-              <div className="flex items-baseline gap-2">
-                <span className="text-base font-extrabold tracking-[-0.02em] text-white sm:text-lg">
-                  NIGHT GO
-                </span>
-                <span className="hidden text-[11px] font-medium uppercase tracking-[0.14em] text-[#A6A3AF] sm:inline">
-                  Delhi NCR
-                </span>
-              </div>
+              <BrandWordmark height={38} />
+              <span className="hidden text-[11px] font-medium uppercase tracking-[0.14em] text-[#A6A3AF] sm:inline">
+                Delhi NCR
+              </span>
             </Link>
           </div>
 
@@ -807,9 +802,8 @@ export const LandingPage: React.FC = () => {
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
           <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <div className="flex items-center gap-2.5">
-                <BrandCrest size={32} />
-                <span className="text-base font-extrabold text-white">NIGHT GO</span>
+              <div className="flex items-center">
+                <BrandWordmark height={36} />
               </div>
               <p className="mt-3 text-xs leading-relaxed text-[#A6A3AF]">
                 Find Your People. Find Your Place. Go Out. AI-powered social nightlife discovery

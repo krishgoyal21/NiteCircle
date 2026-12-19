@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { adminRequest, getApiBase, setCustomApiBase } from "../api/client";
 import { useAdminAuth } from "../context/AdminAuthContext";
+import { NightGoWordmark } from "../components/BrandMark";
 
 const COMPANY_ADMIN_EMAIL = "nightgo.info@gmail.com";
 
@@ -127,11 +128,11 @@ export const AdminLoginPage: React.FC = () => {
       />
       <div className="nc-panel-enter relative z-10 w-full max-w-md space-y-4">
         <div className="flex items-center justify-between">
-          <div>
-            <div className="text-lg font-bold tracking-tight text-white">NIGHT GO ADMIN</div>
-            <div className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#C084FC]">
-              Standalone Operations Suite
-            </div>
+          <div className="flex items-center gap-2.5">
+            <NightGoWordmark height={38} />
+            <span className="rounded-md border border-[#8B5CF6]/35 bg-[#8B5CF6]/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#C084FC]">
+              Admin
+            </span>
           </div>
           <button
             type="button"
