@@ -120,7 +120,7 @@ export const ForgotPasswordPage: React.FC = () => {
             <button
               type="submit"
               disabled={loading}
-              className="nc-btn-primary nc-shimmer w-full py-3"
+              className="nc-btn-primary w-full py-3"
             >
               {loading ? "Sending Email OTP..." : "Send Password Reset OTP"}
             </button>
@@ -208,7 +208,7 @@ export const ForgotPasswordPage: React.FC = () => {
               <button
                 type="submit"
                 disabled={loading}
-                className="nc-btn-primary nc-shimmer flex-1 py-3"
+                className="nc-btn-primary flex-1 py-3"
               >
                 <KeyRound className="h-4 w-4" />
                 {loading ? "Updating..." : "Reset Password"}

@@ -119,10 +119,10 @@ export const AdminLoginPage: React.FC = () => {
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#07070b] px-4 py-12">
       <div className="nc-grid-bg pointer-events-none absolute inset-0 opacity-65" />
       <div
-        className="pointer-events-none absolute inset-x-0 -top-40 mx-auto h-[380px] max-w-3xl rounded-full opacity-55 blur-[130px]"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[480px]"
         style={{
           background:
-            "radial-gradient(ellipse at center, rgba(139, 92, 246, 0.24) 0%, rgba(109, 40, 217, 0.08) 55%, transparent 100%)",
+            "radial-gradient(ellipse 65% 55% at 50% 0%, rgba(139, 92, 246, 0.16) 0%, rgba(109, 40, 217, 0.04) 55%, transparent 100%)",
         }}
       />
       <div className="nc-panel-enter relative z-10 w-full max-w-md space-y-4">

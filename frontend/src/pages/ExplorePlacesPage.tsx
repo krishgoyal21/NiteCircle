@@ -73,11 +73,11 @@ export const ExplorePlacesPage: React.FC = () => {
       </div>
 
       {/* Filters */}
-      <div className="nc-card space-y-3 p-4">
+      <div className="nc-card space-y-4 p-5 sm:p-6">
         <div className="flex items-center gap-2 text-xs font-semibold text-slate-300">
           <Filter className="h-3.5 w-3.5 text-blue-400" /> Venue Filters
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-500" />
             <input

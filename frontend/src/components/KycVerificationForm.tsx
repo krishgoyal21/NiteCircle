@@ -249,7 +249,7 @@ export const KycVerificationForm: React.FC<KycVerificationFormProps> = ({
         </span>
       </div>
 
-      <button type="submit" disabled={loading} className="nc-btn-primary nc-shimmer w-full py-3 text-sm">
+      <button type="submit" disabled={loading} className="nc-btn-primary w-full py-3 text-sm">
         <ShieldCheck className="h-4 w-4" />
         {loading ? "Uploading & Submitting Verification..." : submitLabel}
       </button>

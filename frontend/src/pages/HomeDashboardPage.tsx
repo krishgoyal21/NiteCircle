@@ -143,9 +143,9 @@ export const HomeDashboardPage: React.FC = () => {
     : people;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-10">
       {/* A. Header & Quick Actions */}
-      <div className="nc-card-elevated nc-shimmer flex flex-col justify-between gap-5 p-6 sm:flex-row sm:items-center">
+      <div className="nc-card-elevated flex flex-col justify-between gap-6 p-7 sm:flex-row sm:items-center">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
             {user?.is_eligible_member ? (

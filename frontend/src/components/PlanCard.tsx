@@ -26,7 +26,7 @@ export const PlanCard: React.FC<{
 
   return (
     <div onMouseEnter={() => prefetchApi(`/plans/${plan.id}`)} className="h-full">
-      <SpotlightCard className="flex h-full flex-col justify-between p-5">
+      <SpotlightCard className="flex h-full flex-col justify-between p-6">
         <div>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">

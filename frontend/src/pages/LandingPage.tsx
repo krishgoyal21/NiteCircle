@@ -141,7 +141,7 @@ export const LandingPage: React.FC = () => {
       </div>
 
       {/* Navigation Header */}
-      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#09090D]/85 backdrop-blur-2xl">
+      <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#07070b]/95">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
           <div className="flex items-center gap-2.5">
             <button

@@ -50,45 +50,43 @@
 
 @layer components {
   .nc-card {
-    @apply relative rounded-2xl border border-white/[0.065] bg-[#0e0d14]/90 backdrop-blur-xl transition-all duration-200;
-    box-shadow: 0 12px 32px -18px rgba(0, 0, 0, 0.85), inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+    @apply relative rounded-2xl border border-white/[0.075] bg-[#100f17] transition-colors duration-150;
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.04);
   }
 
   .nc-card:hover {
-    border-color: rgba(255, 255, 255, 0.13);
-    box-shadow: 0 20px 44px -18px rgba(0, 0, 0, 0.92), inset 0 1px 0 0 rgba(255, 255, 255, 0.09);
+    border-color: rgba(255, 255, 255, 0.15);
   }
 
   .nc-card-elevated {
-    @apply relative rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[#13121b] to-[#0b0a10] backdrop-blur-2xl transition-all duration-200;
-    box-shadow: 0 28px 64px -20px rgba(0, 0, 0, 0.92), inset 0 1px 0 0 rgba(255, 255, 255, 0.07);
+    @apply relative rounded-2xl border border-white/[0.09] bg-[#13121b] transition-colors duration-150;
+    box-shadow: 0 20px 44px -20px rgba(0, 0, 0, 0.78), inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
   }
 
   .nc-card-elevated:hover {
-    border-color: rgba(168, 85, 247, 0.28);
+    border-color: rgba(139, 92, 246, 0.3);
   }
 
   .nc-holo-card {
-    background: linear-gradient(160deg, #171522 0%, #0d0c13 60%, #12101a 100%);
-    border: 1px solid rgba(168, 85, 247, 0.26);
-    box-shadow: 0 20px 48px -20px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-    transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s ease, box-shadow 0.22s ease;
+    background: linear-gradient(160deg, #161421 0%, #0e0d15 100%);
+    border: 1px solid rgba(139, 92, 246, 0.28);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.16s ease;
   }
 
   .nc-holo-card:hover {
     transform: translateY(-2px);
     border-color: rgba(168, 85, 247, 0.45);
-    box-shadow: 0 24px 52px -18px rgba(139, 92, 246, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.12);
   }
 
   .nc-input {
-    @apply w-full rounded-xl border border-white/[0.09] bg-[#0b0a10] px-3.5 py-2.5 text-base sm:text-sm text-white placeholder-[#7c798a] outline-none transition duration-150 focus:border-[#8B5CF6]/70 focus:bg-[#07070b] focus:ring-2 focus:ring-[#8B5CF6]/20;
+    @apply w-full rounded-xl border border-white/[0.1] bg-[#0b0a10] px-4 py-2.5 text-base sm:text-sm text-white placeholder-[#7c798a] outline-none transition-colors duration-150 focus:border-[#8B5CF6]/70 focus:bg-[#08070c] focus:ring-2 focus:ring-[#8B5CF6]/20;
   }
 
   .nc-btn-primary {
-    @apply relative inline-flex min-h-[40px] items-center justify-center gap-2 overflow-hidden rounded-xl border border-white/15 px-4 py-2 text-sm font-semibold text-white transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50;
+    @apply relative inline-flex min-h-[42px] items-center justify-center gap-2 overflow-hidden rounded-xl border border-white/15 px-5 py-2.5 text-sm font-semibold text-white transition-transform duration-150 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50;
     background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 55%, #6d28d9 100%);
-    box-shadow: 0 6px 20px -6px rgba(124, 58, 237, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+    box-shadow: 0 6px 18px -6px rgba(124, 58, 237, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.22);
   }
 
   .nc-btn-primary::before {
@@ -96,8 +94,8 @@
     position: absolute;
     inset: 0;
     transform: translateX(-110%) skewX(-18deg);
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent);
-    transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+    transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
     pointer-events: none;
   }
 
@@ -105,12 +103,8 @@
     transform: translateX(120%) skewX(-18deg);
   }
 
-  .nc-btn-primary:hover:not(:disabled) {
-    box-shadow: 0 10px 26px -6px rgba(139, 92, 246, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.3);
-  }
-
   .nc-btn-secondary {
-    @apply inline-flex min-h-[40px] items-center justify-center gap-2 rounded-xl border border-white/[0.09] bg-white/[0.03] px-4 py-2 text-sm font-medium text-slate-200 backdrop-blur-md transition-all duration-150 hover:-translate-y-0.5 hover:border-white/[0.18] hover:bg-white/[0.06] hover:text-white active:translate-y-0 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-[#161520] px-4 py-2.5 text-sm font-medium text-slate-200 transition-colors duration-150 hover:border-white/[0.2] hover:bg-[#1d1b29] hover:text-white active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50;
   }
 }
 

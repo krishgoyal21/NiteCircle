@@ -386,13 +386,13 @@ export const AdminConsolePage: React.FC = () => {
       {mobileNavOpen && (
         <div
           onClick={() => setMobileNavOpen(false)}
-          className="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm lg:hidden"
+          className="fixed inset-0 z-40 bg-black/80 lg:hidden"
         />
       )}
 
       {/* Operations Left Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col border-r border-white/[0.06] bg-[#0b0a10]/95 backdrop-blur-2xl transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col border-r border-white/[0.06] bg-[#0b0a10] transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
           mobileNavOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -483,7 +483,7 @@ export const AdminConsolePage: React.FC = () => {
 
       {/* Main Operations Content Area */}
       <div className="relative z-10 flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#07070b]/85 px-4 py-3.5 backdrop-blur-xl sm:px-6">
+        <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#07070b] px-5 py-4 sm:px-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <button
@@ -521,7 +521,7 @@ export const AdminConsolePage: React.FC = () => {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 space-y-5 px-4 py-6 sm:px-6">
+        <main className="mx-auto w-full max-w-[1440px] flex-1 space-y-6 px-5 py-6 sm:px-8 sm:py-8 lg:px-10">
           {feedback && (
             <div className="nc-panel-enter rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3 text-xs text-emerald-200">
               {feedback}
@@ -1173,7 +1173,7 @@ export const AdminConsolePage: React.FC = () => {
       </div>
 
       {ticketPrompt && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md" onClick={() => setTicketPrompt(null)}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" onClick={() => setTicketPrompt(null)}>
           <form onSubmit={submitTicketResponse} onClick={(e) => e.stopPropagation()} className="nc-card-elevated w-full max-w-md space-y-4 p-6">
             <h3 className="text-base font-bold text-white">Resolve Ticket: {ticketPrompt.subject}</h3>
             <textarea

@@ -150,7 +150,7 @@ export const LoginPage: React.FC = () => {
                   </button>
                 </div>
               </div>
-              <button type="submit" disabled={loading} className="nc-btn-primary nc-shimmer w-full py-3">
+              <button type="submit" disabled={loading} className="nc-btn-primary w-full py-3">
                 <LogIn className="h-4 w-4" />
                 {loading ? "Signing in..." : "Sign In"}
               </button>

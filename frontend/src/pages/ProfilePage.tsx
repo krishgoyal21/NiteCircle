@@ -509,7 +509,7 @@ export const ProfilePage: React.FC = () => {
 
       {deleteOpen && (
         <div
-          className="fixed inset-0 z-[95] flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
+          className="fixed inset-0 z-[95] flex items-center justify-center bg-black/80 p-4"
           onClick={() => setDeleteOpen(false)}
         >
           <form

@@ -156,11 +156,11 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   };
 
   return (
-    <div className="relative flex min-h-screen w-full max-w-full flex-col overflow-x-hidden bg-[#09090D] text-white lg:flex-row">
+    <div className="relative flex min-h-screen w-full max-w-full flex-col overflow-x-hidden bg-[#07070b] text-white lg:flex-row">
       <AmbientBackdrop />
 
       {/* Mobile Header */}
-      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-white/[0.08] bg-[#09090D]/90 px-4 py-3 backdrop-blur-xl lg:hidden">
+      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-white/[0.07] bg-[#0a090f] px-4 py-3 lg:hidden">
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -214,14 +214,14 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setMobileOpen(false)}
-            className="fixed inset-0 z-40 bg-black/65 backdrop-blur-sm lg:hidden"
+            className="fixed inset-0 z-40 bg-black/75 lg:hidden"
           />
         )}
       </AnimatePresence>
 
       {/* Sidebar Navigation */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-72 shrink-0 flex-col border-r border-white/[0.06] bg-[#0a090f]/95 backdrop-blur-2xl transition-transform duration-300 lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[248px] lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 w-72 shrink-0 flex-col border-r border-white/[0.06] bg-[#0b0a10] transition-transform duration-200 lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[252px] lg:translate-x-0 ${
           mobileOpen ? "flex translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -363,13 +363,13 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       </aside>
 
       {/* Main Content */}
-      <div className="relative z-10 flex min-w-0 flex-1 flex-col pb-20 lg:pb-0">
-        <main className="mx-auto w-full max-w-7xl flex-1 px-3.5 py-5 sm:px-6 sm:py-6 lg:px-8">
-          <div className="mb-4 flex items-center">
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col pb-24 lg:pb-0">
+        <main className="mx-auto w-full max-w-[1360px] flex-1 px-5 py-6 sm:px-8 sm:py-8 lg:px-10 lg:py-9">
+          <div className="mb-6 flex items-center">
             <button
               type="button"
               onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/"))}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#191620]/85 px-3 py-1.5 text-xs font-semibold text-[#A6A3AF] transition hover:border-[#A855F7]/50 hover:text-white active:scale-95"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#12111a] px-3.5 py-1.5 text-xs font-medium text-slate-400 transition hover:border-white/20 hover:text-white active:scale-95"
               aria-label="Go Back"
             >
               <ArrowLeft className="h-3.5 w-3.5" /> Back
@@ -377,8 +377,8 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           </div>
           <PageFade key={location.pathname}>{children}</PageFade>
         </main>
-        <footer className="border-t border-white/10 bg-[#09090D]/85 px-4 py-4 text-xs text-[#A6A3AF] backdrop-blur-md sm:px-6">
-          <div className="mx-auto flex max-w-7xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <footer className="border-t border-white/[0.06] bg-[#07070b] px-5 py-5 text-xs text-[#A6A3AF] sm:px-8 lg:px-10">
+          <div className="mx-auto flex max-w-[1360px] flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <span className="font-semibold text-white">NIGHT GO · Delhi NCR</span> — Find Your People. Find Your Place. Go Out.
             </div>
@@ -391,7 +391,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               <Link to="/privacy" className="hover:text-white">Privacy</Link>
             </div>
           </div>
-          <div className="mx-auto mt-2 max-w-7xl text-[11px] text-[#A6A3AF]/80">
+          <div className="mx-auto mt-2 max-w-[1360px] text-[11px] text-[#A6A3AF]/80">
             NIGHT GO is a social nightlife discovery and group-matching platform (NOT a dating app). Identity verification helps improve trust but does not guarantee another member&apos;s behaviour or personal safety.
           </div>
         </footer>
@@ -400,7 +400,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       {/* Mobile Bottom Tab Bar */}
       <nav
         aria-label="Mobile Navigation"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#111017]/95 px-2 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] backdrop-blur-2xl lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-[#0b0a10] px-2 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] lg:hidden"
       >
         <div className="mx-auto flex max-w-md items-center justify-around">
           {mobileBottomNav.map((item) => {

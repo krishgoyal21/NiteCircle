@@ -59,7 +59,7 @@ export const WalletPage: React.FC = () => {
 
       {/* Holographic Hero Balance + Metrics */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        <div className="nc-holo-card nc-shimmer relative overflow-hidden rounded-2xl p-5">
+        <div className="nc-holo-card relative overflow-hidden rounded-2xl p-6">
           <div className="flex items-center justify-between text-xs font-semibold text-violet-200">
             <span>Available Credit</span>
             <Sparkles className="h-4 w-4 text-emerald-300" />

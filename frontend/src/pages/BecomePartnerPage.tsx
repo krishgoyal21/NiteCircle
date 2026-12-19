@@ -190,7 +190,7 @@ export const BecomePartnerPage: React.FC = () => {
             </div>
           </div>
 
-          <button type="submit" disabled={loading} className="nc-btn-primary nc-shimmer w-full py-3">
+          <button type="submit" disabled={loading} className="nc-btn-primary w-full py-3">
             {loading ? "Submitting Application..." : "Submit Partner Application & Open Portal"}
             <ArrowRight className="h-4 w-4" />
           </button>

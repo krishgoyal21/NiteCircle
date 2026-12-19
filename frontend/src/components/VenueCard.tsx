@@ -19,7 +19,7 @@ export const VenueCard: React.FC<{ venue: Venue }> = ({ venue }) => {
             <img
               src={imgUrl}
               alt={venue.name}
-              className="h-full w-full object-cover opacity-85 transition duration-700 group-hover:scale-110"
+              className="h-full w-full object-cover opacity-85 transition duration-300 group-hover:scale-105"
               onError={(e) => {
                 (e.currentTarget as HTMLImageElement).style.display = "none";
               }}
@@ -47,7 +47,7 @@ export const VenueCard: React.FC<{ venue: Venue }> = ({ venue }) => {
           )}
         </div>
 
-        <div className="p-5">
+        <div className="p-6">
           <div className="flex items-start justify-between gap-2">
             <h3 className="text-lg font-bold text-white transition group-hover:text-cyan-300">
               {venue.name}

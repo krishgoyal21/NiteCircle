@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, Link, useLocation } from "react-router-dom";
-import { motion } from "framer-motion";
 import {
   ShieldCheck,
   Smartphone,
@@ -83,12 +82,8 @@ export const OtpVerifyPage: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto max-w-xl py-6">
-      <motion.div
-        initial={{ opacity: 0, y: 14 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="nc-card-elevated p-7"
-      >
+    <div className="mx-auto max-w-2xl py-6 sm:py-10">
+      <div className="nc-card-elevated space-y-6 p-7 sm:p-9">
         <div className="flex items-center justify-between">
           <Badge variant="violet" icon="shield">
             Step 2 of 4 · OTP Verification
@@ -166,11 +161,11 @@ export const OtpVerifyPage: React.FC = () => {
               className="nc-input text-center font-mono text-lg tracking-widest"
             />
           </div>
-          <button type="submit" disabled={loading || !code} className="nc-btn-primary nc-shimmer w-full py-3">
+          <button type="submit" disabled={loading || !code} className="nc-btn-primary w-full py-3">
             Verify OTP & Continue
           </button>
         </form>
-      </motion.div>
+      </div>
     </div>
   );
 };
@@ -248,14 +243,9 @@ export const VerificationStatusPage: React.FC = () => {
   ];
 
   return (
-    <div className="mx-auto max-w-5xl py-4 sm:py-6">
+    <div className="mx-auto max-w-6xl space-y-8 py-4 sm:py-6">
       {/* Studio Header Strip */}
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-        className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.06] pb-5"
-      >
+      <div className="flex flex-wrap items-end justify-between gap-5 border-b border-white/[0.06] pb-6">
         <div>
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <Badge variant="violet" icon="shield">
@@ -313,17 +303,12 @@ export const VerificationStatusPage: React.FC = () => {
             )
           )}
         </div>
-      </motion.div>
+      </div>
 
-      <div className="grid gap-6 lg:grid-cols-12">
+      <div className="grid gap-8 lg:grid-cols-12">
         {/* Left: Live Review Pipeline & Upload Form */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.28, delay: 0.04, ease: [0.16, 1, 0.3, 1] }}
-          className="space-y-6 lg:col-span-7"
-        >
-          <div className="nc-card-elevated overflow-hidden p-6">
+        <div className="space-y-6 lg:col-span-7">
+          <div className="nc-card-elevated overflow-hidden p-7">
             {isUnderProcess && (
               <div className="relative mb-6 overflow-hidden rounded-full bg-white/[0.06] h-1">
                 <div className="nc-scan-beam h-full w-1/3 rounded-full bg-gradient-to-r from-transparent via-[#A855F7] to-transparent" />
@@ -379,7 +364,7 @@ export const VerificationStatusPage: React.FC = () => {
           </div>
 
           {(!isUnderProcess || showReupload) && !isApproved && (
-            <div className="nc-card-elevated p-6">
+            <div className="nc-card-elevated p-7">
               <KycVerificationForm
                 onSuccess={(res) => {
                   setShowReupload(false);
@@ -389,16 +374,11 @@ export const VerificationStatusPage: React.FC = () => {
               />
             </div>
           )}
-        </motion.div>
+        </div>
 
         {/* Right: Structured Verification Dossier & Session Persistence */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.28, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-          className="space-y-5 lg:col-span-5"
-        >
-          <div className="nc-card p-6">
+        <div className="space-y-6 lg:col-span-5">
+          <div className="nc-card p-7">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">
                 Verification Dossier
@@ -470,7 +450,7 @@ export const VerificationStatusPage: React.FC = () => {
               </button>
             )}
           </div>
-        </motion.div>
+        </div>
       </div>
     </div>
   );
@@ -535,12 +515,8 @@ export const PaymentPage: React.FC = () => {
   const fee = config?.registration_fee_inr ?? 99;
 
   return (
-    <div className="mx-auto max-w-xl py-6">
-      <motion.div
-        initial={{ opacity: 0, y: 14 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="nc-card-elevated p-7"
-      >
+    <div className="mx-auto max-w-2xl py-6 sm:py-10">
+      <div className="nc-card-elevated space-y-6 p-7 sm:p-9">
         <div className="flex items-center justify-between">
           <Badge variant="violet">Step 4 of 4 · Registration Checkout</Badge>
           <CreditCard className="h-5 w-5 text-violet-400" />
@@ -609,7 +585,7 @@ export const PaymentPage: React.FC = () => {
             <button
               onClick={handleCheckout}
               disabled={loading}
-              className="nc-btn-primary nc-shimmer w-full py-3"
+              className="nc-btn-primary w-full py-3"
             >
               <Lock className="h-4 w-4" />
               {loading ? "Processing Payment..." : `Complete ₹${Number(fee).toFixed(2)} Registration`}
@@ -623,7 +599,7 @@ export const PaymentPage: React.FC = () => {
             </div>
           </div>
         )}
-      </motion.div>
+      </div>
     </div>
   );
 };

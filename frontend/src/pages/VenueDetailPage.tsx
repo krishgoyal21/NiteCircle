@@ -157,7 +157,7 @@ export const VenueDetailPage: React.FC = () => {
             {user && (
               <button
                 onClick={toggleSave}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold backdrop-blur-md transition ${
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                   isSaved
                     ? "border-[#EC4899] bg-[#EC4899]/20 text-white"
                     : "border-white/20 bg-[#09090D]/70 text-[#A6A3AF] hover:text-white"

@@ -3,16 +3,16 @@ import { useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { X } from "lucide-react";
 
-/** Subtle architectural ambient depth */
+/** Zero-lag CSS gradient architectural backdrop */
 export const AmbientBackdrop: React.FC = () => {
   return (
     <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-      <div className="nc-grid-bg absolute inset-0 opacity-60" />
+      <div className="nc-grid-bg absolute inset-0 opacity-45" />
       <div
-        className="absolute inset-x-0 -top-40 mx-auto h-[420px] max-w-4xl rounded-full opacity-55 blur-[130px]"
+        className="absolute inset-x-0 top-0 h-[520px]"
         style={{
           background:
-            "radial-gradient(ellipse at center, rgba(139, 92, 246, 0.22) 0%, rgba(109, 40, 217, 0.08) 55%, transparent 100%)",
+            "radial-gradient(ellipse 70% 55% at 50% 0%, rgba(139, 92, 246, 0.14) 0%, rgba(109, 40, 217, 0.04) 55%, transparent 100%)",
         }}
       />
     </div>
@@ -124,77 +124,8 @@ export const BrandCrest: React.FC<{ size?: number; animated?: boolean }> = ({
   );
 };
 
-/** Architectural launch screen on first session load (fast & non-blocking on repeat refreshes) */
-export const LaunchSplash: React.FC = () => {
-  const [visible, setVisible] = useState(() => {
-    try {
-      return !sessionStorage.getItem("ng_splashed");
-    } catch {
-      return false;
-    }
-  });
-  const [pct, setPct] = useState(0);
-
-  useEffect(() => {
-    if (!visible) return;
-    try {
-      sessionStorage.setItem("ng_splashed", "1");
-    } catch {}
-    const start = performance.now();
-    const duration = 680;
-    const timer = setInterval(() => {
-      const elapsed = performance.now() - start;
-      const eased = Math.min(1, elapsed / duration);
-      setPct(Math.round((1 - Math.pow(1 - eased, 2.4)) * 100));
-      if (elapsed >= duration) {
-        clearInterval(timer);
-        setVisible(false);
-      }
-    }, 18);
-    return () => clearInterval(timer);
-  }, [visible]);
-
-  return (
-    <AnimatePresence>
-      {visible && (
-        <motion.div
-          initial={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-          onClick={() => setVisible(false)}
-          className="fixed inset-0 z-[100] flex cursor-pointer flex-col items-center justify-center bg-[#07070b]"
-        >
-          <div className="flex flex-col items-center px-6 text-center">
-            <BrandCrest size={64} animated />
-
-            <motion.div
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.25, delay: 0.08 }}
-              className="mt-4"
-            >
-              <div className="text-xl font-bold tracking-tight text-white sm:text-2xl">
-                NIGHT GO
-              </div>
-              <div className="mt-1 text-[10px] font-medium uppercase tracking-[0.22em] text-slate-400">
-                Delhi NCR Social Discovery
-              </div>
-            </motion.div>
-
-            <div className="mt-6 w-48">
-              <div className="h-[2px] w-full overflow-hidden rounded-full bg-white/10">
-                <div
-                  className="h-full bg-[#8B5CF6] transition-all duration-75"
-                  style={{ width: `${pct}%` }}
-                />
-              </div>
-            </div>
-          </div>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
-};
+/** Instant launch — no blocking splash screen or timer lag */
+export const LaunchSplash: React.FC = () => null;
 
 /** Sleek non-blocking hairline progress bar on route navigation */
 export const RouteTransitionLayer: React.FC = () => {
@@ -228,13 +159,13 @@ export const RouteTransitionLayer: React.FC = () => {
   );
 };
 
-/** Sleek shimmer skeleton cards while first-ever network request loads */
+/** Sleek static skeleton cards while first-ever network request loads */
 export const CardSkeletonGrid: React.FC<{ count?: number }> = ({ count = 3 }) => (
-  <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+  <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
     {Array.from({ length: count }).map((_, i) => (
       <div
         key={i}
-        className="nc-card nc-shimmer relative h-80 overflow-hidden p-5 space-y-4"
+        className="nc-card relative h-80 overflow-hidden p-6 space-y-4 animate-pulse"
       >
         <div className="flex justify-between">
           <div className="h-5 w-24 rounded-full bg-white/[0.07]" />
@@ -252,85 +183,39 @@ export const CardSkeletonGrid: React.FC<{ count?: number }> = ({ count = 3 }) =>
   </div>
 );
 
-/** Understated studio cursor-tracking card */
+/** Lag-free studio card with pure CSS hover lift (zero mousemove React re-renders) */
 export const SpotlightCard: React.FC<{
   children: React.ReactNode;
   className?: string;
   glowColor?: string;
-}> = ({ children, className = "", glowColor = "rgba(139, 92, 246, 0.1)" }) => {
-  const [pos, setPos] = useState({ x: -300, y: -300 });
-  const [hovered, setHovered] = useState(false);
+}> = ({ children, className = "" }) => (
+  <div
+    className={`nc-card group relative flex flex-col justify-between transition-transform duration-150 will-change-transform hover:-translate-y-0.5 ${className}`}
+  >
+    {children}
+  </div>
+);
 
-  return (
-    <motion.div
-      whileHover={{ y: -3 }}
-      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-      onMouseMove={(e) => {
-        const rect = e.currentTarget.getBoundingClientRect();
-        setPos({ x: e.clientX - rect.left, y: e.clientY - rect.top });
-      }}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      className={`nc-card group relative overflow-hidden ${className}`}
-    >
-      <div
-        className="pointer-events-none absolute -inset-px transition-opacity duration-300"
-        style={{
-          opacity: hovered ? 1 : 0,
-          background: `radial-gradient(460px circle at ${pos.x}px ${pos.y}px, ${glowColor}, transparent 60%)`,
-        }}
-      />
-      <div className="relative z-10 flex h-full flex-col justify-between">{children}</div>
-    </motion.div>
-  );
-};
-
-/** Staggered grid container & item */
+/** Instant lightweight grid container & item (no blocking stagger delay) */
 export const StaggerGrid: React.FC<{
   children: React.ReactNode;
   className?: string;
-}> = ({ children, className = "" }) => (
-  <motion.div
-    initial="hidden"
-    animate="show"
-    variants={{
-      hidden: {},
-      show: { transition: { staggerChildren: 0.05 } },
-    }}
-    className={className}
-  >
-    {children}
-  </motion.div>
-);
+}> = ({ children, className = "" }) => <div className={className}>{children}</div>;
 
 export const StaggerItem: React.FC<{
   children: React.ReactNode;
   className?: string;
-}> = ({ children, className = "" }) => (
-  <motion.div
-    variants={{
-      hidden: { opacity: 0, y: 12 },
-      show: {
-        opacity: 1,
-        y: 0,
-        transition: { duration: 0.35, ease: [0.22, 1, 0.36, 1] },
-      },
-    }}
-    className={`h-full ${className}`}
-  >
-    {children}
-  </motion.div>
-);
+}> = ({ children, className = "" }) => <div className={`h-full ${className}`}>{children}</div>;
 
-/** Smooth page reveal */
+/** Snappy GPU-only opacity page reveal */
 export const PageFade: React.FC<{ children: React.ReactNode; className?: string }> = ({
   children,
   className = "",
 }) => (
   <motion.div
-    initial={{ opacity: 0, y: 6 }}
-    animate={{ opacity: 1, y: 0 }}
-    transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+    initial={{ opacity: 0 }}
+    animate={{ opacity: 1 }}
+    transition={{ duration: 0.14, ease: "easeOut" }}
     className={className}
   >
     {children}
@@ -478,7 +363,7 @@ export const ActionModal: React.FC<{
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/80 p-4"
           onClick={onClose}
         >
           <motion.div
@@ -521,7 +406,7 @@ export const ActionModal: React.FC<{
                   onClose();
                 }}
                 className={`nc-btn-primary py-2 text-xs ${
-                  danger ? "!from-rose-600 !to-red-700" : ""
+                  danger ? "!bg-none !bg-rose-600 hover:!bg-rose-500" : ""
                 }`}
               >
                 {confirmLabel}

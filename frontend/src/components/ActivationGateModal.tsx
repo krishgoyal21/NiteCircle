@@ -81,7 +81,7 @@ export const ActivationGateModal: React.FC<{
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
+        className="fixed inset-0 z-[90] flex items-center justify-center bg-black/80 p-4"
         onClick={onClose}
       >
         <motion.div
@@ -136,7 +136,7 @@ export const ActivationGateModal: React.FC<{
                 <Link to="/login" className="nc-btn-secondary flex-1 text-xs">
                   Sign In
                 </Link>
-                <Link to="/register" className="nc-btn-primary nc-shimmer flex-1 text-xs">
+                <Link to="/register" className="nc-btn-primary flex-1 text-xs">
                   Create Free Account
                 </Link>
               </div>
@@ -233,7 +233,7 @@ export const ActivationGateModal: React.FC<{
               <button
                 onClick={handlePay99}
                 disabled={loading}
-                className="nc-btn-primary nc-shimmer w-full py-3"
+                className="nc-btn-primary w-full py-3"
               >
                 <Lock className="h-4 w-4" />
                 {loading ? "Activating..." : `Pay ₹99 & ${actionLabel}`}
