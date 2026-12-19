@@ -9,6 +9,10 @@ import {
   AlertTriangle,
   Clock,
   Lock,
+  RefreshCw,
+  Upload,
+  ArrowRight,
+  Mail,
 } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
@@ -201,155 +205,273 @@ export const VerificationStatusPage: React.FC = () => {
   const isApproved = verif?.status === "approved" || user?.verification_status === "approved";
 
   const statusBadge = isApproved
-    ? { variant: "verified" as const, icon: CheckCircle2, label: "Approved" }
+    ? { variant: "verified" as const, label: "Approved" }
     : verif?.status === "rejected"
-    ? { variant: "danger" as const, icon: AlertTriangle, label: "Rejected" }
+    ? { variant: "danger" as const, label: "Rejected" }
     : isUnderProcess
-    ? { variant: "pending" as const, icon: Clock, label: "Verification Under Process" }
-    : { variant: "neutral" as const, icon: Clock, label: verif?.status || "Documents Required" };
+    ? { variant: "pending" as const, label: "Under Review · 3–4 Hours" }
+    : { variant: "neutral" as const, label: verif?.status || "Documents Required" };
+
+  const pipelineSteps = [
+    {
+      title: "18+ Eligibility & Government ID",
+      detail: verif?.has_document
+        ? `${verif.document_filename || "Document stored securely"}`
+        : "Select Aadhaar, PAN, Driving Licence, or Passport",
+      done: Boolean(verif?.has_document && verif?.age_verified_18_plus),
+    },
+    {
+      title: "Live Face Verification",
+      detail:
+        verif?.has_face_photo && verif?.liveness_passed
+          ? "Biometric liveness verified & stored in DB"
+          : "Live camera verification required",
+      done: Boolean(verif?.has_face_photo && verif?.liveness_passed),
+    },
+    {
+      title: "NIGHT GO Team Review (3–4 Hours)",
+      detail: isApproved
+        ? "Approved by NIGHT GO moderation team"
+        : isUnderProcess
+        ? `Sent to ${verif?.team_email_recipient || "nightgo.info@gmail.com"} for manual verification`
+        : "Queued automatically after document & face upload",
+      done: isApproved,
+      active: isUnderProcess && !isApproved,
+    },
+    {
+      title: "Full Member Access Unlocked",
+      detail: isApproved
+        ? "Discover groups, places & member chats ready"
+        : "Activates automatically upon team approval",
+      done: isApproved,
+    },
+  ];
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6 py-6">
+    <div className="mx-auto max-w-5xl py-4 sm:py-6">
+      {/* Studio Header Strip */}
       <motion.div
-        initial={{ opacity: 0, y: 14 }}
+        initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="nc-card-elevated p-7"
+        transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+        className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.06] pb-5"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Badge variant="violet" icon="shield">
-            Identity, Age &amp; Face Verification
-          </Badge>
-          <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
+        <div>
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <Badge variant="violet" icon="shield">
+              Identity, Age &amp; Face Verification
+            </Badge>
+            <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
+            {isUnderProcess
+              ? "Verification Under Process"
+              : isApproved
+              ? "Identity & Age Approved"
+              : "Complete Identity Verification"}
+          </h1>
+          <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-400">
+            {isUnderProcess
+              ? "Your documents and live face photo have been sent to our verification team. Review takes 3–4 hours — once approved, full NIGHT GO access unlocks automatically."
+              : isApproved
+              ? "Your KYC document and face verification have been approved by the NIGHT GO team."
+              : "Upload Aadhaar, PAN, Driving Licence, or Passport and complete live face verification. Files are encrypted in our DB and reviewed by our team within 3–4 hours."}
+          </p>
         </div>
 
-        <h1 className="mt-4 text-2xl font-extrabold text-white">
-          {isUnderProcess
-            ? "Verification Under Process"
-            : isApproved
-            ? "Identity & Age Approved"
-            : "Identity & Age Verification"}
-        </h1>
-        <p className="mt-1.5 text-sm text-slate-400">
-          {isUnderProcess
-            ? "Your documents and live face photo have been sent to our verification team. It could take 3–4 hours to verify your information. Once approved by our team, full access to your NIGHT GO account will unlock automatically."
-            : isApproved
-            ? "Your KYC document and face verification have been approved by the NIGHT GO team. You now have full access to your account."
-            : "Select Aadhaar, PAN, Driving Licence, or Passport, upload your document (DOCX, PDF, or photo), and complete live face verification. Your files are stored securely in our database and shared with our team at nightgo.info@gmail.com for 3–4 hour approval before account access."}
-        </p>
-
-        {isUnderProcess && (
-          <div className="mt-5 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-5 text-xs text-amber-100">
-            <div className="flex items-start gap-3">
-              <Clock className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
-              <div className="space-y-1.5">
-                <div className="text-sm font-bold text-white">
-                  Verification Under Process — Estimated Time: 3–4 Hours
-                </div>
-                <p className="leading-relaxed text-amber-200/90">
-                  Our team reviews submitted ID documents and face photos manually via{" "}
-                  <strong>{verif?.team_email_recipient || "nightgo.info@gmail.com"}</strong>. Account
-                  features remain locked until approval is complete.
-                </p>
-                <div className="flex flex-wrap gap-2 pt-2">
-                  <button
-                    type="button"
-                    disabled={checking}
-                    onClick={loadStatus}
-                    className="nc-btn-primary py-2 text-xs"
-                  >
-                    {checking ? "Checking Status..." : "Refresh Approval Status"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowReupload((v) => !v)}
-                    className="nc-btn-secondary py-2 text-xs"
-                  >
-                    {showReupload ? "Hide Re-upload Form" : "Re-upload Documents / Face"}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {verif && verif.status !== "not_started" && (
-          <div className="mt-5 space-y-2 rounded-xl border border-white/10 bg-[#080C1A] p-4 text-xs">
-            <div className="flex justify-between">
-              <span className="text-slate-400">Verification Status</span>
-              <span className="font-bold uppercase text-white">
-                {isUnderProcess ? "Under Process (3–4 Hours)" : verif.status}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-400">18+ Age Policy</span>
-              <span className="text-slate-200">
-                {verif.age_verified_18_plus ? "18+ Verified" : "Not Met"}
-                {verif.submitted_dob ? ` (DOB: ${verif.submitted_dob})` : ""}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-400">ID Document Stored</span>
-              <span className="text-slate-200">
-                {verif.has_document ? verif.document_filename || "Stored in DB" : "Not uploaded"}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-400">Live Face Selfie Stored</span>
-              <span className="text-slate-200">
-                {verif.has_face_photo && verif.liveness_passed ? "Captured & Stored in DB" : "Pending"}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-400">Team Review Sharing</span>
-              <span className="text-slate-200">
-                {verif.team_email_sent
-                  ? `Emailed to ${verif.team_email_recipient || "nightgo.info@gmail.com"}`
-                  : `Queued in Admin Review (${verif.team_email_recipient || "nightgo.info@gmail.com"})`}
-              </span>
-            </div>
-            {verif.rejection_reason && (
-              <div className="pt-1 text-amber-300">{verif.rejection_reason}</div>
-            )}
-          </div>
-        )}
-
-        {(!isUnderProcess || showReupload) && !isApproved && (
-          <div className="mt-6">
-            <KycVerificationForm
-              onSuccess={(res) => {
-                setShowReupload(false);
-                if (res?.verification) setVerif(res.verification);
-                else loadStatus();
-              }}
-            />
-          </div>
-        )}
-
-        <div className="mt-5 flex flex-wrap gap-3">
-          {isApproved ? (
+        <div className="flex flex-wrap items-center gap-2.5">
+          {isUnderProcess && (
+            <>
+              <button
+                type="button"
+                disabled={checking}
+                onClick={loadStatus}
+                className="nc-btn-primary text-xs"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${checking ? "animate-spin" : ""}`} />
+                {checking ? "Checking..." : "Refresh Status"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowReupload((v) => !v)}
+                className="nc-btn-secondary text-xs"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                {showReupload ? "Close Upload" : "Re-upload Docs"}
+              </button>
+            </>
+          )}
+          {isApproved && (
             user?.payment_status !== "paid" ? (
-              <Link to="/payment" className="nc-btn-primary w-full text-xs">
-                Continue to ₹99/mo Pass →
+              <Link to="/payment" className="nc-btn-primary text-xs">
+                Continue to ₹99/mo Pass <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             ) : (
-              <button type="button" onClick={() => navigate("/home")} className="nc-btn-primary w-full text-xs">
-                Go to Home Dashboard →
+              <button type="button" onClick={() => navigate("/home")} className="nc-btn-primary text-xs">
+                Open Home Dashboard <ArrowRight className="h-3.5 w-3.5" />
               </button>
             )
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                logout();
-                navigate("/");
-              }}
-              className="nc-btn-secondary w-full text-xs"
-            >
-              Sign Out (Your login stays saved if you close this tab)
-            </button>
           )}
         </div>
       </motion.div>
+
+      <div className="grid gap-6 lg:grid-cols-12">
+        {/* Left: Live Review Pipeline & Upload Form */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.28, delay: 0.04, ease: [0.16, 1, 0.3, 1] }}
+          className="space-y-6 lg:col-span-7"
+        >
+          <div className="nc-card-elevated overflow-hidden p-6">
+            {isUnderProcess && (
+              <div className="relative mb-6 overflow-hidden rounded-full bg-white/[0.06] h-1">
+                <div className="nc-scan-beam h-full w-1/3 rounded-full bg-gradient-to-r from-transparent via-[#A855F7] to-transparent" />
+              </div>
+            )}
+
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">
+                Verification Pipeline
+              </h2>
+              {isUnderProcess && (
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-300">
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-400" />
+                  Est. 3–4 Hours
+                </span>
+              )}
+            </div>
+
+            <div className="space-y-4">
+              {pipelineSteps.map((step, idx) => (
+                <div key={step.title} className="relative flex gap-3.5">
+                  {idx < pipelineSteps.length - 1 && (
+                    <div
+                      className={`absolute left-[11px] top-6 h-[calc(100%-6px)] w-px ${
+                        step.done ? "bg-emerald-500/40" : "bg-white/[0.08]"
+                      }`}
+                    />
+                  )}
+                  <div
+                    className={`relative z-10 mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[11px] font-semibold ${
+                      step.done
+                        ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                        : step.active
+                        ? "border-amber-400/50 bg-amber-500/15 text-amber-300"
+                        : "border-white/10 bg-[#0b0a10] text-slate-500"
+                    }`}
+                  >
+                    {step.done ? (
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                    ) : step.active ? (
+                      <Clock className="h-3.5 w-3.5 animate-pulse" />
+                    ) : (
+                      idx + 1
+                    )}
+                  </div>
+                  <div className="pb-1">
+                    <div className="text-sm font-semibold text-white">{step.title}</div>
+                    <div className="mt-0.5 text-xs text-slate-400">{step.detail}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {(!isUnderProcess || showReupload) && !isApproved && (
+            <div className="nc-card-elevated p-6">
+              <KycVerificationForm
+                onSuccess={(res) => {
+                  setShowReupload(false);
+                  if (res?.verification) setVerif(res.verification);
+                  else loadStatus();
+                }}
+              />
+            </div>
+          )}
+        </motion.div>
+
+        {/* Right: Structured Verification Dossier & Session Persistence */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.28, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+          className="space-y-5 lg:col-span-5"
+        >
+          <div className="nc-card p-6">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">
+                Verification Dossier
+              </h2>
+              <Lock className="h-3.5 w-3.5 text-slate-500" />
+            </div>
+
+            {verif && verif.status !== "not_started" ? (
+              <dl className="divide-y divide-white/[0.06] text-xs">
+                <div className="flex items-center justify-between gap-4 py-3">
+                  <dt className="text-slate-400">Current State</dt>
+                  <dd className="font-semibold text-white">
+                    {isUnderProcess ? "Under Process (3–4h)" : verif.status}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-4 py-3">
+                  <dt className="text-slate-400">18+ Age Policy</dt>
+                  <dd className="font-medium text-slate-200 tabular-nums">
+                    {verif.age_verified_18_plus ? "18+ Verified" : "Not Met"}
+                    {verif.submitted_dob ? ` · ${verif.submitted_dob}` : ""}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-4 py-3">
+                  <dt className="text-slate-400">ID Document</dt>
+                  <dd className="max-w-[190px] truncate font-medium text-slate-200">
+                    {verif.has_document ? verif.document_filename || "Stored in DB" : "Pending"}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-4 py-3">
+                  <dt className="text-slate-400">Live Face Check</dt>
+                  <dd className="font-medium text-slate-200">
+                    {verif.has_face_photo && verif.liveness_passed ? "Captured & Verified" : "Pending"}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-4 py-3">
+                  <dt className="text-slate-400">Team Review</dt>
+                  <dd className="inline-flex items-center gap-1.5 font-medium text-slate-200">
+                    <Mail className="h-3 w-3 text-[#C084FC]" />
+                    {verif.team_email_recipient || "nightgo.info@gmail.com"}
+                  </dd>
+                </div>
+                {verif.rejection_reason && (
+                  <div className="py-3 text-amber-300">Note: {verif.rejection_reason}</div>
+                )}
+              </dl>
+            ) : (
+              <p className="text-xs leading-relaxed text-slate-400">
+                No documents submitted yet. Complete the upload form to start your 3–4 hour verification review.
+              </p>
+            )}
+          </div>
+
+          <div className="nc-card space-y-3 p-5 text-xs">
+            <div className="font-semibold text-slate-200">Session Persistence Active</div>
+            <p className="leading-relaxed text-slate-400">
+              Your login session stays saved even if you close this tab. Once our team approves your profile,
+              reopening NIGHT GO takes you straight in.
+            </p>
+            {!isApproved && (
+              <button
+                type="button"
+                onClick={() => {
+                  logout();
+                  navigate("/");
+                }}
+                className="nc-btn-secondary w-full text-xs"
+              >
+                Sign Out
+              </button>
+            )}
+          </div>
+        </motion.div>
+      </div>
     </div>
   );
 };

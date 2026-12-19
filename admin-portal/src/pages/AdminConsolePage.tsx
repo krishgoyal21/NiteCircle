@@ -18,6 +18,8 @@ import {
   LogOut,
   AlertTriangle,
   Calendar,
+  Menu,
+  X,
 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 import { adminRequest, downloadAdminFile, getApiBase } from "../api/client";
@@ -85,9 +87,12 @@ export const AdminConsolePage: React.FC = () => {
   const [ticketNote, setTicketNote] = useState("");
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const loadTab = async (activeTab: AdminTab) => {
     setError("");
+    setRefreshing(true);
     try {
       if (activeTab === "overview") {
         const [res, hRes] = await Promise.all([
@@ -135,6 +140,8 @@ export const AdminConsolePage: React.FC = () => {
       }
     } catch (err: any) {
       setError(err.message);
+    } finally {
+      setRefreshing(false);
     }
   };
 
@@ -160,6 +167,8 @@ export const AdminConsolePage: React.FC = () => {
       loadTab("users");
     } catch (err: any) {
       setError(err.message);
+    } finally {
+      setRefreshing(false);
     }
   };
 
@@ -185,6 +194,8 @@ export const AdminConsolePage: React.FC = () => {
       loadTab("tickets");
     } catch (err: any) {
       setError(err.message);
+    } finally {
+      setRefreshing(false);
     }
   };
 
@@ -198,6 +209,8 @@ export const AdminConsolePage: React.FC = () => {
       loadTab("verifications");
     } catch (err: any) {
       setError(err.message);
+    } finally {
+      setRefreshing(false);
     }
   };
 
@@ -208,6 +221,8 @@ export const AdminConsolePage: React.FC = () => {
       loadTab("plans");
     } catch (err: any) {
       setError(err.message);
+    } finally {
+      setRefreshing(false);
     }
   };
 
@@ -218,6 +233,8 @@ export const AdminConsolePage: React.FC = () => {
       loadTab("rewards");
     } catch (err: any) {
       setError(err.message);
+    } finally {
+      setRefreshing(false);
     }
   };
 
@@ -231,6 +248,8 @@ export const AdminConsolePage: React.FC = () => {
       loadTab("venues");
     } catch (err: any) {
       setError(err.message);
+    } finally {
+      setRefreshing(false);
     }
   };
 
@@ -241,6 +260,8 @@ export const AdminConsolePage: React.FC = () => {
       loadTab("venues");
     } catch (err: any) {
       setError(err.message);
+    } finally {
+      setRefreshing(false);
     }
   };
 
@@ -258,6 +279,8 @@ export const AdminConsolePage: React.FC = () => {
       loadTab("reports");
     } catch (err: any) {
       setError(err.message);
+    } finally {
+      setRefreshing(false);
     }
   };
 
@@ -275,6 +298,8 @@ export const AdminConsolePage: React.FC = () => {
       loadTab("tickets");
     } catch (err: any) {
       setError(err.message);
+    } finally {
+      setRefreshing(false);
     }
   };
 
@@ -291,82 +316,224 @@ export const AdminConsolePage: React.FC = () => {
       setFeedback("AI matching weights saved.");
     } catch (err: any) {
       setError(err.message);
+    } finally {
+      setRefreshing(false);
     }
   };
 
-  const TABS: [AdminTab, string, React.FC<{ className?: string }>][] = [
-    ["overview", "Overview", ShieldCheck],
-    ["users", "Users & Deletions", Users],
-    ["verifications", "KYC Verifications", FileText],
-    ["payments", "Payments", CreditCard],
-    ["plans", "Plans & Groups", Calendar],
-    ["chat_mod", "Chat Moderation", MessageSquare],
-    ["rewards", "Rewards", Award],
-    ["venues", "Venues & Partners", Building2],
-    ["reports", "Reports", Flag],
-    ["tickets", "Support & Deletions", LifeBuoy],
-    ["analytics", "BI Analytics", BarChart3],
-    ["matching", "Matching Weights", Sliders],
-    ["audit", "Audit Logs", FileText],
-    ["settings", "Policy Settings", Settings],
-  ];
-
   const deletionRequestsCount = users.filter((u) => u.account_status === "deletion_requested").length;
 
+  const NAV_GROUPS: {
+    group: string;
+    items: { key: AdminTab; label: string; icon: React.FC<{ className?: string }>; count?: number }[];
+  }[] = [
+    {
+      group: "Operations",
+      items: [
+        { key: "overview", label: "Overview", icon: ShieldCheck },
+        {
+          key: "users",
+          label: "Users & Deletions",
+          icon: Users,
+          count: deletionRequestsCount,
+        },
+        {
+          key: "verifications",
+          label: "KYC Verifications",
+          icon: FileText,
+          count: overview?.pending_verifications || 0,
+        },
+      ],
+    },
+    {
+      group: "Trust & Safety",
+      items: [
+        { key: "plans", label: "Plans & Groups", icon: Calendar },
+        { key: "chat_mod", label: "Chat Moderation", icon: MessageSquare },
+        { key: "reports", label: "Reports", icon: Flag },
+        { key: "tickets", label: "Support & Deletions", icon: LifeBuoy },
+      ],
+    },
+    {
+      group: "Ecosystem & Revenue",
+      items: [
+        { key: "payments", label: "Payments", icon: CreditCard },
+        { key: "rewards", label: "Rewards", icon: Award },
+        { key: "venues", label: "Venues & Partners", icon: Building2 },
+      ],
+    },
+    {
+      group: "Intelligence & System",
+      items: [
+        { key: "analytics", label: "BI Analytics", icon: BarChart3 },
+        { key: "matching", label: "Matching Weights", icon: Sliders },
+        { key: "audit", label: "Audit Logs", icon: FileText },
+        { key: "settings", label: "Policy Settings", icon: Settings },
+      ],
+    },
+  ];
+
+  const activeNavMeta =
+    NAV_GROUPS.flatMap((g) => g.items.map((item) => ({ ...item, group: g.group }))).find(
+      (i) => i.key === tab
+    ) || { key: "overview", label: "Overview", group: "Operations", icon: ShieldCheck };
+
   return (
-    <div className="min-h-screen bg-[#09090D] text-white">
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#09090D]/90 px-4 py-3 backdrop-blur-xl sm:px-6">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-base font-extrabold tracking-tight text-white">
-                NIGHT GO ADMIN WEBSITE
-              </span>
-              <Badge variant="violet">Standalone Governance Console</Badge>
-            </div>
-            <div className="text-[11px] text-[#A6A3AF]">
-              Signed in as {admin?.username || admin?.email} · API: {getApiBase()}
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <button onClick={() => loadTab(tab)} className="nc-btn-secondary">
-              <RefreshCw className="h-3.5 w-3.5" /> Refresh
-            </button>
-            <button onClick={logoutAdmin} className="nc-btn-secondary border-rose-500/40 text-rose-300">
-              <LogOut className="h-3.5 w-3.5" /> Sign Out
-            </button>
-          </div>
-        </div>
-      </header>
+    <div className="relative flex min-h-screen bg-[#07070b] text-white">
+      <div className="nc-grid-bg pointer-events-none fixed inset-0 z-0 opacity-45" />
 
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
-        <div className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto border-b border-slate-800 pb-3 sm:flex-wrap">
-          {TABS.map(([key, label, Icon]) => (
-            <button
-              key={key}
-              onClick={() => setTab(key)}
-              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-semibold transition ${
-                tab === key
-                  ? "border border-violet-500/45 bg-violet-600/25 text-white"
-                  : "text-slate-400 hover:bg-slate-900 hover:text-white"
-              }`}
-            >
-              <Icon className="h-3.5 w-3.5" />
-              {label}
-            </button>
+      {/* Mobile Drawer Backdrop */}
+      {mobileNavOpen && (
+        <div
+          onClick={() => setMobileNavOpen(false)}
+          className="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm lg:hidden"
+        />
+      )}
+
+      {/* Operations Left Sidebar */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col border-r border-white/[0.06] bg-[#0b0a10]/95 backdrop-blur-2xl transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
+          mobileNavOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-4">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#8B5CF6]/40 bg-[#8B5CF6]/15 text-[#C084FC]">
+              <ShieldCheck className="h-4 w-4" />
+            </div>
+            <div>
+              <div className="text-sm font-bold tracking-tight text-white">NIGHT GO ADMIN</div>
+              <div className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.14em] text-emerald-400">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+                Live Console
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(false)}
+            className="rounded-lg p-1 text-slate-400 hover:bg-white/10 lg:hidden"
+            aria-label="Close Sidebar"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+          {NAV_GROUPS.map((section) => (
+            <div key={section.group}>
+              <div className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+                {section.group}
+              </div>
+              <div className="space-y-0.5">
+                {section.items.map(({ key, label, icon: Icon, count }) => {
+                  const active = tab === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => {
+                        setTab(key);
+                        setMobileNavOpen(false);
+                      }}
+                      className={`group relative flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium transition-all duration-150 ${
+                        active
+                          ? "border border-white/[0.08] bg-white/[0.055] text-white"
+                          : "border border-transparent text-slate-400 hover:bg-white/[0.03] hover:text-slate-100"
+                      }`}
+                    >
+                      {active && (
+                        <span className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-[#8B5CF6]" />
+                      )}
+                      <span className="flex items-center gap-2.5">
+                        <Icon
+                          className={`h-3.5 w-3.5 transition-colors ${
+                            active ? "text-[#C084FC]" : "text-slate-500 group-hover:text-slate-300"
+                          }`}
+                        />
+                        {label}
+                      </span>
+                      {count && count > 0 ? (
+                        <span className="rounded-full bg-[#8B5CF6]/20 px-1.5 py-0.5 text-[10px] font-semibold text-[#C084FC] ring-1 ring-[#8B5CF6]/30 tabular-nums">
+                          {count}
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           ))}
-        </div>
+        </nav>
 
-        {feedback && (
-          <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-200">
-            {feedback}
+        <div className="border-t border-white/[0.06] p-3.5 space-y-2.5">
+          <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-[11px]">
+            <div className="truncate font-semibold text-white">{admin?.username || admin?.email}</div>
+            <div className="truncate text-[10px] text-slate-400">API: {getApiBase()}</div>
           </div>
-        )}
-        {error && (
-          <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-200">
-            {error}
+          <button
+            type="button"
+            onClick={logoutAdmin}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/[0.07] bg-white/[0.02] px-3 py-2 text-xs font-medium text-rose-300 transition hover:border-rose-500/35 hover:bg-rose-500/10"
+          >
+            <LogOut className="h-3.5 w-3.5" /> Sign Out
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Operations Content Area */}
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#07070b]/85 px-4 py-3.5 backdrop-blur-xl sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setMobileNavOpen(true)}
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.03] text-slate-200 lg:hidden"
+                aria-label="Open Navigation"
+              >
+                <Menu className="h-4 w-4" />
+              </button>
+              <div>
+                <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
+                  <span>{activeNavMeta.group}</span>
+                  <span>/</span>
+                  <span className="text-[#C084FC]">{activeNavMeta.label}</span>
+                </div>
+                <h1 className="text-base font-bold tracking-tight text-white sm:text-lg">
+                  {activeNavMeta.label}
+                </h1>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Badge variant="violet">Standalone Governance</Badge>
+              <button
+                type="button"
+                disabled={refreshing}
+                onClick={() => loadTab(tab)}
+                className="nc-btn-secondary"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
+                {refreshing ? "Syncing..." : "Refresh"}
+              </button>
+            </div>
           </div>
-        )}
+        </header>
+
+        <main className="mx-auto w-full max-w-7xl flex-1 space-y-5 px-4 py-6 sm:px-6">
+          {feedback && (
+            <div className="nc-panel-enter rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3 text-xs text-emerald-200">
+              {feedback}
+            </div>
+          )}
+          {error && (
+            <div className="nc-panel-enter rounded-xl border border-rose-500/35 bg-rose-500/10 p-3 text-xs text-rose-200">
+              {error}
+            </div>
+          )}
+
+          <div key={tab} className="nc-panel-enter space-y-5">
 
         {tab === "overview" && overview && (
           <div className="space-y-4">
@@ -1001,7 +1168,9 @@ export const AdminConsolePage: React.FC = () => {
             ))}
           </div>
         )}
-      </main>
+          </div>
+        </main>
+      </div>
 
       {ticketPrompt && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md" onClick={() => setTicketPrompt(null)}>

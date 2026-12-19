@@ -3,13 +3,18 @@ import { useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { X } from "lucide-react";
 
-/** Subtle understated ambient depth */
+/** Subtle architectural ambient depth */
 export const AmbientBackdrop: React.FC = () => {
   return (
     <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-      <div className="nc-grid-bg absolute inset-0 opacity-70" />
-      <div className="absolute -left-32 -top-32 h-[540px] w-[540px] rounded-full bg-[#A855F7]/15 blur-[150px]" />
-      <div className="absolute -right-32 top-1/3 h-[480px] w-[480px] rounded-full bg-[#EC4899]/10 blur-[150px]" />
+      <div className="nc-grid-bg absolute inset-0 opacity-60" />
+      <div
+        className="absolute inset-x-0 -top-40 mx-auto h-[420px] max-w-4xl rounded-full opacity-55 blur-[130px]"
+        style={{
+          background:
+            "radial-gradient(ellipse at center, rgba(139, 92, 246, 0.22) 0%, rgba(109, 40, 217, 0.08) 55%, transparent 100%)",
+        }}
+      />
     </div>
   );
 };
@@ -119,63 +124,69 @@ export const BrandCrest: React.FC<{ size?: number; animated?: boolean }> = ({
   );
 };
 
-/** Architectural launch screen on initial page load / refresh */
+/** Architectural launch screen on first session load (fast & non-blocking on repeat refreshes) */
 export const LaunchSplash: React.FC = () => {
-  const [visible, setVisible] = useState(true);
+  const [visible, setVisible] = useState(() => {
+    try {
+      return !sessionStorage.getItem("ng_splashed");
+    } catch {
+      return false;
+    }
+  });
   const [pct, setPct] = useState(0);
 
   useEffect(() => {
+    if (!visible) return;
+    try {
+      sessionStorage.setItem("ng_splashed", "1");
+    } catch {}
     const start = performance.now();
-    const duration = 1200;
+    const duration = 680;
     const timer = setInterval(() => {
       const elapsed = performance.now() - start;
       const eased = Math.min(1, elapsed / duration);
-      setPct(Math.round((1 - Math.pow(1 - eased, 2.2)) * 100));
+      setPct(Math.round((1 - Math.pow(1 - eased, 2.4)) * 100));
       if (elapsed >= duration) {
         clearInterval(timer);
         setVisible(false);
       }
-    }, 24);
+    }, 18);
     return () => clearInterval(timer);
-  }, []);
+  }, [visible]);
 
   return (
     <AnimatePresence>
       {visible && (
         <motion.div
           initial={{ opacity: 1 }}
-          exit={{ opacity: 0, y: -14 }}
-          transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
           onClick={() => setVisible(false)}
-          className="fixed inset-0 z-[100] flex cursor-pointer flex-col items-center justify-center bg-[#09090D]"
+          className="fixed inset-0 z-[100] flex cursor-pointer flex-col items-center justify-center bg-[#07070b]"
         >
           <div className="flex flex-col items-center px-6 text-center">
-            <BrandCrest size={72} animated />
+            <BrandCrest size={64} animated />
 
             <motion.div
-              initial={{ opacity: 0, y: 8 }}
+              initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4, delay: 0.15 }}
-              className="mt-5"
+              transition={{ duration: 0.25, delay: 0.08 }}
+              className="mt-4"
             >
-              <div className="text-2xl font-extrabold tracking-[-0.03em] text-white sm:text-3xl">
+              <div className="text-xl font-bold tracking-tight text-white sm:text-2xl">
                 NIGHT GO
               </div>
-              <div className="mt-1 text-[11px] font-medium uppercase tracking-[0.22em] text-[#A6A3AF]">
-                Find Your People · Find Your Place · Go Out
+              <div className="mt-1 text-[10px] font-medium uppercase tracking-[0.22em] text-slate-400">
+                Delhi NCR Social Discovery
               </div>
             </motion.div>
 
-            <div className="mt-7 w-56">
+            <div className="mt-6 w-48">
               <div className="h-[2px] w-full overflow-hidden rounded-full bg-white/10">
                 <div
-                  className="h-full bg-gradient-to-r from-[#A855F7] via-[#C084FC] to-[#EC4899] transition-all duration-75"
+                  className="h-full bg-[#8B5CF6] transition-all duration-75"
                   style={{ width: `${pct}%` }}
                 />
-              </div>
-              <div className="mt-2.5 flex justify-between text-[10px] font-medium tracking-wider text-[#A6A3AF]">
-                <span>DELHI NCR PILOT</span>
-                <span className="tabular-nums">{pct}%</span>
               </div>
             </div>
           </div>
@@ -197,7 +208,7 @@ export const RouteTransitionLayer: React.FC = () => {
       return;
     }
     setTransitioning(true);
-    const t = setTimeout(() => setTransitioning(false), 450);
+    const t = setTimeout(() => setTransitioning(false), 260);
     return () => clearTimeout(t);
   }, [location.pathname]);
 
@@ -208,9 +219,9 @@ export const RouteTransitionLayer: React.FC = () => {
           initial={{ scaleX: 0, opacity: 1 }}
           animate={{ scaleX: 1, opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
           style={{ transformOrigin: "left" }}
-          className="fixed inset-x-0 top-0 z-[95] h-[2.5px] bg-gradient-to-r from-[#A855F7] via-[#C084FC] to-[#EC4899]"
+          className="fixed inset-x-0 top-0 z-[95] h-[2px] bg-[#8B5CF6]"
         />
       )}
     </AnimatePresence>
@@ -317,9 +328,9 @@ export const PageFade: React.FC<{ children: React.ReactNode; className?: string 
   className = "",
 }) => (
   <motion.div
-    initial={{ opacity: 0, y: 8 }}
+    initial={{ opacity: 0, y: 6 }}
     animate={{ opacity: 1, y: 0 }}
-    transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+    transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
     className={className}
   >
     {children}

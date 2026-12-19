@@ -116,19 +116,27 @@ export const AdminLoginPage: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#09090D] px-4 py-12">
-      <div className="w-full max-w-md space-y-4">
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#07070b] px-4 py-12">
+      <div className="nc-grid-bg pointer-events-none absolute inset-0 opacity-65" />
+      <div
+        className="pointer-events-none absolute inset-x-0 -top-40 mx-auto h-[380px] max-w-3xl rounded-full opacity-55 blur-[130px]"
+        style={{
+          background:
+            "radial-gradient(ellipse at center, rgba(139, 92, 246, 0.24) 0%, rgba(109, 40, 217, 0.08) 55%, transparent 100%)",
+        }}
+      />
+      <div className="nc-panel-enter relative z-10 w-full max-w-md space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <div className="text-lg font-extrabold tracking-tight text-white">NIGHT GO ADMIN</div>
-            <div className="text-[11px] font-medium uppercase tracking-widest text-[#C084FC]">
-              Standalone Operations Website
+            <div className="text-lg font-bold tracking-tight text-white">NIGHT GO ADMIN</div>
+            <div className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#C084FC]">
+              Standalone Operations Suite
             </div>
           </div>
           <button
             type="button"
             onClick={() => setShowServerConfig((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#191620] px-2.5 py-1.5 text-[11px] text-slate-300 hover:border-[#A855F7]/50"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 text-[11px] font-medium text-slate-300 transition hover:border-white/20 hover:text-white"
           >
             <Server className="h-3.5 w-3.5 text-[#C084FC]" /> API URL
           </button>
