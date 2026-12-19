@@ -37,7 +37,10 @@ import {
 } from "./pages/PublicInfoPages";
 import { LaunchSplash, RouteTransitionLayer } from "./components/MotionPrimitives";
 
-const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+const ProtectedRoute: React.FC<{ children: React.ReactNode; allowUnapproved?: boolean }> = ({
+  children,
+  allowUnapproved = false,
+}) => {
   const { user, loading } = useAuth();
   if (loading) {
     return (
@@ -47,6 +50,10 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
     );
   }
   if (!user) return <Navigate to="/login" replace />;
+  if (!allowUnapproved && (user.role === "member" || user.role === "host")) {
+    if (!user.otp_verified) return <Navigate to="/otp-verify" replace />;
+    if (user.verification_status !== "approved") return <Navigate to="/verification-status" replace />;
+  }
   return <>{children}</>;
 };
 
@@ -94,7 +101,7 @@ export const App: React.FC = () => {
           <Route
             path="/onboarding"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute allowUnapproved>
                 <Layout><OnboardingWizardPage /></Layout>
               </ProtectedRoute>
             }
@@ -102,7 +109,7 @@ export const App: React.FC = () => {
           <Route
             path="/otp-verify"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute allowUnapproved>
                 <Layout><OtpVerifyPage /></Layout>
               </ProtectedRoute>
             }
@@ -110,7 +117,7 @@ export const App: React.FC = () => {
           <Route
             path="/verification-status"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute allowUnapproved>
                 <Layout><VerificationStatusPage /></Layout>
               </ProtectedRoute>
             }

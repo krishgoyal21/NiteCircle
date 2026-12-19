@@ -93,6 +93,32 @@ def require_roles(*allowed_roles):
     return decorator
 
 
+def require_approved_account(fn):
+    """Requires OTP + Team KYC approval before a member can access full account features."""
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        user = get_current_user()
+        if not user:
+            return jsonify({"error": "Authentication required."}), 401
+        if user.role in {"admin", "venue_partner"}:
+            return fn(*args, **kwargs)
+        if not user.otp_verified:
+            return jsonify({
+                "error": "OTP verification required before accessing your account.",
+                "verification_status": "otp_pending",
+            }), 403
+        if not user.is_kyc_approved:
+            status = user.verification.status if user.verification else "not_started"
+            msg = (
+                "Your verification is under process. It could take 3–4 hours to verify your information before full account access is enabled."
+                if status in {"manual_review", "pending"}
+                else "Complete identity document and face verification first. Team review takes 3–4 hours before full account access is enabled."
+            )
+            return jsonify({"error": msg, "verification_status": status}), 403
+        return fn(*args, **kwargs)
+    return wrapper
+
+
 def require_eligible_member(fn):
     """Enforces paid ₹99 registration + approved KYC + OTP verified + active account."""
     @wraps(fn)
@@ -105,9 +131,15 @@ def require_eligible_member(fn):
         if not user.otp_verified:
             return jsonify({"error": "OTP verification required before participating in groups."}), 403
         if not user.is_kyc_approved:
+            status = user.verification.status if user.verification else "not_started"
+            msg = (
+                "Verification under process (3–4 hours). Wait for team approval before joining or creating groups."
+                if status in {"manual_review", "pending"}
+                else "Approved identity verification is required before joining or creating member-only groups."
+            )
             return jsonify({
-                "error": "Approved identity verification is required before joining or creating member-only groups.",
-                "verification_status": user.verification.status if user.verification else "not_started",
+                "error": msg,
+                "verification_status": status,
             }), 403
         if not user.is_registration_paid:
             return jsonify({

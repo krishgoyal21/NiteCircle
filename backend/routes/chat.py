@@ -15,6 +15,7 @@ from models import (
 )
 from services.auth_service import (
     require_auth,
+    require_approved_account,
     get_current_user,
     decode_access_token,
     check_rate_limit,
@@ -31,7 +32,7 @@ def _assert_accepted_member(plan_id: int, user_id: int):
 
 
 @chat_bp.route("", methods=["GET"])
-@require_auth
+@require_approved_account
 def list_my_chats():
     user = get_current_user()
     memberships = GroupMembership.query.filter_by(
@@ -56,7 +57,7 @@ def list_my_chats():
 
 
 @chat_bp.route("/<int:chat_id>", methods=["GET"])
-@require_auth
+@require_approved_account
 def get_chat_messages(chat_id):
     user = get_current_user()
     chat = Chat.query.get_or_404(chat_id)
@@ -94,7 +95,7 @@ def get_chat_messages(chat_id):
 
 
 @chat_bp.route("/<int:chat_id>/polls", methods=["POST"])
-@require_auth
+@require_approved_account
 def create_chat_poll(chat_id):
     user = get_current_user()
     chat = Chat.query.get_or_404(chat_id)
@@ -142,7 +143,7 @@ def create_chat_poll(chat_id):
 
 
 @chat_bp.route("/<int:chat_id>/polls/<int:poll_id>/vote", methods=["POST"])
-@require_auth
+@require_approved_account
 def vote_chat_poll(chat_id, poll_id):
     user = get_current_user()
     chat = Chat.query.get_or_404(chat_id)
@@ -167,7 +168,7 @@ def vote_chat_poll(chat_id, poll_id):
 
 
 @chat_bp.route("/<int:chat_id>/messages", methods=["POST"])
-@require_auth
+@require_approved_account
 def post_chat_message(chat_id):
     user = get_current_user()
     chat = Chat.query.get_or_404(chat_id)

@@ -2,7 +2,7 @@ from datetime import date, timedelta
 from flask import Blueprint, request, jsonify
 from extensions import db
 from models import Plan, GroupMembership, Chat, Message, UserBlock, GroupAttendance
-from services.auth_service import require_auth, require_eligible_member, get_current_user
+from services.auth_service import require_auth, require_approved_account, require_eligible_member, get_current_user
 from services.audit_service import record_audit, notify_user
 from services.reward_service import evaluate_group_milestone
 from services.matching_service import (
@@ -110,7 +110,7 @@ def list_plans():
 
 
 @plans_bp.route("/recommended", methods=["GET"])
-@require_auth
+@require_approved_account
 def recommended_plans():
     user = get_current_user()
     limit = request.args.get("limit", default=8, type=int)
@@ -118,7 +118,7 @@ def recommended_plans():
 
 
 @plans_bp.route("/people-to-connect", methods=["GET"])
-@require_auth
+@require_approved_account
 def people_to_connect():
     user = get_current_user()
     limit = request.args.get("limit", default=12, type=int)
@@ -126,7 +126,7 @@ def people_to_connect():
 
 
 @plans_bp.route("/host-dashboard", methods=["GET"])
-@require_auth
+@require_approved_account
 def host_dashboard():
     user = get_current_user()
     hosted_plans = Plan.query.filter_by(host_id=user.id).order_by(Plan.created_at.desc()).all()
@@ -250,7 +250,7 @@ def create_plan():
 
 
 @plans_bp.route("/my-groups", methods=["GET"])
-@require_auth
+@require_approved_account
 def my_groups():
     user = get_current_user()
     memberships = (
@@ -306,7 +306,7 @@ def get_plan_detail(plan_id):
 
 
 @plans_bp.route("/<int:plan_id>/recommended-members", methods=["GET"])
-@require_auth
+@require_approved_account
 def plan_recommended_members(plan_id):
     user = get_current_user()
     plan = Plan.query.get_or_404(plan_id)

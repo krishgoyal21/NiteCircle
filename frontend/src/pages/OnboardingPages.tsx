@@ -70,7 +70,7 @@ export const OtpVerifyPage: React.FC = () => {
         body: JSON.stringify({ identifier, code }),
       });
       await refreshUser();
-      navigate("/home");
+      navigate(user?.verification_status === "approved" ? "/home" : "/verification-status");
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -172,29 +172,41 @@ export const OtpVerifyPage: React.FC = () => {
 };
 
 export const VerificationStatusPage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, refreshUser, logout } = useAuth();
   const navigate = useNavigate();
   const [verif, setVerif] = useState<any>(null);
+  const [showReupload, setShowReupload] = useState(false);
+  const [checking, setChecking] = useState(false);
 
   const loadStatus = async () => {
+    setChecking(true);
     try {
       const res = await apiRequest<{ verification: any }>("/auth/kyc/status");
       setVerif(res.verification);
-    } catch {}
+      await refreshUser();
+      if (res.verification?.status === "approved") {
+        navigate("/home");
+      }
+    } catch {
+    } finally {
+      setChecking(false);
+    }
   };
 
   useEffect(() => {
     loadStatus();
   }, []);
 
-  const statusBadge =
-    verif?.status === "approved"
-      ? { variant: "verified" as const, icon: CheckCircle2, label: "Approved" }
-      : verif?.status === "rejected"
-      ? { variant: "danger" as const, icon: AlertTriangle, label: "Rejected" }
-      : verif?.status === "manual_review"
-      ? { variant: "pending" as const, icon: Clock, label: "Under Team Review" }
-      : { variant: "neutral" as const, icon: Clock, label: verif?.status || "Pending / Not Started" };
+  const isUnderProcess = verif?.status === "manual_review" || verif?.status === "pending";
+  const isApproved = verif?.status === "approved" || user?.verification_status === "approved";
+
+  const statusBadge = isApproved
+    ? { variant: "verified" as const, icon: CheckCircle2, label: "Approved" }
+    : verif?.status === "rejected"
+    ? { variant: "danger" as const, icon: AlertTriangle, label: "Rejected" }
+    : isUnderProcess
+    ? { variant: "pending" as const, icon: Clock, label: "Verification Under Process" }
+    : { variant: "neutral" as const, icon: Clock, label: verif?.status || "Documents Required" };
 
   return (
     <div className="mx-auto max-w-2xl space-y-6 py-6">
@@ -205,25 +217,68 @@ export const VerificationStatusPage: React.FC = () => {
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Badge variant="violet" icon="shield">
-            Step 3 of 4 · Age, Document &amp; Face Verification
+            Identity, Age &amp; Face Verification
           </Badge>
           <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
         </div>
 
-        <h1 className="mt-4 text-2xl font-extrabold text-white">Identity &amp; Age Verification</h1>
+        <h1 className="mt-4 text-2xl font-extrabold text-white">
+          {isUnderProcess
+            ? "Verification Under Process"
+            : isApproved
+            ? "Identity & Age Approved"
+            : "Identity & Age Verification"}
+        </h1>
         <p className="mt-1.5 text-sm text-slate-400">
-          Select Aadhaar, PAN, Driving Licence, or Passport, upload your document (DOCX, PDF, or
-          photo), and complete live face verification. Your files are stored securely in our
-          database and shared with our verification team at{" "}
-          <span className="font-semibold text-white">nightgo.info@gmail.com</span>—never shown to
-          other members or venues.
+          {isUnderProcess
+            ? "Your documents and live face photo have been sent to our verification team. It could take 3–4 hours to verify your information. Once approved by our team, full access to your NIGHT GO account will unlock automatically."
+            : isApproved
+            ? "Your KYC document and face verification have been approved by the NIGHT GO team. You now have full access to your account."
+            : "Select Aadhaar, PAN, Driving Licence, or Passport, upload your document (DOCX, PDF, or photo), and complete live face verification. Your files are stored securely in our database and shared with our team at nightgo.info@gmail.com for 3–4 hour approval before account access."}
         </p>
+
+        {isUnderProcess && (
+          <div className="mt-5 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-5 text-xs text-amber-100">
+            <div className="flex items-start gap-3">
+              <Clock className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
+              <div className="space-y-1.5">
+                <div className="text-sm font-bold text-white">
+                  Verification Under Process — Estimated Time: 3–4 Hours
+                </div>
+                <p className="leading-relaxed text-amber-200/90">
+                  Our team reviews submitted ID documents and face photos manually via{" "}
+                  <strong>{verif?.team_email_recipient || "nightgo.info@gmail.com"}</strong>. Account
+                  features remain locked until approval is complete.
+                </p>
+                <div className="flex flex-wrap gap-2 pt-2">
+                  <button
+                    type="button"
+                    disabled={checking}
+                    onClick={loadStatus}
+                    className="nc-btn-primary py-2 text-xs"
+                  >
+                    {checking ? "Checking Status..." : "Refresh Approval Status"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowReupload((v) => !v)}
+                    className="nc-btn-secondary py-2 text-xs"
+                  >
+                    {showReupload ? "Hide Re-upload Form" : "Re-upload Documents / Face"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {verif && verif.status !== "not_started" && (
           <div className="mt-5 space-y-2 rounded-xl border border-white/10 bg-[#080C1A] p-4 text-xs">
             <div className="flex justify-between">
               <span className="text-slate-400">Verification Status</span>
-              <span className="font-bold uppercase text-white">{verif.status}</span>
+              <span className="font-bold uppercase text-white">
+                {isUnderProcess ? "Under Process (3–4 Hours)" : verif.status}
+              </span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-400">18+ Age Policy</span>
@@ -258,23 +313,39 @@ export const VerificationStatusPage: React.FC = () => {
           </div>
         )}
 
-        <div className="mt-6">
-          <KycVerificationForm
-            onSuccess={(res) => {
-              if (res?.verification) setVerif(res.verification);
-              else loadStatus();
-            }}
-          />
-        </div>
+        {(!isUnderProcess || showReupload) && !isApproved && (
+          <div className="mt-6">
+            <KycVerificationForm
+              onSuccess={(res) => {
+                setShowReupload(false);
+                if (res?.verification) setVerif(res.verification);
+                else loadStatus();
+              }}
+            />
+          </div>
+        )}
 
-        <div className="mt-4 flex flex-wrap gap-3">
-          {user?.payment_status !== "paid" ? (
-            <Link to="/payment" className="nc-btn-secondary w-full text-xs">
-              Continue to ₹99/mo Pass →
-            </Link>
+        <div className="mt-5 flex flex-wrap gap-3">
+          {isApproved ? (
+            user?.payment_status !== "paid" ? (
+              <Link to="/payment" className="nc-btn-primary w-full text-xs">
+                Continue to ₹99/mo Pass →
+              </Link>
+            ) : (
+              <button type="button" onClick={() => navigate("/home")} className="nc-btn-primary w-full text-xs">
+                Go to Home Dashboard →
+              </button>
+            )
           ) : (
-            <button type="button" onClick={() => navigate("/home")} className="nc-btn-secondary w-full text-xs">
-              Go to Home Dashboard →
+            <button
+              type="button"
+              onClick={() => {
+                logout();
+                navigate("/");
+              }}
+              className="nc-btn-secondary w-full text-xs"
+            >
+              Sign Out (Your login stays saved if you close this tab)
             </button>
           )}
         </div>

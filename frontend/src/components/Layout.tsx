@@ -73,11 +73,24 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     { label: "Safety Centre", to: "/safety", icon: ShieldAlert },
   ];
 
+  const isUnapprovedMember =
+    Boolean(user) &&
+    (user?.role === "member" || user?.role === "host") &&
+    user?.verification_status !== "approved";
+
+  const pendingMemberNav: NavItem[] = [
+    { label: "Verification Status", to: "/verification-status", icon: BadgeCheck },
+    { label: "OTP Verification", to: "/otp-verify", icon: ShieldAlert },
+    { label: "Safety Centre", to: "/safety", icon: ShieldAlert },
+  ];
+
   const navItems =
     user?.role === "admin"
       ? adminNav
       : user?.role === "venue_partner"
       ? partnerNav
+      : isUnapprovedMember
+      ? pendingMemberNav
       : memberNav;
 
   const mobileBottomNav: NavItem[] =
@@ -95,6 +108,12 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           { label: "Places", to: "/venues", icon: MapPin },
           { label: "Offers", to: "/offers", icon: Tag },
           { label: "Profile", to: "/profile", icon: UserIcon },
+        ]
+      : isUnapprovedMember
+      ? [
+          { label: "Verification", to: "/verification-status", icon: BadgeCheck },
+          { label: "OTP", to: "/otp-verify", icon: ShieldAlert },
+          { label: "Safety", to: "/safety", icon: ShieldAlert },
         ]
       : user
       ? [

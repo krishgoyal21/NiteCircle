@@ -260,7 +260,10 @@ export const OnboardingWizardPage: React.FC = () => {
           </p>
           <KycVerificationForm
             submitLabel="Submit Docs & Face Verification →"
-            onSuccess={() => setStep(3)}
+            onSuccess={(res) => {
+              if (res?.verification?.status === "approved") setStep(3);
+              else navigate("/verification-status");
+            }}
           />
           <div className="flex justify-end">
             <button type="button" onClick={() => setStep(3)} className="text-xs text-[#A6A3AF] hover:text-white">
@@ -444,8 +447,16 @@ export const OnboardingWizardPage: React.FC = () => {
           <p className="mx-auto max-w-md text-sm text-[#A6A3AF]">
             Your AI matching profile is live. Browse Delhi NCR plans, venues, and offers free—pay the ₹99 pass only when you join or host your first group.
           </p>
-          <button onClick={() => navigate("/home")} className="nc-btn-primary px-8 py-3">
-            <Sparkles className="h-4 w-4" /> Enter Discover Dashboard
+          <button
+            onClick={() =>
+              navigate(user?.verification_status === "approved" ? "/home" : "/verification-status")
+            }
+            className="nc-btn-primary px-8 py-3"
+          >
+            <Sparkles className="h-4 w-4" />
+            {user?.verification_status === "approved"
+              ? "Enter Discover Dashboard"
+              : "View Verification Status (3–4 Hours)"}
           </button>
         </div>
       )}

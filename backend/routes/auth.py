@@ -14,6 +14,7 @@ from providers import get_otp_provider, get_kyc_provider, get_payment_provider, 
 from services.auth_service import (
     issue_access_token,
     require_auth,
+    require_approved_account,
     get_current_user,
     check_rate_limit,
 )
@@ -296,9 +297,24 @@ def login():
     db.session.commit()
 
     token = issue_access_token(user)
+    verif_status = user.verification.status if user.verification else "not_started"
+    if user.role == "admin":
+        next_step = "admin"
+    elif user.role == "venue_partner":
+        next_step = "partner"
+    elif not user.otp_verified:
+        next_step = "otp_verification"
+    elif verif_status in {"manual_review", "pending"}:
+        next_step = "verification_under_process"
+    elif verif_status != "approved":
+        next_step = "kyc_verification"
+    else:
+        next_step = "home"
+
     return jsonify({
         "token": token,
         "user": user.to_self_dict(),
+        "next_step": next_step,
     })
 
 
@@ -389,14 +405,14 @@ def me():
 
 
 @auth_bp.route("/payments", methods=["GET"])
-@require_auth
+@require_approved_account
 def my_payments():
     user = get_current_user()
     return jsonify({"payments": [p.to_dict() for p in user.payments]})
 
 
 @auth_bp.route("/users/<int:user_id>", methods=["GET"])
-@require_auth
+@require_approved_account
 def get_member_public_profile(user_id):
     viewer = get_current_user()
     target = User.query.get_or_404(user_id)
@@ -763,7 +779,7 @@ def get_kyc_status():
 
 
 @auth_bp.route("/payment/order", methods=["POST"])
-@require_auth
+@require_approved_account
 def create_registration_payment_order():
     user = get_current_user()
     if user.is_registration_paid:
@@ -797,7 +813,7 @@ def create_registration_payment_order():
 
 
 @auth_bp.route("/payment/verify", methods=["POST"])
-@require_auth
+@require_approved_account
 def verify_registration_payment():
     user = get_current_user()
     data = request.get_json(silent=True) or {}

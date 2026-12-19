@@ -726,6 +726,13 @@ def test_document_upload_age_check_face_verification_and_admin_review(client):
         headers={"Authorization": f"Bearer {adult_tok}"},
     ).status_code == 403
 
+    # While verification is in manual_review, member cannot access account routes yet
+    w_locked = client.get("/api/wallet", headers={"Authorization": f"Bearer {adult_tok}"})
+    assert w_locked.status_code == 403
+    assert "3–4 hours" in w_locked.get_json()["error"]
+    assert client.get("/api/chats", headers={"Authorization": f"Bearer {adult_tok}"}).status_code == 403
+    assert client.get("/api/plans/my-groups", headers={"Authorization": f"Bearer {adult_tok}"}).status_code == 403
+
     # Admin logs in, downloads stored .docx document, inspects face photo, and approves
     a_tok = client.post(
         "/api/admin/login",
@@ -749,6 +756,11 @@ def test_document_upload_age_check_face_verification_and_admin_review(client):
     )
     assert dec.status_code == 200
     assert dec.get_json()["verification"]["status"] == "approved"
+
+    # Once team approves, full account endpoints unlock
+    assert client.get("/api/wallet", headers={"Authorization": f"Bearer {adult_tok}"}).status_code == 200
+    assert client.get("/api/chats", headers={"Authorization": f"Bearer {adult_tok}"}).status_code == 200
+    assert client.get("/api/plans/my-groups", headers={"Authorization": f"Bearer {adult_tok}"}).status_code == 200
 
 
 

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
@@ -19,7 +19,7 @@ import { useAuth } from "../context/AuthContext";
 import { SpotlightCard } from "../components/MotionPrimitives";
 
 export const LoginPage: React.FC = () => {
-  const { loginWithToken } = useAuth();
+  const { user, loading: authLoading, loginWithToken } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const wasReset = searchParams.get("reset") === "1";
@@ -29,6 +29,15 @@ export const LoginPage: React.FC = () => {
   const [showPass, setShowPass] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (authLoading || !user) return;
+    if (user.role === "admin") navigate("/admin", { replace: true });
+    else if (user.role === "venue_partner") navigate("/partner", { replace: true });
+    else if (!user.otp_verified) navigate("/otp-verify", { replace: true });
+    else if (user.verification_status !== "approved") navigate("/verification-status", { replace: true });
+    else navigate("/home", { replace: true });
+  }, [user, authLoading, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,6 +55,7 @@ export const LoginPage: React.FC = () => {
       await loginWithToken(res.token, res.user);
       if (res.user.role === "venue_partner") navigate("/partner");
       else if (!res.user.otp_verified) navigate("/otp-verify");
+      else if (res.user.verification_status !== "approved") navigate("/verification-status");
       else navigate("/home");
     } catch (err: any) {
       setError(err.message || "Sign in failed.");

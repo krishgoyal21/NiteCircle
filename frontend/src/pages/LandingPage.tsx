@@ -19,8 +19,11 @@ import {
   ChevronDown,
   Tag,
   Sliders,
+  LayoutDashboard,
+  Clock,
 } from "lucide-react";
 import { apiRequest, getCachedData, prefetchApi } from "../api/client";
+import { useAuth } from "../context/AuthContext";
 import { Plan, Venue, Offer } from "../types";
 import { Badge } from "../components/Badge";
 import {
@@ -101,6 +104,7 @@ const FAQS = [
 
 export const LandingPage: React.FC = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [plans, setPlans] = useState<Plan[]>(() => getCachedData("/plans")?.plans || []);
   const [venues, setVenues] = useState<Venue[]>(() => getCachedData("/venues")?.venues || []);
   const [offers, setOffers] = useState<Offer[]>(() => getCachedData("/venues/offers")?.offers || []);
@@ -199,25 +203,56 @@ export const LandingPage: React.FC = () => {
           </nav>
 
           <div className="flex items-center gap-2.5">
-            <Link
-              to="/admin-login"
-              className="hidden items-center gap-1.5 rounded-lg border border-[#A855F7]/30 bg-[#A855F7]/10 px-2.5 py-1.5 text-xs font-semibold text-[#C084FC] transition hover:border-[#A855F7]/60 hover:text-white sm:inline-flex"
-            >
-              <ShieldCheck className="h-3.5 w-3.5" />
-              Admin Login
-            </Link>
-            <Link
-              to="/login"
-              className="px-2.5 py-1.5 text-xs font-medium text-[#A6A3AF] transition hover:text-white sm:text-sm"
-            >
-              Sign In
-            </Link>
-            <Link
-              to="/register"
-              className="nc-btn-primary h-9 px-4 py-1.5 text-xs sm:text-sm"
-            >
-              Join Free
-            </Link>
+            {user ? (
+              user.role === "admin" ? (
+                <Link to="/admin" className="nc-btn-primary h-9 px-4 py-1.5 text-xs sm:text-sm">
+                  <LayoutDashboard className="h-3.5 w-3.5" />
+                  Admin Console
+                </Link>
+              ) : user.role === "venue_partner" ? (
+                <Link to="/partner" className="nc-btn-primary h-9 px-4 py-1.5 text-xs sm:text-sm">
+                  <Building2 className="h-3.5 w-3.5" />
+                  Partner Portal
+                </Link>
+              ) : user.verification_status === "approved" ? (
+                <Link to="/home" className="nc-btn-primary h-9 px-4 py-1.5 text-xs sm:text-sm">
+                  <LayoutDashboard className="h-3.5 w-3.5" />
+                  Open Dashboard
+                </Link>
+              ) : (
+                <Link
+                  to={user.otp_verified ? "/verification-status" : "/otp-verify"}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3.5 py-1.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/25"
+                >
+                  <Clock className="h-3.5 w-3.5" />
+                  {user.verification_status === "manual_review"
+                    ? "Verification Under Process"
+                    : "Complete Verification"}
+                </Link>
+              )
+            ) : (
+              <>
+                <Link
+                  to="/admin-login"
+                  className="hidden items-center gap-1.5 rounded-lg border border-[#A855F7]/30 bg-[#A855F7]/10 px-2.5 py-1.5 text-xs font-semibold text-[#C084FC] transition hover:border-[#A855F7]/60 hover:text-white sm:inline-flex"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  Admin Login
+                </Link>
+                <Link
+                  to="/login"
+                  className="px-2.5 py-1.5 text-xs font-medium text-[#A6A3AF] transition hover:text-white sm:text-sm"
+                >
+                  Sign In
+                </Link>
+                <Link
+                  to="/register"
+                  className="nc-btn-primary h-9 px-4 py-1.5 text-xs sm:text-sm"
+                >
+                  Join Free
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </header>

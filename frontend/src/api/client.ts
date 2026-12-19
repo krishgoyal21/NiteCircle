@@ -18,8 +18,30 @@ export function setStoredToken(token: string | null) {
     localStorage.setItem("nc_token", token);
   } else {
     localStorage.removeItem("nc_token");
+    localStorage.removeItem("nc_user");
   }
   MEMORY_CACHE.clear();
+}
+
+export function getStoredUser<T = any>(): T | null {
+  try {
+    const raw = localStorage.getItem("nc_user");
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredUser(user: any | null) {
+  try {
+    if (user) {
+      localStorage.setItem("nc_user", JSON.stringify(user));
+    } else {
+      localStorage.removeItem("nc_user");
+    }
+  } catch {
+    // Ignore storage quota errors cleanly
+  }
 }
 
 export function getCachedData<T = any>(path: string): T | null {

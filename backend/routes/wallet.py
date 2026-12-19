@@ -3,7 +3,7 @@ import uuid
 from flask import Blueprint, request, jsonify, current_app
 from extensions import db
 from models import RewardLedger, Notification
-from services.auth_service import require_auth, get_current_user
+from services.auth_service import require_auth, require_approved_account, get_current_user
 from services.reward_service import get_wallet_summary
 from services.audit_service import record_audit, notify_user
 
@@ -11,7 +11,7 @@ wallet_bp = Blueprint("wallet", __name__, url_prefix="/api/wallet")
 
 
 @wallet_bp.route("", methods=["GET"])
-@require_auth
+@require_approved_account
 def my_wallet():
     user = get_current_user()
     summary = get_wallet_summary(user.id)
@@ -19,7 +19,7 @@ def my_wallet():
 
 
 @wallet_bp.route("/redeem", methods=["POST"])
-@require_auth
+@require_approved_account
 def redeem_wallet_credit():
     """
     Promotional wallet credit redemption only.

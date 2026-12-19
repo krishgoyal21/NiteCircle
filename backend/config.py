@@ -11,7 +11,7 @@ class Config:
 
     SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-nightgo-secret-change-in-prod")
     JWT_SECRET_KEY = os.environ.get("JWT_SECRET_KEY", SECRET_KEY)
-    JWT_EXPIRES_IN = timedelta(hours=int(os.environ.get("JWT_EXPIRES_HOURS", "24")))
+    JWT_EXPIRES_IN = timedelta(hours=int(os.environ.get("JWT_EXPIRES_HOURS", "720")))
 
     _vercel_db = os.path.join(tempfile.gettempdir(), "nightgo.db").replace("\\", "/")
     _default_sqlite = (

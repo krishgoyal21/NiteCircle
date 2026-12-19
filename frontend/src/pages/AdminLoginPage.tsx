@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
@@ -53,7 +53,7 @@ function buildMailtoUrl(enteredId: string, requesterEmail?: string) {
 }
 
 export const AdminLoginPage: React.FC = () => {
-  const { loginWithToken } = useAuth();
+  const { user, loading: authLoading, loginWithToken } = useAuth();
   const navigate = useNavigate();
 
   const [adminId, setAdminId] = useState("");
@@ -61,6 +61,12 @@ export const AdminLoginPage: React.FC = () => {
   const [showPass, setShowPass] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!authLoading && user?.role === "admin") {
+      navigate("/admin", { replace: true });
+    }
+  }, [user, authLoading, navigate]);
 
   const [showForgotBox, setShowForgotBox] = useState(false);
   const [requesterEmail, setRequesterEmail] = useState("");
