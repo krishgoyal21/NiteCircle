@@ -316,6 +316,7 @@ def _execute_account_deletion(target: User, admin: User, reason: str = "") -> di
         ))
 
     target.account_status = "deleted"
+    target.deleted_at = datetime.now(timezone.utc).replace(tzinfo=None)
     open_tickets = SupportTicket.query.filter_by(user_id=target.id, category="account_deletion").all()
     for t in open_tickets:
         if t.status in {"open", "in_progress"}:

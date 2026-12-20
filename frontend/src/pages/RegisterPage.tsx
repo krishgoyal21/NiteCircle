@@ -80,6 +80,7 @@ export const RegisterPage: React.FC = () => {
           face_photo_data_url: facePhotoDataUrl,
           face_confidence: faceCheck.confidence,
           face_detector: faceCheck.detector,
+          face_descriptor: faceCheck.descriptor,
         }),
       });
       await loginWithToken(res.token, res.user);
@@ -251,7 +252,7 @@ export const RegisterPage: React.FC = () => {
 
             <FaceVerificationCapture
               title="Mandatory Live Face Verification (Required Before Signup)"
-              subtitle="Verify your real human face using the camera so bots and unverified visitors cannot sign up. Saved securely in our database."
+              subtitle="One person = one account. Same face cannot register multiple accounts; deleted accounts may re-register after 36 hours."
               allowUploadFallback={false}
               value={facePhotoDataUrl}
               onVerified={(dataUrl, res) => {

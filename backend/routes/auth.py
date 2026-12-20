@@ -19,6 +19,14 @@ from services.auth_service import (
     check_rate_limit,
 )
 from services.audit_service import record_audit, notify_user
+from services.face_service import (
+    archive_expired_deleted_user,
+    compute_photo_sha256,
+    find_duplicate_face,
+    format_cooldown_message,
+    get_deletion_cooldown_remaining,
+    normalize_face_descriptor,
+)
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
@@ -123,6 +131,16 @@ def register():
             "error": "Invalid face verification image. Please capture a clear live face photo."
         }), 400
 
+    face_hash = compute_photo_sha256(face_bytes)
+    raw_descriptor = data.get("face_descriptor")
+    if isinstance(raw_descriptor, str):
+        import json as _json
+        try:
+            raw_descriptor = _json.loads(raw_descriptor)
+        except Exception:
+            raw_descriptor = None
+    face_descriptor = normalize_face_descriptor(raw_descriptor)
+
     try:
         face_confidence = float(data.get("face_confidence") or 85.0)
     except (TypeError, ValueError):
@@ -148,17 +166,27 @@ def register():
     if existing_active:
         return jsonify({"error": "An account with this email or mobile number already exists."}), 409
 
-    # Free unique email/phone slots held by any previously deleted account so the user can re-register fresh
+    # Deleted accounts can register again only after the 36-hour cooldown
     deleted_conflicts = User.query.filter(
         User.account_status == "deleted",
         (User.email == email) | (User.phone == phone),
     ).all()
     for old in deleted_conflicts:
-        ts_suffix = int(datetime.now(timezone.utc).timestamp())
-        if old.email == email:
-            old.email = f"deleted_{old.id}_{ts_suffix}_{old.email}"[:180]
-        if old.phone == phone:
-            old.phone = f"del_{old.id}_{ts_suffix}"[:32]
+        blocked, hrs, mins = get_deletion_cooldown_remaining(old)
+        if blocked:
+            return jsonify({"error": format_cooldown_message(hrs, mins)}), 403
+
+    # Prevent same human face from creating multiple accounts or bypassing the 36h deletion cooldown
+    dup_verif, dup_reason, dup_hrs, dup_mins = find_duplicate_face(face_hash, face_descriptor)
+    if dup_reason == "cooldown":
+        return jsonify({"error": format_cooldown_message(dup_hrs, dup_mins)}), 403
+    if dup_reason == "duplicate_account":
+        return jsonify({
+            "error": "This face is already linked to an existing NIGHT GO account. Same face cannot make multiple accounts."
+        }), 409
+
+    for old in deleted_conflicts:
+        archive_expired_deleted_user(old, email=email, phone=phone)
     if deleted_conflicts:
         db.session.flush()
 
@@ -194,6 +222,8 @@ def register():
         face_photo_filename=face_filename,
         face_photo_mime_type=face_mime,
         face_photo_data=face_data_uri,
+        face_photo_hash=face_hash,
+        face_descriptor=face_descriptor,
     )
     db.session.add(verif)
 
@@ -667,6 +697,26 @@ def submit_kyc():
     if not _has_valid_image_magic(face_bytes):
         return jsonify({"error": "Face verification image is invalid or too small. Capture a clear live selfie."}), 400
 
+    kyc_face_hash = compute_photo_sha256(face_bytes)
+    raw_kyc_desc = data.get("face_descriptor")
+    if isinstance(raw_kyc_desc, str):
+        import json as _json
+        try:
+            raw_kyc_desc = _json.loads(raw_kyc_desc)
+        except Exception:
+            raw_kyc_desc = None
+    kyc_face_descriptor = normalize_face_descriptor(raw_kyc_desc)
+
+    dup_verif, dup_reason, dup_hrs, dup_mins = find_duplicate_face(
+        kyc_face_hash, kyc_face_descriptor, exclude_user_id=user.id
+    )
+    if dup_reason == "cooldown":
+        return jsonify({"error": format_cooldown_message(dup_hrs, dup_mins)}), 403
+    if dup_reason == "duplicate_account":
+        return jsonify({
+            "error": "This face matches another NIGHT GO account. Same face cannot make multiple accounts."
+        }), 409
+
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     verif = user.verification or Verification(user_id=user.id)
     verif.provider_name = "nightgo_document_review"
@@ -681,6 +731,9 @@ def submit_kyc():
     verif.face_photo_filename = face_filename
     verif.face_photo_mime_type = face_mime
     verif.face_photo_data = face_data_uri
+    verif.face_photo_hash = kyc_face_hash
+    if kyc_face_descriptor:
+        verif.face_descriptor = kyc_face_descriptor
     verif.submitted_at = now
     verif.is_sandbox = False
     verif.liveness_passed = True

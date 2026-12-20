@@ -158,9 +158,14 @@ def _ensure_schema_columns():
             ("face_photo_filename", "VARCHAR(255) NULL"),
             ("face_photo_mime_type", "VARCHAR(120) NULL"),
             ("face_photo_data", "MEDIUMTEXT NULL" if is_mysql else "TEXT NULL"),
+            ("face_photo_hash", "VARCHAR(64) NULL"),
+            ("face_descriptor", "JSON NULL" if is_mysql else f"{json_type} NULL"),
             ("team_email_sent", "BOOLEAN DEFAULT FALSE NOT NULL"),
             ("team_email_sent_at", "DATETIME NULL" if is_mysql else "TIMESTAMP NULL"),
             ("team_email_recipient", "VARCHAR(180) NULL"),
+        ],
+        "users": [
+            ("deleted_at", "DATETIME NULL" if is_mysql else "TIMESTAMP NULL"),
         ],
     }
 

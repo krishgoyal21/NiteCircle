@@ -65,6 +65,7 @@ class User(db.Model):
 
     # Account lifecycle: active | suspended | deletion_requested | deleted
     account_status = db.Column(db.String(32), nullable=False, default="active", index=True)
+    deleted_at = db.Column(db.DateTime, nullable=True)
     privacy_settings = db.Column(
         db.JSON,
         default=lambda: {
@@ -226,6 +227,8 @@ class Verification(db.Model):
     face_photo_filename = db.Column(db.String(255), nullable=True)
     face_photo_mime_type = db.Column(db.String(120), nullable=True)
     face_photo_data = db.Column(db.Text().with_variant(MEDIUMTEXT(), "mysql"), nullable=True)
+    face_photo_hash = db.Column(db.String(64), nullable=True, index=True)
+    face_descriptor = db.Column(db.JSON, nullable=True)
     team_email_sent = db.Column(db.Boolean, default=False, nullable=False)
     team_email_sent_at = db.Column(db.DateTime, nullable=True)
     team_email_recipient = db.Column(db.String(180), nullable=True)

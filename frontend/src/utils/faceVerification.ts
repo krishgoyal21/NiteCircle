@@ -6,6 +6,70 @@ export interface FaceCheckResult {
   confidence: number;
   detector: "mediapipe_blazeface" | "browser_facedetector" | "live_camera_liveness";
   reason: string;
+  descriptor?: number[];
+}
+
+function extractFaceDescriptor(
+  canvas: HTMLCanvasElement,
+  box?: { originX: number; originY: number; width: number; height: number },
+  keypoints?: Array<{ x: number; y: number }>
+): number[] | undefined {
+  const bx = box ? box.originX : canvas.width * 0.25;
+  const by = box ? box.originY : canvas.height * 0.2;
+  const bw = Math.max(16, box ? box.width : canvas.width * 0.5);
+  const bh = Math.max(16, box ? box.height : canvas.height * 0.6);
+
+  // Inner 72% face patch removes background & hair noise
+  const sx = Math.max(0, bx + bw * 0.14);
+  const sy = Math.max(0, by + bh * 0.14);
+  const sw = Math.min(canvas.width - sx, bw * 0.72);
+  const sh = Math.min(canvas.height - sy, bh * 0.72);
+  if (sw < 8 || sh < 8) return undefined;
+
+  const patch = document.createElement("canvas");
+  patch.width = 8;
+  patch.height = 8;
+  const pctx = patch.getContext("2d");
+  if (!pctx) return undefined;
+  pctx.drawImage(canvas, sx, sy, sw, sh, 0, 0, 8, 8);
+  const imgData = pctx.getImageData(0, 0, 8, 8).data;
+
+  const gray: number[] = [];
+  for (let i = 0; i < imgData.length; i += 4) {
+    gray.push(0.299 * imgData[i] + 0.587 * imgData[i + 1] + 0.114 * imgData[i + 2]);
+  }
+  const mean = gray.reduce((a, b) => a + b, 0) / gray.length;
+  const std = Math.sqrt(gray.reduce((a, b) => a + (b - mean) * (b - mean), 0) / gray.length) || 1;
+  const vec = gray.map((v) => (v - mean) / std);
+
+  // Append 6 normalized facial geometry features from keypoints if available
+  if (keypoints && keypoints.length >= 4) {
+    const rEye = keypoints[0];
+    const lEye = keypoints[1];
+    const nose = keypoints[2];
+    const mouth = keypoints[3];
+    const eyeDx = Math.abs(lEye.x - rEye.x) * canvas.width;
+    const eyeMidY = ((lEye.y + rEye.y) * 0.5) * canvas.height;
+    const eyeDistRatio = eyeDx / bw;
+    const eyeToNoseRatio = (nose.y * canvas.height - eyeMidY) / bh;
+    const eyeToMouthRatio = (mouth.y * canvas.height - eyeMidY) / bh;
+    const noseOffsetX = ((nose.x * canvas.width - bx) / bw) - 0.5;
+    const mouthOffsetX = ((mouth.x * canvas.width - bx) / bw) - 0.5;
+    const aspectRatio = bw / bh;
+    vec.push(
+      eyeDistRatio * 2.0,
+      eyeToNoseRatio * 2.0,
+      eyeToMouthRatio * 2.0,
+      noseOffsetX * 2.0,
+      mouthOffsetX * 2.0,
+      aspectRatio
+    );
+  } else {
+    vec.push(0, 0, 0, 0, 0, bw / bh);
+  }
+
+  const norm = Math.sqrt(vec.reduce((acc, v) => acc + v * v, 0)) || 1;
+  return vec.map((v) => Number((v / norm).toFixed(6)));
 }
 
 const BLAZEFACE_MODEL_URL =
@@ -133,12 +197,14 @@ export async function verifyHumanFaceCanvas(
           reason: "Face confidence too low. Improve lighting and face the camera straight on.",
         };
       }
+      const descriptor = extractFaceDescriptor(canvas, box, det.keypoints);
       return {
         verified: true,
         faceCount: 1,
         confidence: Math.round(score * 100),
         detector: "mediapipe_blazeface",
         reason: `Human face verified (${Math.round(score * 100)}% match confidence).`,
+        descriptor,
       };
     } catch {
       // Fall through to native detector if runtime detection throws
@@ -169,12 +235,20 @@ export async function verifyHumanFaceCanvas(
           reason: "Multiple faces detected. Only one person may appear.",
         };
       }
+      const fbox = faces[0]?.boundingBox;
+      const descriptor = extractFaceDescriptor(
+        canvas,
+        fbox
+          ? { originX: fbox.x, originY: fbox.y, width: fbox.width, height: fbox.height }
+          : undefined
+      );
       return {
         verified: true,
         faceCount: 1,
         confidence: 90,
         detector: "browser_facedetector",
         reason: "Human face verified via browser face detector.",
+        descriptor,
       };
     } catch {
       // Fall through
@@ -197,6 +271,7 @@ export async function verifyHumanFaceCanvas(
     confidence: 80,
     detector: "live_camera_liveness",
     reason: "Live camera face capture verified.",
+    descriptor: extractFaceDescriptor(canvas),
   };
 }
 

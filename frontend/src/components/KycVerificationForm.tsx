@@ -50,6 +50,7 @@ export const KycVerificationForm: React.FC<KycVerificationFormProps> = ({
   const [lastFour, setLastFour] = useState<string>("");
   const [docFile, setDocFile] = useState<File | null>(null);
   const [faceDataUrl, setFaceDataUrl] = useState<string>("");
+  const [faceDescriptor, setFaceDescriptor] = useState<number[] | undefined>(undefined);
 
   const [error, setError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
@@ -94,6 +95,9 @@ export const KycVerificationForm: React.FC<KycVerificationFormProps> = ({
       fd.append("document_file", docFile);
       fd.append("face_photo_data_url", faceDataUrl);
       fd.append("face_photo_filename", `face_selfie_${Date.now()}.jpg`);
+      if (faceDescriptor && faceDescriptor.length > 0) {
+        fd.append("face_descriptor", JSON.stringify(faceDescriptor));
+      }
 
       const res = await apiRequest<any>("/auth/kyc/submit", {
         method: "POST",
@@ -233,11 +237,17 @@ export const KycVerificationForm: React.FC<KycVerificationFormProps> = ({
 
       <FaceVerificationCapture
         title="4. Verified Human Face Selfie"
-        subtitle="Human face detection ensures only real applicants can verify. Photo is stored in DB."
+        subtitle="Human face detection ensures only real applicants can verify. Same face cannot be used across multiple accounts."
         allowUploadFallback
         value={faceDataUrl}
-        onVerified={(dataUrl) => setFaceDataUrl(dataUrl)}
-        onClear={() => setFaceDataUrl("")}
+        onVerified={(dataUrl, res) => {
+          setFaceDataUrl(dataUrl);
+          setFaceDescriptor(res?.descriptor);
+        }}
+        onClear={() => {
+          setFaceDataUrl("");
+          setFaceDescriptor(undefined);
+        }}
       />
 
       <div className="flex items-start gap-2 rounded-xl border border-white/10 bg-[#080C1A] p-3 text-[11px] text-[#A6A3AF]">

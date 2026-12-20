@@ -1,6 +1,6 @@
 import sys
 import os
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 import pytest
 
@@ -843,6 +843,98 @@ def test_account_deletion_terms_groups_cleanup_and_forfeiture(client):
     del_login = client.post("/api/auth/login", json={"identifier": "delhost@t.in", "password": "Secret@123"})
     assert del_login.status_code == 403
     assert "register first" in del_login.get_json()["error"].lower()
+
+    # Duplicate active face cannot create multiple accounts, and deleted account enforces 36h cooldown
+    import base64
+    from datetime import timedelta
+    face_a_b64 = "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8\xff\xe0\x00\x10JFIF_FACE_A_" + (b"A" * 1600)).decode()
+    face_b_b64 = "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8\xff\xe0\x00\x10JFIF_FACE_B_" + (b"B" * 1600)).decode()
+    desc_a = [0.2 if i < 32 else 0.0 for i in range(70)]
+    desc_a_near = [0.2 if i < 32 else (0.01 if i < 34 else 0.0) for i in range(70)]
+    desc_b = [0.0 if i < 32 else 0.2 for i in range(70)]
+
+    reg1 = client.post("/api/auth/register", json={
+        "full_name": "Face Owner",
+        "email": "faceowner@t.in",
+        "phone": "+919000000082",
+        "password": "Secret@123",
+        "date_of_birth": "1998-04-10",
+        "terms_accepted": True,
+        "privacy_accepted": True,
+        "face_verified": True,
+        "face_photo_data_url": face_a_b64,
+        "face_descriptor": desc_a,
+    })
+    assert reg1.status_code == 201
+    owner_id = reg1.get_json()["user"]["id"]
+
+    # Attempt second account with different email/phone & new capture of the SAME face -> blocked (409)
+    reg_dup_face = client.post("/api/auth/register", json={
+        "full_name": "Duplicate Face Attempt",
+        "email": "faceowner.alt@t.in",
+        "phone": "+919000000083",
+        "password": "Secret@123",
+        "date_of_birth": "1998-04-10",
+        "terms_accepted": True,
+        "privacy_accepted": True,
+        "face_verified": True,
+        "face_photo_data_url": face_b_b64,
+        "face_descriptor": desc_a_near,
+    })
+    assert reg_dup_face.status_code == 409
+    assert "multiple accounts" in reg_dup_face.get_json()["error"].lower()
+
+    # Different face can register normally
+    reg_diff_face = client.post("/api/auth/register", json={
+        "full_name": "Different Person",
+        "email": "diffperson@t.in",
+        "phone": "+919000000084",
+        "password": "Secret@123",
+        "date_of_birth": "1998-04-10",
+        "terms_accepted": True,
+        "privacy_accepted": True,
+        "face_verified": True,
+        "face_photo_data_url": face_b_b64,
+        "face_descriptor": desc_b,
+    })
+    assert reg_diff_face.status_code == 201
+
+    # Admin deletes faceowner@t.in -> re-registering immediately (email OR same face) blocked for 36 hours
+    client.post(f"/api/admin/users/{owner_id}/action", headers={"Authorization": f"Bearer {a_tok}"}, json={"action": "delete"})
+    reg_too_soon = client.post("/api/auth/register", json={
+        "full_name": "Face Owner Retry",
+        "email": "faceowner@t.in",
+        "phone": "+919000000082",
+        "password": "Secret@123",
+        "date_of_birth": "1998-04-10",
+        "terms_accepted": True,
+        "privacy_accepted": True,
+        "face_verified": True,
+        "face_photo_data_url": face_a_b64,
+        "face_descriptor": desc_a_near,
+    })
+    assert reg_too_soon.status_code == 403
+    assert "36 hours" in reg_too_soon.get_json()["error"].lower()
+
+    # After 36 hours pass, deleted user can register a new account cleanly with same email & face
+    with client.application.app_context():
+        u_del = db.session.get(User, owner_id)
+        u_del.deleted_at = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=37)
+        db.session.commit()
+
+    reg_after_36h = client.post("/api/auth/register", json={
+        "full_name": "Face Owner Back",
+        "email": "faceowner@t.in",
+        "phone": "+919000000082",
+        "password": "Secret@123",
+        "date_of_birth": "1998-04-10",
+        "terms_accepted": True,
+        "privacy_accepted": True,
+        "face_verified": True,
+        "face_photo_data_url": face_a_b64,
+        "face_descriptor": desc_a,
+    })
+    assert reg_after_36h.status_code == 201
 
 
 
