@@ -20,6 +20,7 @@ import {
   Calendar,
   Menu,
   X,
+  Eye,
 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 import { adminRequest, downloadAdminFile, getApiBase } from "../api/client";
@@ -86,6 +87,7 @@ export const AdminConsolePage: React.FC = () => {
   });
   const [ticketPrompt, setTicketPrompt] = useState<{ id: number; subject: string } | null>(null);
   const [ticketNote, setTicketNote] = useState("");
+  const [selectedUser, setSelectedUser] = useState<any | null>(null);
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
@@ -651,6 +653,13 @@ export const AdminConsolePage: React.FC = () => {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5 lg:col-span-4 lg:justify-end">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedUser(u)}
+                        className="nc-btn-secondary min-h-[30px] border-[#8B5CF6]/35 px-3 py-1 text-[11px] text-[#C084FC] hover:bg-[#8B5CF6]/10"
+                      >
+                        <Eye className="h-3 w-3" /> Details
+                      </button>
                       {u.account_status === "active" ? (
                         <button
                           type="button"
@@ -1484,6 +1493,119 @@ export const AdminConsolePage: React.FC = () => {
               <button type="submit" className="nc-btn-primary">Resolve Ticket</button>
             </div>
           </form>
+        </div>
+      )}
+
+      {selectedUser && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-3 sm:p-5"
+          onClick={() => setSelectedUser(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="nc-card-elevated my-auto max-h-[90dvh] w-full max-w-2xl space-y-5 overflow-y-auto p-5 sm:p-7"
+          >
+            <div className="flex items-start justify-between gap-4 border-b border-white/[0.06] pb-4">
+              <div className="flex items-center gap-3.5">
+                {selectedUser.verification?.face_photo_data || selectedUser.avatar_url ? (
+                  <img
+                    src={selectedUser.verification?.face_photo_data || selectedUser.avatar_url}
+                    alt={selectedUser.full_name}
+                    className="h-14 w-14 rounded-xl border border-white/15 object-cover"
+                  />
+                ) : (
+                  <div className="flex h-14 w-14 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-sm font-bold text-[#C084FC]">
+                    {selectedUser.full_name?.slice(0, 2).toUpperCase()}
+                  </div>
+                )}
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-lg font-bold text-white">{selectedUser.full_name}</h3>
+                    <Badge variant={selectedUser.account_status === "active" ? "verified" : "danger"}>
+                      {selectedUser.account_status}
+                    </Badge>
+                  </div>
+                  <div className="mt-0.5 text-xs text-slate-400">
+                    ID #{selectedUser.id} · {selectedUser.public_id} · {selectedUser.email} · {selectedUser.phone}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedUser(null)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {selectedUser.account_status === "deleted" && (
+              <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3.5 text-xs text-amber-200">
+                <div className="font-semibold text-white">36-Hour Re-Registration Cooldown</div>
+                <div className="mt-1">
+                  Deleted at: {selectedUser.deleted_at ? new Date(selectedUser.deleted_at).toLocaleString() : "Recorded"} ·{" "}
+                  {selectedUser.re_register_cooldown?.active
+                    ? `${selectedUser.re_register_cooldown.hours_left}h ${selectedUser.re_register_cooldown.mins_left}m remaining before re-signup`
+                    : "36-hour cooldown completed (eligible to re-register)"}
+                </div>
+              </div>
+            )}
+
+            <div className="grid gap-4 text-xs sm:grid-cols-2">
+              <div className="rounded-xl border border-white/[0.06] bg-[#0a0910] p-4 space-y-2">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  Identity, Age &amp; Security
+                </div>
+                <div className="flex justify-between gap-2"><span className="text-slate-400">DOB / Age</span><span className="text-white">{selectedUser.date_of_birth || "—"} {selectedUser.age ? `(${selectedUser.age} yrs)` : ""}</span></div>
+                <div className="flex justify-between gap-2"><span className="text-slate-400">Area</span><span className="text-white">{selectedUser.city_area || "—"}</span></div>
+                <div className="flex justify-between gap-2"><span className="text-slate-400">OTP Verified</span><span className="text-white">{selectedUser.otp_verified ? "Yes" : "No"}</span></div>
+                <div className="flex justify-between gap-2"><span className="text-slate-400">Face Biometric</span><span className="text-white">{selectedUser.verification?.has_face_biometric ? "Stored (1-per-account)" : selectedUser.verification?.has_face_photo ? "Photo Saved" : "Missing"}</span></div>
+                <div className="flex justify-between gap-2"><span className="text-slate-400">Signup IP</span><span className="font-mono text-slate-300">{selectedUser.signup_ip || "—"}</span></div>
+                <div className="flex justify-between gap-2"><span className="text-slate-400">Last Login IP</span><span className="font-mono text-slate-300">{selectedUser.last_login_ip || "—"}</span></div>
+                <div className="flex justify-between gap-2"><span className="text-slate-400">Joined</span><span className="text-slate-300">{selectedUser.created_at ? new Date(selectedUser.created_at).toLocaleString() : "—"}</span></div>
+              </div>
+
+              <div className="rounded-xl border border-white/[0.06] bg-[#0a0910] p-4 space-y-2">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  KYC Document &amp; Payment
+                </div>
+                <div className="flex justify-between gap-2"><span className="text-slate-400">KYC Status</span><span className="font-semibold capitalize text-white">{selectedUser.verification_status}</span></div>
+                <div className="flex justify-between gap-2"><span className="text-slate-400">ID Type</span><span className="font-mono text-slate-200">{selectedUser.verification?.document_type || "—"} ({selectedUser.verification?.id_last_four_masked || "—"})</span></div>
+                <div className="flex justify-between gap-2"><span className="text-slate-400">Pass Status</span><span className="font-semibold capitalize text-white">{selectedUser.payment_status}</span></div>
+                <div className="flex justify-between gap-2"><span className="text-slate-400">Order ID</span><span className="truncate font-mono text-[#C084FC]">{selectedUser.latest_payment?.provider_order_id || "—"}</span></div>
+                <div className="flex justify-between gap-2"><span className="text-slate-400">Payment ID</span><span className="truncate font-mono text-slate-300">{selectedUser.latest_payment?.provider_payment_id || "—"}</span></div>
+                {selectedUser.verification?.has_document && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadAdminFile(
+                        `/admin/verifications/${selectedUser.id}/document`,
+                        selectedUser.verification.document_filename || `kyc_${selectedUser.id}`
+                      )
+                    }
+                    className="nc-btn-secondary mt-2 w-full py-1.5 text-[11px]"
+                  >
+                    <Download className="h-3.5 w-3.5" /> Download ID Document ({selectedUser.verification.document_filename})
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {(selectedUser.bio || (selectedUser.interests && selectedUser.interests.length > 0)) && (
+              <div className="rounded-xl border border-white/[0.06] bg-[#0a0910] p-4 text-xs space-y-2">
+                {selectedUser.bio && <p className="text-slate-300">{selectedUser.bio}</p>}
+                {selectedUser.interests?.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedUser.interests.map((tag: string) => (
+                      <span key={tag} className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-[11px] text-slate-300">
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>

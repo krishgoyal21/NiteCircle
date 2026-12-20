@@ -181,9 +181,20 @@ class User(db.Model):
         }
 
     def to_admin_dict(self):
-        """Admin operational view (shows verification status, session metadata & risk, never raw gov doc images)."""
+        """Admin operational view (shows verification status, session metadata, cooldown & risk, never raw gov doc images)."""
+        cooldown_info = None
+        if self.account_status == "deleted":
+            from services.face_service import get_deletion_cooldown_remaining
+            blocked, hrs, mins = get_deletion_cooldown_remaining(self)
+            cooldown_info = {
+                "active": blocked,
+                "hours_left": hrs,
+                "mins_left": mins,
+            }
         return {
             **self.to_self_dict(),
+            "deleted_at": self.deleted_at.isoformat() if self.deleted_at else None,
+            "re_register_cooldown": cooldown_info,
             "risk_score": self.risk_score,
             "risk_signals": self.risk_signals or [],
             "is_flagged": self.is_flagged,
@@ -284,6 +295,8 @@ class Verification(db.Model):
             "has_face_photo": bool(self.face_photo_data),
             "face_photo_filename": self.face_photo_filename,
             "face_photo_data": self.face_photo_data,
+            "face_photo_hash": (self.face_photo_hash[:12] + "...") if self.face_photo_hash else None,
+            "has_face_biometric": bool(self.face_descriptor),
             "team_email_sent": bool(self.team_email_sent),
             "team_email_sent_at": self.team_email_sent_at.isoformat() if self.team_email_sent_at else None,
             "team_email_recipient": self.team_email_recipient,
