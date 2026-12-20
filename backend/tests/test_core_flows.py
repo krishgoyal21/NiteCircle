@@ -398,10 +398,31 @@ def test_signup_email_otp_and_forgot_password_flow(client):
     assert ver.status_code == 200
     assert ver.get_json()["user"]["otp_verified"] is True
 
+    # Weak passwords are rejected on signup & password reset
+    for bad_pwd in ["short1!", "alllowercase1!", "ALLUPPERCASE1!", "NoDigitsHere!", "NoSpecialChar1", "Has Space@1"]:
+        weak_reg = client.post("/api/auth/register", json={
+            "full_name": "Weak Pwd",
+            "email": "weak@example.com",
+            "phone": "+919876543299",
+            "password": bad_pwd,
+            "terms_accepted": True,
+            "privacy_accepted": True,
+            "face_verified": True,
+        })
+        assert weak_reg.status_code == 400
+
     # Forgot password -> sends OTP to email
     fp = client.post("/api/auth/forgot-password", json={"email": "kriti@example.com"})
     assert fp.status_code == 200
     reset_code = fp.get_json()["sandbox_otp_preview"]
+
+    # Weak reset password rejected cleanly before consuming OTP
+    weak_rp = client.post("/api/auth/reset-password", json={
+        "email": "kriti@example.com",
+        "code": reset_code,
+        "new_password": "weak",
+    })
+    assert weak_rp.status_code == 400
 
     # Reset password -> verifies OTP and updates password
     rp = client.post("/api/auth/reset-password", json={

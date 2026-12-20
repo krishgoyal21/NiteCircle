@@ -36,6 +36,23 @@ def _calculate_age(dob: date) -> int:
     return today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))
 
 
+def validate_password_strength(password: str) -> str | None:
+    """Enforce industry-standard password complexity rules. Returns error message or None."""
+    if not password or len(password) < 8:
+        return "Password must be at least 8 characters long."
+    if any(ch.isspace() for ch in password):
+        return "Password cannot contain spaces."
+    if not re.search(r"[A-Z]", password):
+        return "Password must include at least one uppercase letter (A–Z)."
+    if not re.search(r"[a-z]", password):
+        return "Password must include at least one lowercase letter (a–z)."
+    if not re.search(r"\d", password):
+        return "Password must include at least one number (0–9)."
+    if not re.search(r"[^A-Za-z0-9\s]", password):
+        return "Password must include at least one special character (e.g. ! @ # $ % & *)."
+    return None
+
+
 @auth_bp.route("/config", methods=["GET"])
 def public_auth_config():
     """Exposes configurable onboarding/policy parameters (never hardcoded)."""
@@ -100,8 +117,11 @@ def register():
     privacy_accepted = str(data.get("privacy_accepted")).lower() in {"true", "1", "yes"} if isinstance(data.get("privacy_accepted"), str) else bool(data.get("privacy_accepted"))
     face_verified = str(data.get("face_verified")).lower() in {"true", "1", "yes"} if isinstance(data.get("face_verified"), str) else bool(data.get("face_verified"))
 
-    if not full_name or not email or not phone or len(password) < 6:
-        return jsonify({"error": "Full name, email, phone, and password (min 6 chars) are required."}), 400
+    if not full_name or not email or not phone or not password:
+        return jsonify({"error": "Full name, email, phone, and password are required."}), 400
+    pwd_err = validate_password_strength(password)
+    if pwd_err:
+        return jsonify({"error": pwd_err}), 400
     if not terms_accepted or not privacy_accepted:
         return jsonify({"error": "Terms & Conditions and Privacy Policy consent are required."}), 400
     if not face_verified:
@@ -398,8 +418,11 @@ def reset_password():
     code = (data.get("code") or "").strip()
     new_password = data.get("new_password") or ""
 
-    if not email or not code or len(new_password) < 6:
-        return jsonify({"error": "Email, 6-digit OTP, and new password (min 6 characters) are required."}), 400
+    if not email or not code or not new_password:
+        return jsonify({"error": "Email, 6-digit OTP, and new password are required."}), 400
+    pwd_err = validate_password_strength(new_password)
+    if pwd_err:
+        return jsonify({"error": pwd_err}), 400
 
     user = User.query.filter_by(email=email).first()
     if not user:

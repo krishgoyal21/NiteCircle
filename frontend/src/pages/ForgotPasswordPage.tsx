@@ -4,6 +4,10 @@ import { motion } from "framer-motion";
 import { Sparkles, Mail, KeyRound, ArrowLeft, CheckCircle2, Eye, EyeOff } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { Badge } from "../components/Badge";
+import {
+  PasswordStrengthChecklist,
+  validatePasswordStrength,
+} from "../components/PasswordStrengthChecklist";
 
 export const ForgotPasswordPage: React.FC = () => {
   const navigate = useNavigate();
@@ -41,8 +45,9 @@ export const ForgotPasswordPage: React.FC = () => {
   const resetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-    if (newPassword.length < 6) {
-      setError("New password must be at least 6 characters.");
+    const pwdErr = validatePasswordStrength(newPassword);
+    if (pwdErr) {
+      setError(pwdErr);
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -159,16 +164,16 @@ export const ForgotPasswordPage: React.FC = () => {
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-300">
-                New Password (min 6 chars)
+                New Password
               </label>
               <div className="relative">
                 <input
                   type={showPass ? "text" : "password"}
                   required
-                  minLength={6}
+                  minLength={8}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Enter new password"
+                  placeholder="Enter strong password"
                   className="nc-input pr-10"
                 />
                 <button
@@ -181,6 +186,8 @@ export const ForgotPasswordPage: React.FC = () => {
               </div>
             </div>
 
+            <PasswordStrengthChecklist password={newPassword} />
+
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-300">
                 Confirm New Password
@@ -188,7 +195,7 @@ export const ForgotPasswordPage: React.FC = () => {
               <input
                 type={showPass ? "text" : "password"}
                 required
-                minLength={6}
+                minLength={8}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Confirm new password"

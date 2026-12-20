@@ -5,6 +5,10 @@ import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { FaceVerificationCapture } from "../components/FaceVerificationCapture";
 import { FaceCheckResult } from "../utils/faceVerification";
+import {
+  PasswordStrengthChecklist,
+  validatePasswordStrength,
+} from "../components/PasswordStrengthChecklist";
 
 const INTEREST_OPTIONS = [
   "Clubbing",
@@ -66,6 +70,11 @@ export const RegisterPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    const pwdErr = validatePasswordStrength(form.password);
+    if (pwdErr) {
+      setError(pwdErr);
+      return;
+    }
     if (!facePhotoDataUrl || !faceCheck?.verified) {
       setError("Live human face verification is required before creating an account.");
       return;
@@ -183,10 +192,10 @@ export const RegisterPage: React.FC = () => {
                   <input
                     type={showPass ? "text" : "password"}
                     required
-                    minLength={6}
+                    minLength={8}
                     value={form.password}
                     onChange={(e) => setForm({ ...form, password: e.target.value })}
-                    placeholder="Min 6 characters"
+                    placeholder="8+ chars, A-z, 0-9, !@#$"
                     className="nc-input pr-10"
                   />
                   <button
@@ -213,6 +222,8 @@ export const RegisterPage: React.FC = () => {
                 </select>
               </div>
             </div>
+
+            <PasswordStrengthChecklist password={form.password} />
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-300">Short Bio</label>
