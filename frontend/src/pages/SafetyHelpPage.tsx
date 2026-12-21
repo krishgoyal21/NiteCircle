@@ -15,15 +15,19 @@ export const SafetyHelpPage: React.FC = () => {
   const [feedback, setFeedback] = useState("");
 
   const loadAll = async () => {
-    const sInfo = await apiRequest("/safety/disclaimer");
-    setInfo(sInfo);
-    if (user) {
-      const [bRes, tRes] = await Promise.all([
-        apiRequest<{ blocked_users: any[] }>("/safety/blocks"),
-        apiRequest<{ tickets: any[] }>("/safety/tickets"),
-      ]);
-      setBlocked(bRes.blocked_users || []);
-      setTickets(tRes.tickets || []);
+    try {
+      const sInfo = await apiRequest("/safety/disclaimer");
+      setInfo(sInfo);
+      if (user) {
+        const [bRes, tRes] = await Promise.all([
+          apiRequest<{ blocked_users: any[] }>("/safety/blocks"),
+          apiRequest<{ tickets: any[] }>("/safety/tickets"),
+        ]);
+        setBlocked(bRes.blocked_users || []);
+        setTickets(tRes.tickets || []);
+      }
+    } catch {
+      // keep UI clean on network error
     }
   };
 

@@ -58,6 +58,8 @@ export const VenueDetailPage: React.FC = () => {
       if (res.venue.active_offers?.[0] && !selectedOfferId) {
         setSelectedOfferId(String(res.venue.active_offers[0].id));
       }
+    } catch (err: any) {
+      setError(err.message || "Failed to load venue.");
     } finally {
       setLoading(false);
     }
@@ -329,7 +331,7 @@ export const VenueDetailPage: React.FC = () => {
                     {resFeedback}
                   </div>
                 )}
-                <div className="grid gap-3 sm:grid-cols-4">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <input
                     type="date"
                     required
@@ -479,7 +481,7 @@ export const VenueDetailPage: React.FC = () => {
           <form onSubmit={submitReview} className="space-y-3 border-t border-white/10 pt-4">
             <div className="text-xs font-bold text-white">Write an Honest Review</div>
             {revFeedback && <div className="text-xs text-[#22C55E]">{revFeedback}</div>}
-            <div className="grid gap-3 sm:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
               <select
                 value={revForm.rating}
                 onChange={(e) => setRevForm({ ...revForm, rating: Number(e.target.value) })}

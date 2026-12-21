@@ -1338,8 +1338,8 @@ export const AdminConsolePage: React.FC = () => {
             </div>
             <div className="nc-card p-6">
               <div className="mb-4 text-sm font-bold text-white">Active Plans by Delhi NCR Micro-Market</div>
-              <div className="h-64 w-full">
-                <ResponsiveContainer width="100%" height="100%">
+              <div className="h-56 w-full sm:h-72">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                   <BarChart data={analytics.area_series || []}>
                     <XAxis dataKey="area" stroke="#94a3b8" fontSize={11} />
                     <YAxis stroke="#94a3b8" fontSize={11} />
@@ -1433,7 +1433,7 @@ export const AdminConsolePage: React.FC = () => {
                       {l.entity_type} #{l.entity_id}
                     </div>
                     <div
-                      className="min-w-0 truncate rounded-lg bg-[#0a0910] px-2.5 py-1.5 font-mono text-[11px] text-slate-400 lg:col-span-4"
+                      className="min-w-0 break-all rounded-lg bg-[#0a0910] px-2.5 py-1.5 font-mono text-[11px] text-slate-400 lg:col-span-4 lg:truncate lg:break-normal"
                       title={JSON.stringify(l.details)}
                     >
                       {JSON.stringify(l.details)}
@@ -1518,22 +1518,23 @@ export const AdminConsolePage: React.FC = () => {
                     {selectedUser.full_name?.slice(0, 2).toUpperCase()}
                   </div>
                 )}
-                <div>
+                <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="text-lg font-bold text-white">{selectedUser.full_name}</h3>
                     <Badge variant={selectedUser.account_status === "active" ? "verified" : "danger"}>
                       {selectedUser.account_status}
                     </Badge>
                   </div>
-                  <div className="mt-0.5 text-xs text-slate-400">
+                  <div className="mt-0.5 break-all text-xs text-slate-400">
                     ID #{selectedUser.id} · {selectedUser.public_id} · {selectedUser.email} · {selectedUser.phone}
                   </div>
                 </div>
               </div>
               <button
                 type="button"
+                aria-label="Close member details"
                 onClick={() => setSelectedUser(null)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+                className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>

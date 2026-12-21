@@ -30,6 +30,7 @@ export const MessagesPage: React.FC = () => {
   useEffect(() => {
     apiRequest<{ chats: any[] }>("/chats")
       .then((res) => setChats(res.chats || []))
+      .catch(() => setChats([]))
       .finally(() => setLoading(false));
   }, []);
 
