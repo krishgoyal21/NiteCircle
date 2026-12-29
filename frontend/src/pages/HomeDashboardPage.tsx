@@ -19,6 +19,7 @@ import { Badge } from "../components/Badge";
 import { PlanCard } from "../components/PlanCard";
 import { VenueCard } from "../components/VenueCard";
 import { ActivationGateModal } from "../components/ActivationGateModal";
+import { ProfileCompletionCard } from "../components/ProfileCompletionCard";
 import {
   SpotlightCard,
   AnimatedNumber,
@@ -137,8 +138,8 @@ export const HomeDashboardPage: React.FC = () => {
     ? people.filter(
         (p) =>
           p.full_name.toLowerCase().includes(searchQ.toLowerCase()) ||
-          p.city_area.toLowerCase().includes(searchQ.toLowerCase()) ||
-          p.interests.some((i) => i.toLowerCase().includes(searchQ.toLowerCase()))
+          (p.city_area || "").toLowerCase().includes(searchQ.toLowerCase()) ||
+          (p.interests || []).some((i) => i.toLowerCase().includes(searchQ.toLowerCase()))
       )
     : people;
 
@@ -186,6 +187,8 @@ export const HomeDashboardPage: React.FC = () => {
           </Link>
         </div>
       </div>
+
+      {user && <ProfileCompletionCard user={user} compact ctaTo="/profile" />}
 
       {user && !user.otp_verified && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#A855F7]/35 bg-[#A855F7]/10 px-5 py-3.5 text-xs">

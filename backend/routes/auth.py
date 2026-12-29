@@ -215,7 +215,7 @@ def register():
         email=email,
         phone=phone,
         date_of_birth=dob,
-        city_area=(data.get("city_area") or "Hauz Khas, New Delhi").strip(),
+        city_area=(data.get("city_area") or "").strip(),
         gender=(data.get("gender") or "").strip(),
         bio=(data.get("bio") or "").strip(),
         avatar_url=(data.get("avatar_url") or "").strip() or face_data_uri,
@@ -540,8 +540,8 @@ def update_profile():
         user.full_name = str(data["full_name"]).strip()
     if "bio" in data:
         user.bio = (data["bio"] or "").strip()
-    if "city_area" in data and str(data["city_area"]).strip():
-        user.city_area = str(data["city_area"]).strip()
+    if "city_area" in data:
+        user.city_area = (data["city_area"] or "").strip()
     if "gender" in data:
         user.gender = (data["gender"] or "").strip()
     if "date_of_birth" in data and data["date_of_birth"]:
@@ -556,7 +556,23 @@ def update_profile():
     if "interests" in data and isinstance(data["interests"], list):
         user.interests = [str(x).strip() for x in data["interests"][:12] if str(x).strip()]
     if "preferences" in data and isinstance(data["preferences"], dict):
-        user.preferences = data["preferences"]
+        user.preferences = {**(user.preferences or {}), **data["preferences"]}
+    if "profile_photos" in data and isinstance(data["profile_photos"], list):
+        cleaned_photos = []
+        for raw_photo in data["profile_photos"][:6]:
+            if not isinstance(raw_photo, str):
+                continue
+            val = raw_photo.strip()
+            if not val:
+                continue
+            if not (val.startswith("data:image/") or val.startswith("https://") or val.startswith("http://")):
+                return jsonify({"error": "Invalid profile photo format."}), 400
+            if len(val) > 650_000:
+                return jsonify({"error": "Each profile photo must be under 450 KB after compression."}), 400
+            cleaned_photos.append(val)
+        user.preferences = {**(user.preferences or {}), "profile_photos": cleaned_photos}
+        if cleaned_photos and not user.avatar_url and not (data.get("avatar_url") or "").strip():
+            user.avatar_url = cleaned_photos[0]
     if "nightlife_preferences" in data and isinstance(data["nightlife_preferences"], dict):
         user.nightlife_preferences = {**(user.nightlife_preferences or {}), **data["nightlife_preferences"]}
     if "notification_settings" in data and isinstance(data["notification_settings"], dict):

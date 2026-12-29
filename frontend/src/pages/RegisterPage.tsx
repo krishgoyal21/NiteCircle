@@ -23,19 +23,6 @@ const INTEREST_OPTIONS = [
   "Standup",
 ];
 
-const DELHI_AREAS = [
-  "Hauz Khas, New Delhi",
-  "Connaught Place, New Delhi",
-  "Aerocity, New Delhi",
-  "Saket, New Delhi",
-  "Greater Kailash, New Delhi",
-  "Dwarka, New Delhi",
-  "Cyber Hub, Gurugram",
-  "Sector 29, Gurugram",
-  "Noida Sector 18",
-  "Greater Noida",
-];
-
 export const RegisterPage: React.FC = () => {
   const { loginWithToken } = useAuth();
   const navigate = useNavigate();
@@ -46,9 +33,7 @@ export const RegisterPage: React.FC = () => {
     phone: "",
     password: "",
     date_of_birth: "1999-05-15",
-    city_area: DELHI_AREAS[0],
-    bio: "",
-    interests: ["Night-out", "Dinner"],
+    interests: [] as string[],
     terms_accepted: false,
     privacy_accepted: false,
   });
@@ -126,7 +111,7 @@ export const RegisterPage: React.FC = () => {
             </span>
           </div>
           <p className="mt-1.5 text-sm text-[#A6A3AF]">
-            Sign up free → Mobile/Email OTP → 18+ Identity Verification → Nightlife Preferences → Browse free (₹99 only on first group join/host).
+            Sign up free → Mobile/Email OTP → 18+ Identity Verification → Complete Profile &amp; Photos → Browse free (₹99 only on first group join/host).
           </p>
 
           {error && (
@@ -185,55 +170,33 @@ export const RegisterPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-300">Password</label>
-                <div className="relative">
-                  <input
-                    type={showPass ? "text" : "password"}
-                    required
-                    minLength={8}
-                    value={form.password}
-                    onChange={(e) => setForm({ ...form, password: e.target.value })}
-                    placeholder="8+ chars, A-z, 0-9, !@#$"
-                    className="nc-input pr-10"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPass(!showPass)}
-                    className="absolute right-3 top-2.5 text-slate-400 hover:text-white"
-                  >
-                    {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-300">Delhi NCR Area</label>
-                <select
-                  value={form.city_area}
-                  onChange={(e) => setForm({ ...form, city_area: e.target.value })}
-                  className="nc-input"
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-300">Password</label>
+              <div className="relative">
+                <input
+                  type={showPass ? "text" : "password"}
+                  required
+                  minLength={8}
+                  value={form.password}
+                  onChange={(e) => setForm({ ...form, password: e.target.value })}
+                  placeholder="8+ chars, A-z, 0-9, !@#$"
+                  className="nc-input pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPass(!showPass)}
+                  className="absolute right-3 top-2.5 text-slate-400 hover:text-white"
+                  aria-label={showPass ? "Hide password" : "Show password"}
                 >
-                  {DELHI_AREAS.map((a) => (
-                    <option key={a} value={a}>
-                      {a}
-                    </option>
-                  ))}
-                </select>
+                  {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
               </div>
             </div>
 
             <PasswordStrengthChecklist password={form.password} />
 
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-300">Short Bio</label>
-              <textarea
-                rows={2}
-                value={form.bio}
-                onChange={(e) => setForm({ ...form, bio: e.target.value })}
-                placeholder="Tell verified members your vibe, music taste, or favorite hangout spots..."
-                className="nc-input"
-              />
+            <div className="rounded-xl border border-[#A855F7]/25 bg-[#A855F7]/[0.06] px-4 py-3 text-xs text-[#C084FC]">
+              After signup &amp; verification, complete your profile with your <strong className="text-white">Delhi NCR Area</strong>, <strong className="text-white">Short Bio</strong>, and <strong className="text-white">Photos</strong> to reach 100%.
             </div>
 
             <div>

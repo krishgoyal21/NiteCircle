@@ -19,6 +19,21 @@ export interface MatchInfo {
   breakdown?: Record<string, number>;
 }
 
+export interface ProfileCompletionItem {
+  key: string;
+  label: string;
+  weight: number;
+  completed: boolean;
+}
+
+export interface ProfileCompletion {
+  percentage: number;
+  is_complete: boolean;
+  greeting: string;
+  photo_count: number;
+  items: ProfileCompletionItem[];
+}
+
 export interface PublicUser {
   id: number;
   public_id: string;
@@ -27,6 +42,7 @@ export interface PublicUser {
   bio: string;
   city_area: string;
   avatar_url: string;
+  profile_photos?: string[];
   interests: string[];
   nightlife_preferences?: NightlifePreferences;
   role: UserRole;
@@ -37,11 +53,14 @@ export interface PublicUser {
 }
 
 export interface AuthUser extends PublicUser {
+  username?: string | null;
   email: string;
   phone: string;
   date_of_birth: string | null;
   gender: string;
   preferences: Record<string, any>;
+  profile_photos?: string[];
+  profile_completion?: ProfileCompletion;
   nightlife_preferences: NightlifePreferences;
   notification_settings: Record<string, boolean>;
   otp_verified: boolean;

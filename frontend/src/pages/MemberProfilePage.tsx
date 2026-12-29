@@ -5,6 +5,7 @@ import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { Badge } from "../components/Badge";
 import { ActionModal } from "../components/MotionPrimitives";
+import { ProfilePhotoGallery } from "../components/ProfilePhotoGallery";
 
 export const MemberProfilePage: React.FC = () => {
   const { id } = useParams();
@@ -117,6 +118,16 @@ export const MemberProfilePage: React.FC = () => {
         <p className="mt-5 text-sm leading-relaxed text-[#A6A3AF]">
           {member.bio || "Verified NIGHT GO community member exploring Delhi NCR nightlife."}
         </p>
+
+        {(member.profile_photos || []).length > 0 && (
+          <div className="mt-5">
+            <ProfilePhotoGallery
+              photos={member.profile_photos || []}
+              avatarUrl={member.avatar_url}
+              readOnly
+            />
+          </div>
+        )}
 
         {match && (
           <div className="mt-5 rounded-xl border border-[#A855F7]/30 bg-[#A855F7]/10 p-4 text-xs">

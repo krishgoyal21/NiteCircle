@@ -136,6 +136,42 @@ class User(db.Model):
             (today.month, today.day) < (self.date_of_birth.month, self.date_of_birth.day)
         )
 
+    @property
+    def profile_photos(self) -> list:
+        raw = (self.preferences or {}).get("profile_photos") or []
+        return [str(p) for p in raw if isinstance(p, str) and p.strip()][:6]
+
+    @property
+    def profile_completion(self) -> dict:
+        area_done = bool((self.city_area or "").strip())
+        bio_done = len((self.bio or "").strip()) >= 10
+        photos_done = len(self.profile_photos) >= 1
+        interests_done = len(self.interests or []) >= 2
+        prefs = self.nightlife_preferences or {}
+        nightlife_done = bool(prefs.get("music_genres")) and bool(prefs.get("venue_types"))
+
+        items = [
+            {"key": "city_area", "label": "Delhi NCR Area", "weight": 20, "completed": area_done},
+            {"key": "bio", "label": "Short Bio", "weight": 20, "completed": bio_done},
+            {"key": "photos", "label": "Profile Photos", "weight": 25, "completed": photos_done},
+            {"key": "interests", "label": "Social Interests", "weight": 15, "completed": interests_done},
+            {"key": "nightlife_preferences", "label": "Nightlife Vibe", "weight": 20, "completed": nightlife_done},
+        ]
+        pct = sum(item["weight"] for item in items if item["completed"])
+        display_name = (self.username or self.full_name or "Friend").strip()
+        greeting = (
+            f"Hey There, {display_name}, your profile is now 100% completed!"
+            if pct >= 100
+            else ""
+        )
+        return {
+            "percentage": pct,
+            "is_complete": pct >= 100,
+            "greeting": greeting,
+            "photo_count": len(self.profile_photos),
+            "items": items,
+        }
+
     def to_public_dict(self):
         """Safe member profile for other members/hosts. NEVER exposes gov ID, DOB, email, phone, or payment info."""
         privacy = self.privacy_settings or {}
@@ -146,8 +182,9 @@ class User(db.Model):
             "full_name": self.full_name,
             "age": self.age_years if privacy.get("show_age", True) else None,
             "bio": self.bio,
-            "city_area": self.city_area if privacy.get("show_city_area", True) else "Delhi NCR",
+            "city_area": (self.city_area or "Delhi NCR") if privacy.get("show_city_area", True) else "Delhi NCR",
             "avatar_url": self.avatar_url,
+            "profile_photos": self.profile_photos,
             "interests": (self.interests or []) if privacy.get("show_interests", True) else [],
             "nightlife_preferences": prefs if privacy.get("show_interests", True) else {},
             "role": self.role,
@@ -160,12 +197,15 @@ class User(db.Model):
         """Authenticated user's own account view (still masks raw ID docs)."""
         return {
             **self.to_public_dict(),
+            "city_area": self.city_area or "",
             "username": self.username,
             "email": self.email,
             "phone": self.phone,
             "date_of_birth": self.date_of_birth.isoformat() if self.date_of_birth else None,
             "gender": self.gender,
             "preferences": self.preferences or {},
+            "profile_photos": self.profile_photos,
+            "profile_completion": self.profile_completion,
             "nightlife_preferences": self.nightlife_preferences or self.preferences or {},
             "notification_settings": self.notification_settings or {},
             "otp_verified": self.otp_verified,

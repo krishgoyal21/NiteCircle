@@ -15,9 +15,27 @@ import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { compressImageToDataUrl } from "../utils/imageUpload";
 import { Badge } from "../components/Badge";
+import {
+  ProfileCompletionCard,
+  DELHI_NCR_AREAS,
+  computeProfileCompletion,
+} from "../components/ProfileCompletionCard";
+import { ProfilePhotoGallery } from "../components/ProfilePhotoGallery";
 
 const MUSIC_OPTIONS = ["Bollywood", "EDM", "Punjabi", "Hip-hop", "Techno", "Live music"];
 const VENUE_OPTIONS = ["Clubs", "Pubs", "Lounges", "Rooftop parties"];
+const QUICK_INTERESTS = [
+  "Clubbing",
+  "Night-out",
+  "Dinner",
+  "Parties",
+  "Night Drives",
+  "Concerts",
+  "Rooftops",
+  "Casual Meetups",
+  "Jazz & Vinyl",
+  "Standup",
+];
 
 export const ProfilePage: React.FC = () => {
   const { user, refreshUser } = useAuth();
@@ -27,6 +45,9 @@ export const ProfilePage: React.FC = () => {
   const [cityArea, setCityArea] = useState(user?.city_area || "");
   const [gender, setGender] = useState(user?.gender || "");
   const [avatarUrl, setAvatarUrl] = useState(user?.avatar_url || "");
+  const [profilePhotos, setProfilePhotos] = useState<string[]>(
+    user?.profile_photos || (user?.preferences?.profile_photos as string[]) || []
+  );
   const [interestsText, setInterestsText] = useState((user?.interests || []).join(", "));
 
   // Privacy & Notification settings
@@ -67,19 +88,69 @@ export const ProfilePage: React.FC = () => {
     apiRequest<{ reports: any[] }>("/safety/my-reports").then((r) => setMyReports(r.reports || [])).catch(() => {});
   }, []);
 
+  const parsedInterests = interestsText
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const toggleInterestTag = (tag: string) => {
+    const exists = parsedInterests.some((t) => t.toLowerCase() === tag.toLowerCase());
+    const next = exists
+      ? parsedInterests.filter((t) => t.toLowerCase() !== tag.toLowerCase())
+      : [...parsedInterests, tag];
+    setInterestsText(next.join(", "));
+  };
+
+  const syncPhotosToServer = async (nextPhotos: string[], nextAvatar?: string) => {
+    setError("");
+    setFeedback("");
+    const prevPhotos = profilePhotos;
+    const prevAvatar = avatarUrl;
+    setProfilePhotos(nextPhotos);
+    if (nextAvatar !== undefined) setAvatarUrl(nextAvatar);
+    try {
+      await apiRequest("/auth/profile", {
+        method: "PUT",
+        body: JSON.stringify({
+          profile_photos: nextPhotos,
+          ...(nextAvatar !== undefined ? { avatar_url: nextAvatar } : {}),
+        }),
+      });
+      await refreshUser();
+      const liveCompletion = computeProfileCompletion(user, {
+        city_area: cityArea,
+        bio,
+        profile_photos: nextPhotos,
+        interests: parsedInterests,
+        music_genres: musicGenres,
+        venue_types: venueTypes,
+      });
+      setFeedback(
+        liveCompletion.percentage >= 100
+          ? liveCompletion.greeting
+          : `Photos updated! Your profile is now ${liveCompletion.percentage}% completed.`
+      );
+    } catch (err: any) {
+      setProfilePhotos(prevPhotos);
+      setAvatarUrl(prevAvatar);
+      setError(err.message || "Failed to save profile photos.");
+    }
+  };
+
   const saveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback("");
     setError("");
     try {
-      await apiRequest("/auth/profile", {
+      const res = await apiRequest<{ user: any }>("/auth/profile", {
         method: "PUT",
         body: JSON.stringify({
           bio,
           city_area: cityArea,
           gender,
           avatar_url: avatarUrl,
-          interests: interestsText.split(",").map((s) => s.trim()).filter(Boolean),
+          profile_photos: profilePhotos,
+          interests: parsedInterests,
           privacy_settings: {
             show_age: showAge,
             show_city_area: showArea,
@@ -98,12 +169,18 @@ export const ProfilePage: React.FC = () => {
             preferred_group_size: groupSize,
             social_style: socialStyle,
             availability,
-            preferred_areas: [cityArea.split(",")[0]],
+            preferred_areas: cityArea ? [cityArea.split(",")[0]] : [],
           },
         }),
       });
       await refreshUser();
-      setFeedback("Profile, nightlife preferences, and privacy settings updated.");
+      const pct = res.user?.profile_completion?.percentage ?? 0;
+      const greeting = res.user?.profile_completion?.greeting;
+      setFeedback(
+        pct >= 100 && greeting
+          ? greeting
+          : `Profile saved! Your profile is now ${pct}% completed.`
+      );
     } catch (err: any) {
       setError(err.message);
     }
@@ -188,14 +265,11 @@ export const ProfilePage: React.FC = () => {
                     const file = e.target.files?.[0];
                     if (!file) return;
                     try {
-                      const compressed = await compressImageToDataUrl(file, 320, 0.8);
-                      setAvatarUrl(compressed);
-                      await apiRequest("/auth/profile", {
-                        method: "PUT",
-                        body: JSON.stringify({ avatar_url: compressed }),
-                      });
-                      await refreshUser();
-                      setFeedback("Profile photo updated!");
+                      const compressed = await compressImageToDataUrl(file, 480, 0.78);
+                      const nextPhotos = profilePhotos.includes(compressed)
+                        ? profilePhotos
+                        : [compressed, ...profilePhotos].slice(0, 6);
+                      await syncPhotosToServer(nextPhotos, compressed);
                     } catch (err: any) {
                       setError(err.message);
                     }
@@ -210,6 +284,21 @@ export const ProfilePage: React.FC = () => {
         </div>
         <UserCheck className="h-6 w-6 text-[#A855F7]" />
       </div>
+
+      <ProfileCompletionCard
+        user={user}
+        draft={{
+          city_area: cityArea,
+          bio,
+          profile_photos: profilePhotos,
+          interests: parsedInterests,
+          music_genres: musicGenres,
+          venue_types: venueTypes,
+        }}
+        onSelectItem={(key) => {
+          setTab(key === "nightlife_preferences" ? "preferences" : "profile");
+        }}
+      />
 
       {/* Section Navigation Tabs */}
       <div className="flex flex-wrap gap-2">
@@ -246,12 +335,29 @@ export const ProfilePage: React.FC = () => {
       )}
 
       {tab === "profile" && (
-        <form onSubmit={saveProfile} className="nc-card space-y-4 p-6">
-          <h2 className="text-base font-bold text-white">Personal Profile, Privacy &amp; Notifications</h2>
+        <form onSubmit={saveProfile} className="nc-card space-y-5 p-6">
+          <h2 className="text-base font-bold text-white">Complete Your Profile, Photos &amp; Privacy</h2>
+
+          <ProfilePhotoGallery
+            photos={profilePhotos}
+            avatarUrl={avatarUrl}
+            onChange={syncPhotosToServer}
+          />
+
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs text-[#A6A3AF]">Delhi NCR City Area</label>
-              <input value={cityArea} onChange={(e) => setCityArea(e.target.value)} className="nc-input" />
+              <label className="mb-1 block text-xs text-[#A6A3AF]">Delhi NCR Area (+20%)</label>
+              <select value={cityArea} onChange={(e) => setCityArea(e.target.value)} className="nc-input">
+                <option value="">Select your Delhi NCR area...</option>
+                {!cityArea || DELHI_NCR_AREAS.includes(cityArea) ? null : (
+                  <option value={cityArea}>{cityArea}</option>
+                )}
+                {DELHI_NCR_AREAS.map((area) => (
+                  <option key={area} value={area}>
+                    {area}
+                  </option>
+                ))}
+              </select>
             </div>
             <div>
               <label className="mb-1 block text-xs text-[#A6A3AF]">Gender (Voluntary)</label>
@@ -264,12 +370,46 @@ export const ProfilePage: React.FC = () => {
             </div>
           </div>
           <div>
-            <label className="mb-1 block text-xs text-[#A6A3AF]">Bio</label>
-            <textarea rows={3} value={bio} onChange={(e) => setBio(e.target.value)} className="nc-input" />
+            <label className="mb-1 block text-xs text-[#A6A3AF]">
+              Short Bio (+20% · min 10 characters)
+            </label>
+            <textarea
+              rows={3}
+              value={bio}
+              onChange={(e) => setBio(e.target.value)}
+              placeholder="Tell verified members your vibe, music taste, or favorite Delhi NCR hangout spots..."
+              className="nc-input"
+            />
           </div>
-          <div>
-            <label className="mb-1 block text-xs text-[#A6A3AF]">Interests (comma-separated)</label>
-            <input value={interestsText} onChange={(e) => setInterestsText(e.target.value)} className="nc-input" />
+          <div className="space-y-2">
+            <label className="block text-xs text-[#A6A3AF]">
+              Social Interests (+15% · pick at least 2 or type comma-separated)
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {QUICK_INTERESTS.map((tag) => {
+                const selected = parsedInterests.some((t) => t.toLowerCase() === tag.toLowerCase());
+                return (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => toggleInterestTag(tag)}
+                    className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
+                      selected
+                        ? "border-[#A855F7] bg-[#A855F7]/20 text-white"
+                        : "border-white/10 bg-[#0b0a10] text-[#A6A3AF] hover:text-white"
+                    }`}
+                  >
+                    {tag}
+                  </button>
+                );
+              })}
+            </div>
+            <input
+              value={interestsText}
+              onChange={(e) => setInterestsText(e.target.value)}
+              placeholder="Clubbing, Dinner, Rooftops..."
+              className="nc-input"
+            />
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">

@@ -18,6 +18,7 @@ import { useAuth } from "../context/AuthContext";
 import { openRazorpayCheckout } from "../utils/razorpay";
 import { Badge } from "../components/Badge";
 import { KycVerificationForm } from "../components/KycVerificationForm";
+import { computeProfileCompletion } from "../components/ProfileCompletionCard";
 
 export const OtpVerifyPage: React.FC = () => {
   const { user, refreshUser } = useAuth();
@@ -290,6 +291,11 @@ export const VerificationStatusPage: React.FC = () => {
                 {showReupload ? "Close Upload" : "Re-upload Docs"}
               </button>
             </>
+          )}
+          {!isApproved && (
+            <Link to="/onboarding?step=3" className="nc-btn-secondary text-xs">
+              Complete Profile &amp; Photos ({computeProfileCompletion(user).percentage}%)
+            </Link>
           )}
           {isApproved && (
             user?.payment_status !== "paid" ? (

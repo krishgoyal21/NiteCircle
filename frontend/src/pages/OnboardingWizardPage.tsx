@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Sparkles,
   Smartphone,
@@ -14,29 +14,25 @@ import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { Badge } from "../components/Badge";
 import { KycVerificationForm } from "../components/KycVerificationForm";
-import { compressImageToDataUrl } from "../utils/imageUpload";
+import {
+  ProfileCompletionCard,
+  DELHI_NCR_AREAS,
+} from "../components/ProfileCompletionCard";
+import { ProfilePhotoGallery } from "../components/ProfilePhotoGallery";
 
 const MUSIC_OPTIONS = ["Bollywood", "EDM", "Punjabi", "Hip-hop", "Techno", "Live music"];
 const VENUE_OPTIONS = ["Clubs", "Pubs", "Lounges", "Rooftop parties"];
-const NCR_AREAS = [
-  "Hauz Khas, New Delhi",
-  "Connaught Place, New Delhi",
-  "Aerocity, New Delhi",
-  "Saket, New Delhi",
-  "Greater Kailash, New Delhi",
-  "Dwarka, New Delhi",
-  "Cyber Hub, Gurugram",
-  "Sector 29, Gurugram",
-  "Noida",
-  "Greater Noida",
-];
 
 export const OnboardingWizardPage: React.FC = () => {
   const { user, refreshUser } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
-  const initialStep = !user?.otp_verified ? 1 : !user?.liveness_passed ? 2 : 3;
-  const [step, setStep] = useState<number>(initialStep);
+  const reqStep = Number(searchParams.get("step") || 0);
+  const defaultStep = !user?.otp_verified ? 1 : !user?.liveness_passed ? 2 : 3;
+  const [step, setStep] = useState<number>(
+    reqStep >= 1 && reqStep <= 5 ? reqStep : defaultStep
+  );
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
   const [loading, setLoading] = useState(false);
@@ -47,11 +43,14 @@ export const OnboardingWizardPage: React.FC = () => {
   const [devPreview, setDevPreview] = useState("");
 
   // Step 3: Profile
-  const [cityArea, setCityArea] = useState(user?.city_area || "Hauz Khas, New Delhi");
+  const [cityArea, setCityArea] = useState(user?.city_area || "");
   const [gender, setGender] = useState(user?.gender || "");
   const [bio, setBio] = useState(user?.bio || "");
   const [avatarUrl, setAvatarUrl] = useState(user?.avatar_url || "");
-  const [interestsText, setInterestsText] = useState((user?.interests || ["Clubbing", "Live Music"]).join(", "));
+  const [profilePhotos, setProfilePhotos] = useState<string[]>(
+    user?.profile_photos || (user?.preferences?.profile_photos as string[]) || []
+  );
+  const [interestsText, setInterestsText] = useState((user?.interests || []).join(", "));
 
   // Step 4: Nightlife Preferences
   const [musicGenres, setMusicGenres] = useState<string[]>(
@@ -114,9 +113,34 @@ export const OnboardingWizardPage: React.FC = () => {
     }
   };
 
-  const saveProfileStep = (e: React.FormEvent) => {
+  const parsedInterests = interestsText
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const saveProfileStep = async (e: React.FormEvent) => {
     e.preventDefault();
-    setStep(4);
+    setError("");
+    setLoading(true);
+    try {
+      await apiRequest("/auth/profile", {
+        method: "PUT",
+        body: JSON.stringify({
+          city_area: cityArea,
+          gender,
+          bio,
+          avatar_url: avatarUrl,
+          profile_photos: profilePhotos,
+          interests: parsedInterests,
+        }),
+      });
+      await refreshUser();
+      setStep(4);
+    } catch (err: any) {
+      setError(err.message || "Failed to save profile step.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const finishOnboarding = async (e: React.FormEvent) => {
@@ -131,7 +155,8 @@ export const OnboardingWizardPage: React.FC = () => {
           gender,
           bio,
           avatar_url: avatarUrl,
-          interests: interestsText.split(",").map((s) => s.trim()).filter(Boolean),
+          profile_photos: profilePhotos,
+          interests: parsedInterests,
           nightlife_preferences: {
             music_genres: musicGenres,
             venue_types: venueTypes,
@@ -139,7 +164,7 @@ export const OnboardingWizardPage: React.FC = () => {
             preferred_group_size: groupSize,
             social_style: socialStyle,
             availability,
-            preferred_areas: [cityArea.split(",")[0]],
+            preferred_areas: cityArea ? [cityArea.split(",")[0]] : [],
           },
         }),
       });
@@ -201,6 +226,19 @@ export const OnboardingWizardPage: React.FC = () => {
           {error}
         </div>
       )}
+
+      <ProfileCompletionCard
+        user={user}
+        draft={{
+          city_area: cityArea,
+          bio,
+          profile_photos: profilePhotos,
+          interests: parsedInterests,
+          music_genres: musicGenres,
+          venue_types: venueTypes,
+        }}
+        onSelectItem={(key) => setStep(key === "nightlife_preferences" ? 4 : 3)}
+      />
 
       {step === 1 && (
         <form onSubmit={verifyOtp} className="nc-card space-y-4 p-6">
@@ -274,43 +312,22 @@ export const OnboardingWizardPage: React.FC = () => {
       )}
 
       {step === 3 && (
-        <form onSubmit={saveProfileStep} className="nc-card space-y-4 p-6">
-          <h2 className="text-lg font-bold text-white">Step 3: Create Your Social Profile</h2>
-          <div className="flex flex-wrap items-center gap-4 rounded-xl border border-white/10 bg-[#111017] p-3.5">
-            {avatarUrl ? (
-              <img src={avatarUrl} alt="Profile preview" className="h-14 w-14 rounded-xl object-cover border border-[#A855F7]/40" />
-            ) : (
-              <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-gradient-to-br from-[#A855F7] to-[#EC4899] text-sm font-bold text-white">
-                {user?.full_name?.slice(0, 2).toUpperCase() || "NG"}
-              </div>
-            )}
-            <div className="space-y-1">
-              <div className="text-xs font-bold text-white">Profile Photo (Stored in Database)</div>
-              <label className="nc-btn-secondary inline-flex cursor-pointer py-1.5 text-[11px]">
-                {avatarUrl ? "Change Profile Photo" : "Upload Profile Photo"}
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={async (e) => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
-                    try {
-                      const compressed = await compressImageToDataUrl(file, 400, 0.78);
-                      setAvatarUrl(compressed);
-                    } catch (err: any) {
-                      setError(err.message);
-                    }
-                  }}
-                />
-              </label>
-            </div>
-          </div>
+        <form onSubmit={saveProfileStep} className="nc-card space-y-5 p-6">
+          <h2 className="text-lg font-bold text-white">Step 3: Create Your Social Profile &amp; Add Photos</h2>
+          <ProfilePhotoGallery
+            photos={profilePhotos}
+            avatarUrl={avatarUrl}
+            onChange={(nextPhotos, nextAvatar) => {
+              setProfilePhotos(nextPhotos);
+              if (nextAvatar !== undefined) setAvatarUrl(nextAvatar);
+            }}
+          />
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs text-[#A6A3AF]">Preferred Delhi NCR Area</label>
+              <label className="mb-1 block text-xs text-[#A6A3AF]">Preferred Delhi NCR Area (+20%)</label>
               <select value={cityArea} onChange={(e) => setCityArea(e.target.value)} className="nc-input">
-                {NCR_AREAS.map((a) => (
+                <option value="">Select your Delhi NCR area...</option>
+                {DELHI_NCR_AREAS.map((a) => (
                   <option key={a} value={a}>{a}</option>
                 ))}
               </select>
@@ -326,7 +343,7 @@ export const OnboardingWizardPage: React.FC = () => {
             </div>
           </div>
           <div>
-            <label className="mb-1 block text-xs text-[#A6A3AF]">Short Bio</label>
+            <label className="mb-1 block text-xs text-[#A6A3AF]">Short Bio (+20% · min 10 chars)</label>
             <textarea
               rows={2}
               value={bio}
@@ -336,16 +353,17 @@ export const OnboardingWizardPage: React.FC = () => {
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs text-[#A6A3AF]">Social Activities &amp; Interests</label>
+            <label className="mb-1 block text-xs text-[#A6A3AF]">Social Activities &amp; Interests (+15% · comma-separated, e.g. Clubbing, Dinner, Concerts)</label>
             <input
               value={interestsText}
               onChange={(e) => setInterestsText(e.target.value)}
+              placeholder="Clubbing, Dinner, Rooftops, Live Music"
               className="nc-input"
             />
           </div>
           <div className="flex justify-end">
-            <button type="submit" className="nc-btn-primary">
-              Next: Nightlife Preferences <ArrowRight className="h-4 w-4" />
+            <button type="submit" disabled={loading} className="nc-btn-primary">
+              {loading ? "Saving..." : "Next: Nightlife Preferences"} <ArrowRight className="h-4 w-4" />
             </button>
           </div>
         </form>

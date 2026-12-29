@@ -958,6 +958,64 @@ def test_account_deletion_terms_groups_cleanup_and_forfeiture(client):
     assert reg_after_36h.status_code == 201
 
 
+def test_profile_completion_percentage_photos_and_100_greeting(client):
+    import base64
+    face_b64 = "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8\xff\xe0\x00\x10JFIF_RHEA_" + (b"R" * 1600)).decode()
+    photo_1 = "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8\xff\xe0\x00\x10JFIF_PHOTO1_" + (b"1" * 1600)).decode()
+    photo_2 = "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8\xff\xe0\x00\x10JFIF_PHOTO2_" + (b"2" * 1600)).decode()
+    reg = client.post("/api/auth/register", json={
+        "full_name": "Rhea Kapoor",
+        "email": "rhea.profile@t.in",
+        "phone": "+919000000095",
+        "password": "Secret@123",
+        "date_of_birth": "1999-02-14",
+        "terms_accepted": True,
+        "privacy_accepted": True,
+        "face_verified": True,
+        "face_photo_data_url": face_b64,
+    })
+    assert reg.status_code == 201
+    user_init = reg.get_json()["user"]
+    tok = reg.get_json()["token"]
+    assert user_init["city_area"] == ""
+    assert user_init["bio"] == ""
+    assert user_init["profile_completion"]["percentage"] == 0
+    assert user_init["profile_completion"]["is_complete"] is False
+
+    # Partial update: area + bio + 2 interests => 20 + 20 + 15 = 55%
+    r1 = client.put(
+        "/api/auth/profile",
+        headers={"Authorization": f"Bearer {tok}"},
+        json={
+            "city_area": "Hauz Khas, New Delhi",
+            "bio": "Love rooftop live gigs and meeting verified crews in South Delhi.",
+            "interests": ["Clubbing", "Rooftops"],
+        },
+    )
+    assert r1.status_code == 200
+    assert r1.get_json()["user"]["profile_completion"]["percentage"] == 55
+
+    # Complete with profile photos + nightlife preferences => 100% and celebratory greeting
+    r2 = client.put(
+        "/api/auth/profile",
+        headers={"Authorization": f"Bearer {tok}"},
+        json={
+            "profile_photos": [photo_1, photo_2],
+            "nightlife_preferences": {
+                "music_genres": ["EDM", "Bollywood"],
+                "venue_types": ["Rooftop parties", "Lounges"],
+            },
+        },
+    )
+    assert r2.status_code == 200
+    u_done = r2.get_json()["user"]
+    assert len(u_done["profile_photos"]) == 2
+    assert u_done["profile_completion"]["percentage"] == 100
+    assert u_done["profile_completion"]["is_complete"] is True
+    assert "Hey There, Rhea Kapoor, your profile is now 100% completed!" in u_done["profile_completion"]["greeting"]
+
+
+
 
 
 
