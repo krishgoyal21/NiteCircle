@@ -3,16 +3,16 @@ import { useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { X } from "lucide-react";
 
-/** Zero-lag CSS gradient architectural backdrop */
+/** Zero-lag CSS gradient architectural backdrop (avoids fixed scroll repaints on mobile) */
 export const AmbientBackdrop: React.FC = () => {
   return (
-    <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-      <div className="nc-grid-bg absolute inset-0 opacity-45" />
+    <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+      <div className="nc-grid-bg absolute inset-0 hidden opacity-40 md:block" />
       <div
-        className="absolute inset-x-0 top-0 h-[520px]"
+        className="absolute inset-x-0 top-0 h-[440px]"
         style={{
           background:
-            "radial-gradient(ellipse 70% 55% at 50% 0%, rgba(139, 92, 246, 0.14) 0%, rgba(109, 40, 217, 0.04) 55%, transparent 100%)",
+            "radial-gradient(ellipse 75% 55% at 50% 0%, rgba(139, 92, 246, 0.14) 0%, rgba(109, 40, 217, 0.04) 55%, transparent 100%)",
         }}
       />
     </div>
@@ -164,14 +164,14 @@ export const CardSkeletonGrid: React.FC<{ count?: number }> = ({ count = 3 }) =>
   </div>
 );
 
-/** Lag-free studio card with pure CSS hover lift (zero mousemove React re-renders) */
+/** Lag-free studio card with pure CSS hover lift on desktop & crisp tap press on touch */
 export const SpotlightCard: React.FC<{
   children: React.ReactNode;
   className?: string;
   glowColor?: string;
 }> = ({ children, className = "" }) => (
   <div
-    className={`nc-card group relative flex flex-col justify-between transition-transform duration-150 will-change-transform hover:-translate-y-0.5 ${className}`}
+    className={`nc-card group relative flex flex-col justify-between transition-transform duration-150 md:hover:-translate-y-0.5 active:scale-[0.99] md:active:scale-100 ${className}`}
   >
     {children}
   </div>

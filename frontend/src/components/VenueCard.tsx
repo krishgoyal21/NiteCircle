@@ -19,7 +19,9 @@ export const VenueCard: React.FC<{ venue: Venue }> = ({ venue }) => {
             <img
               src={imgUrl}
               alt={venue.name}
-              className="h-full w-full object-cover opacity-85 transition duration-300 group-hover:scale-105"
+              loading="lazy"
+              decoding="async"
+              className="h-full w-full object-cover opacity-85 transition duration-300 md:group-hover:scale-105"
               onError={(e) => {
                 (e.currentTarget as HTMLImageElement).style.display = "none";
               }}

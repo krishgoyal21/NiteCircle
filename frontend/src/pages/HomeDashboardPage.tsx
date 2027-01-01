@@ -235,7 +235,7 @@ export const HomeDashboardPage: React.FC = () => {
           </button>
         </form>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="nc-snap-rail pb-1 sm:flex-wrap sm:overflow-visible">
           {[
             { id: "", label: "All Dates" },
             { id: "tonight", label: "Tonight" },
@@ -246,7 +246,7 @@ export const HomeDashboardPage: React.FC = () => {
               key={tw.label}
               type="button"
               onClick={() => setTimeWindow(tw.id as any)}
-              className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+              className={`shrink-0 snap-start rounded-full border px-3.5 py-1.5 text-xs font-semibold transition active:scale-95 ${
                 timeWindow === tw.id
                   ? "border-[#A855F7] bg-[#A855F7]/20 text-white"
                   : "border-white/10 bg-[#111017] text-[#A6A3AF] hover:text-white"
@@ -259,7 +259,7 @@ export const HomeDashboardPage: React.FC = () => {
           <select
             value={areaFilter}
             onChange={(e) => setAreaFilter(e.target.value)}
-            className="rounded-full border border-white/10 bg-[#111017] px-3 py-1 text-xs text-white outline-none"
+            className="shrink-0 snap-start rounded-full border border-white/10 bg-[#111017] px-3 py-1.5 text-xs text-white outline-none"
           >
             <option value="">All Delhi NCR Locations</option>
             {NCR_AREAS.filter(Boolean).map((a) => (
@@ -369,14 +369,15 @@ export const HomeDashboardPage: React.FC = () => {
         {initialLoading ? (
           <CardSkeletonGrid count={3} />
         ) : (
-          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          <div className="nc-snap-rail pb-1 sm:grid sm:gap-5 sm:overflow-visible md:grid-cols-2 lg:grid-cols-3">
             {(recommended.length > 0 ? recommended : plans).slice(0, 6).map((plan) => (
-              <PlanCard
-                key={plan.id}
-                plan={plan}
-                onJoin={handleJoin}
-                joiningId={joiningId}
-              />
+              <div key={plan.id} className="w-[82vw] max-w-[330px] shrink-0 snap-start sm:w-auto sm:max-w-none">
+                <PlanCard
+                  plan={plan}
+                  onJoin={handleJoin}
+                  joiningId={joiningId}
+                />
+              </div>
             ))}
           </div>
         )}
@@ -393,21 +394,31 @@ export const HomeDashboardPage: React.FC = () => {
               </p>
             </div>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="nc-snap-rail pb-1 sm:grid sm:gap-4 sm:overflow-visible sm:grid-cols-2 lg:grid-cols-4">
             {filteredPeople.slice(0, 4).map((person) => (
               <Link
                 key={person.id}
                 to={`/members/${person.id}`}
-                className="nc-card flex flex-col justify-between p-4 hover:-translate-y-0.5"
+                className="nc-card flex w-[72vw] max-w-[270px] shrink-0 snap-start flex-col justify-between p-4 active:scale-[0.98] sm:w-auto sm:max-w-none md:hover:-translate-y-0.5"
               >
                 <div>
                   <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#A855F7] to-[#EC4899] text-xs font-bold text-white">
-                      {person.full_name.slice(0, 2).toUpperCase()}
-                    </div>
+                    {person.avatar_url ? (
+                      <img
+                        src={person.avatar_url}
+                        alt={person.full_name}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-10 w-10 shrink-0 rounded-full border border-white/15 object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#A855F7] to-[#EC4899] text-xs font-bold text-white">
+                        {person.full_name.slice(0, 2).toUpperCase()}
+                      </div>
+                    )}
                     <div className="min-w-0">
                       <div className="truncate text-sm font-bold text-white">{person.full_name}</div>
-                      <div className="truncate text-[11px] text-[#A6A3AF]">{person.city_area}</div>
+                      <div className="truncate text-[11px] text-[#A6A3AF]">{person.city_area || "Delhi NCR"}</div>
                     </div>
                   </div>
                   {person.match && (

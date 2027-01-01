@@ -109,8 +109,14 @@ export const ProfileCompletionCard: React.FC<Props> = ({
           transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
           className="relative overflow-hidden rounded-2xl border border-emerald-400/40 bg-gradient-to-r from-[#1a1330] via-[#131d29] to-[#1a122b] p-5 shadow-[0_0_32px_rgba(168,85,247,0.18)] sm:p-6"
         >
-          <div className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-[#EC4899]/20 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-12 left-10 h-36 w-36 rounded-full bg-[#22C55E]/15 blur-3xl" />
+          <div
+            className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full"
+            style={{ background: "radial-gradient(circle, rgba(236,72,153,0.18) 0%, transparent 70%)" }}
+          />
+          <div
+            className="pointer-events-none absolute -bottom-12 left-10 h-44 w-44 rounded-full"
+            style={{ background: "radial-gradient(circle, rgba(34,197,94,0.15) 0%, transparent 70%)" }}
+          />
 
           <div className="relative flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-start gap-3.5 sm:items-center">

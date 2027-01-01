@@ -46,6 +46,8 @@ export const FindPeoplePage: React.FC = () => {
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
 
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
   const [filters, setFilters] = useState({
     q: "",
     activity: searchParams.get("activity") || "",
@@ -145,131 +147,177 @@ export const FindPeoplePage: React.FC = () => {
         </Link>
       </div>
 
-      {/* Filters */}
-      <div className="nc-card p-5 sm:p-6">
-        <div className="mb-4 flex items-center gap-2 text-xs font-semibold text-slate-300">
-          <Filter className="h-3.5 w-3.5 text-violet-400" /> Filter Plans
-        </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-          <div className="relative lg:col-span-2">
+      {/* Mobile-First Gen-Z Search + Quick Vibe Chips + Expandable Filters */}
+      <div className="nc-card space-y-3 p-4 sm:p-6">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-500" />
             <input
               value={filters.q}
               onChange={(e) => setFilters({ ...filters, q: e.target.value })}
               onKeyDown={(e) => e.key === "Enter" && fetchPlans()}
-              placeholder="Search title, vibe, or interest..."
+              placeholder="Search plans, music, vibe or area..."
               className="nc-input pl-9"
             />
           </div>
-          <select
-            value={filters.activity}
-            onChange={(e) => setFilters({ ...filters, activity: e.target.value })}
-            className="nc-input"
-          >
-            {ACTIVITIES.map((a) => (
-              <option key={a} value={a}>
-                {a || "All Activities"}
-              </option>
-            ))}
-          </select>
-          <select
-            value={filters.area}
-            onChange={(e) => setFilters({ ...filters, area: e.target.value })}
-            className="nc-input"
-          >
-            {AREAS.map((a) => (
-              <option key={a} value={a}>
-                {a || "All Delhi NCR Areas"}
-              </option>
-            ))}
-          </select>
-          <select
-            value={filters.time}
-            onChange={(e) => setFilters({ ...filters, time: e.target.value })}
-            className="nc-input"
-          >
-            <option value="">Any Time</option>
-            <option value="evening">Evening (5 PM – 9 PM)</option>
-            <option value="late_night">Late Night (9 PM+)</option>
-          </select>
-          <input
-            type="date"
-            value={filters.date}
-            onChange={(e) => setFilters({ ...filters, date: e.target.value })}
-            className="nc-input"
-          />
-        </div>
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <select
-            value={filters.time_window}
-            onChange={(e) => setFilters({ ...filters, time_window: e.target.value })}
-            className="nc-input w-36"
-          >
-            <option value="">All Upcoming</option>
-            <option value="tonight">Tonight</option>
-            <option value="tomorrow">Tomorrow</option>
-            <option value="weekend">This Weekend</option>
-          </select>
-          <select
-            value={filters.music}
-            onChange={(e) => setFilters({ ...filters, music: e.target.value })}
-            className="nc-input w-40"
-          >
-            {MUSIC_OPTIONS.map((m) => (
-              <option key={m} value={m}>
-                {m || "All Music Vibes"}
-              </option>
-            ))}
-          </select>
-          <select
-            value={filters.budget_max}
-            onChange={(e) => setFilters({ ...filters, budget_max: e.target.value })}
-            className="nc-input w-40"
-          >
-            <option value="">Any Budget</option>
-            <option value="1500">Under ₹1,500</option>
-            <option value="2500">Under ₹2,500</option>
-            <option value="4000">Under ₹4,000</option>
-          </select>
-          <select
-            value={filters.access_preference}
-            onChange={(e) => setFilters({ ...filters, access_preference: e.target.value })}
-            className="nc-input w-40"
-          >
-            <option value="">All Access Types</option>
-            <option value="mixed">Mixed Group</option>
-            <option value="women_only">Women-Only</option>
-            <option value="men_only">Men-Only</option>
-          </select>
-          <input
-            value={filters.interest}
-            onChange={(e) => setFilters({ ...filters, interest: e.target.value })}
-            placeholder="Interest (Techno, Jazz...)"
-            className="nc-input w-44"
-          />
-          <button onClick={fetchPlans} className="nc-btn-secondary py-2 text-xs">
-            Apply Search
-          </button>
           <button
-            onClick={() =>
-              setFilters({
-                q: "",
-                activity: "",
-                area: "",
-                date: "",
-                time: "",
-                time_window: "",
-                music: "",
-                budget_max: "",
-                access_preference: "",
-                group_size: "",
-                interest: "",
-              })
-            }
-            className="text-xs text-[#A6A3AF] hover:text-white"
+            type="button"
+            onClick={() => setFiltersOpen((v) => !v)}
+            className={`nc-btn-secondary min-h-[44px] shrink-0 px-3.5 text-xs ${
+              filtersOpen ? "border-[#A855F7]/60 text-white" : ""
+            }`}
           >
-            Reset
+            <Filter className="h-3.5 w-3.5 text-violet-400" />
+            <span>Filters</span>
+            {Object.values(filters).filter(Boolean).length > 0 && (
+              <span className="rounded-full bg-[#A855F7]/25 px-1.5 py-0.5 text-[10px] font-bold text-[#C084FC]">
+                {Object.values(filters).filter(Boolean).length}
+              </span>
+            )}
           </button>
+        </div>
+
+        {/* Horizontal Thumb-Scroll Quick Vibe Chips */}
+        <div className="nc-snap-rail pb-0.5">
+          {[
+            { label: "All Upcoming", patch: { time_window: "", music: "", activity: "", budget_max: "", area: "" }, active: !filters.time_window && !filters.music && !filters.activity && !filters.budget_max && !filters.area },
+            { label: "Tonight", patch: { time_window: filters.time_window === "tonight" ? "" : "tonight" }, active: filters.time_window === "tonight" },
+            { label: "Weekend", patch: { time_window: filters.time_window === "weekend" ? "" : "weekend" }, active: filters.time_window === "weekend" },
+            { label: "EDM & Techno", patch: { music: filters.music === "EDM" ? "" : "EDM" }, active: filters.music === "EDM" },
+            { label: "Bollywood", patch: { music: filters.music === "Bollywood" ? "" : "Bollywood" }, active: filters.music === "Bollywood" },
+            { label: "Club Night", patch: { activity: filters.activity === "Club Night" ? "" : "Club Night" }, active: filters.activity === "Club Night" },
+            { label: "Rooftop Party", patch: { activity: filters.activity === "Rooftop Party" ? "" : "Rooftop Party" }, active: filters.activity === "Rooftop Party" },
+            { label: "Under ₹1.5K", patch: { budget_max: filters.budget_max === "1500" ? "" : "1500" }, active: filters.budget_max === "1500" },
+            { label: "Hauz Khas", patch: { area: filters.area === "Hauz Khas" ? "" : "Hauz Khas" }, active: filters.area === "Hauz Khas" },
+            { label: "Cyber Hub", patch: { area: filters.area === "Cyber Hub" ? "" : "Cyber Hub" }, active: filters.area === "Cyber Hub" },
+          ].map((chip) => (
+            <button
+              key={chip.label}
+              type="button"
+              onClick={() => setFilters((prev) => ({ ...prev, ...chip.patch }))}
+              className={`shrink-0 snap-start rounded-full border px-3.5 py-2 text-xs font-semibold transition active:scale-95 ${
+                chip.active
+                  ? "border-[#A855F7] bg-[#A855F7]/20 text-white"
+                  : "border-white/10 bg-[#0b0a10] text-[#A6A3AF] hover:text-white"
+              }`}
+            >
+              {chip.label}
+            </button>
+          ))}
+        </div>
+
+        <div className={`${filtersOpen ? "block" : "hidden sm:block"} space-y-3 border-t border-white/[0.06] pt-3`}>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
+            <select
+              value={filters.activity}
+              onChange={(e) => setFilters({ ...filters, activity: e.target.value })}
+              className="nc-input"
+            >
+              {ACTIVITIES.map((a) => (
+                <option key={a} value={a}>
+                  {a || "All Activities"}
+                </option>
+              ))}
+            </select>
+            <select
+              value={filters.area}
+              onChange={(e) => setFilters({ ...filters, area: e.target.value })}
+              className="nc-input"
+            >
+              {AREAS.map((a) => (
+                <option key={a} value={a}>
+                  {a || "All Delhi NCR Areas"}
+                </option>
+              ))}
+            </select>
+            <select
+              value={filters.time}
+              onChange={(e) => setFilters({ ...filters, time: e.target.value })}
+              className="nc-input"
+            >
+              <option value="">Any Time</option>
+              <option value="evening">Evening (5 PM – 9 PM)</option>
+              <option value="late_night">Late Night (9 PM+)</option>
+            </select>
+            <input
+              type="date"
+              value={filters.date}
+              onChange={(e) => setFilters({ ...filters, date: e.target.value })}
+              className="nc-input"
+            />
+            <select
+              value={filters.time_window}
+              onChange={(e) => setFilters({ ...filters, time_window: e.target.value })}
+              className="nc-input"
+            >
+              <option value="">All Upcoming</option>
+              <option value="tonight">Tonight</option>
+              <option value="tomorrow">Tomorrow</option>
+              <option value="weekend">This Weekend</option>
+            </select>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <select
+              value={filters.music}
+              onChange={(e) => setFilters({ ...filters, music: e.target.value })}
+              className="nc-input sm:w-40"
+            >
+              {MUSIC_OPTIONS.map((m) => (
+                <option key={m} value={m}>
+                  {m || "All Music Vibes"}
+                </option>
+              ))}
+            </select>
+            <select
+              value={filters.budget_max}
+              onChange={(e) => setFilters({ ...filters, budget_max: e.target.value })}
+              className="nc-input sm:w-40"
+            >
+              <option value="">Any Budget</option>
+              <option value="1500">Under ₹1,500</option>
+              <option value="2500">Under ₹2,500</option>
+              <option value="4000">Under ₹4,000</option>
+            </select>
+            <select
+              value={filters.access_preference}
+              onChange={(e) => setFilters({ ...filters, access_preference: e.target.value })}
+              className="nc-input sm:w-40"
+            >
+              <option value="">All Access Types</option>
+              <option value="mixed">Mixed Group</option>
+              <option value="women_only">Women-Only</option>
+              <option value="men_only">Men-Only</option>
+            </select>
+            <input
+              value={filters.interest}
+              onChange={(e) => setFilters({ ...filters, interest: e.target.value })}
+              placeholder="Interest (Techno, Jazz...)"
+              className="nc-input sm:w-44"
+            />
+            <button onClick={fetchPlans} className="nc-btn-secondary py-2 text-xs">
+              Apply Search
+            </button>
+            <button
+              onClick={() =>
+                setFilters({
+                  q: "",
+                  activity: "",
+                  area: "",
+                  date: "",
+                  time: "",
+                  time_window: "",
+                  music: "",
+                  budget_max: "",
+                  access_preference: "",
+                  group_size: "",
+                  interest: "",
+                })
+              }
+              className="text-xs text-[#A6A3AF] hover:text-white"
+            >
+              Reset
+            </button>
+          </div>
         </div>
       </div>
 

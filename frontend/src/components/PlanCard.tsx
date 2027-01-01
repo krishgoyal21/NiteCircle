@@ -1,7 +1,6 @@
-import React from "react";
+import React, { useState } from "react";
 import { Link } from "react-router-dom";
-import { motion } from "framer-motion";
-import { Calendar, Clock, MapPin, Users, Lock, Unlock, Award, Sparkles, IndianRupee } from "lucide-react";
+import { Calendar, Clock, MapPin, Users, Lock, Unlock, Award, Sparkles, IndianRupee, Share2, Check } from "lucide-react";
 import { Plan } from "../types";
 import { prefetchApi } from "../api/client";
 import { Badge } from "./Badge";
@@ -18,11 +17,38 @@ export const PlanCard: React.FC<{
   onJoin?: (planId: number) => void;
   joiningId?: number | null;
 }> = ({ plan, onJoin, joiningId }) => {
+  const [copied, setCopied] = useState(false);
   const pct = Math.min(100, Math.round((plan.current_member_count / 10) * 100));
   const isAccepted = plan.my_membership_status === "accepted";
   const isPending = plan.my_membership_status === "pending_approval";
   const isFull = plan.current_member_count >= plan.desired_capacity;
   const availableSeats = Math.max(0, plan.desired_capacity - plan.current_member_count);
+  const nearMilestone = !plan.milestone_achieved && plan.current_member_count >= 7 && plan.current_member_count < 10;
+
+  const handleShare = async () => {
+    const shareUrl = `${window.location.origin}/plans/${plan.id}`;
+    const shareData = {
+      title: `${plan.title} · NIGHT GO`,
+      text: `Join our ${plan.activity_type} plan in ${plan.meeting_area} (${plan.event_date}) on NIGHT GO`,
+      url: shareUrl,
+    };
+    try {
+      if (navigator.share) {
+        await navigator.share(shareData);
+        return;
+      }
+    } catch {
+      // User dismissed native share sheet
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Ignore clipboard failures cleanly
+    }
+  };
 
   return (
     <div onMouseEnter={() => prefetchApi(`/plans/${plan.id}`)} className="h-full">
@@ -96,9 +122,19 @@ export const PlanCard: React.FC<{
           {plan.host && (
             <div className="mt-4 flex items-center justify-between gap-2.5 rounded-xl border border-white/[0.07] bg-[#111017] px-3 py-2">
               <Link to={`/members/${plan.host.id}`} className="flex min-w-0 items-center gap-2.5">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#A855F7] to-[#EC4899] text-[11px] font-bold text-white">
-                  {plan.host.full_name.slice(0, 2).toUpperCase()}
-                </div>
+                {plan.host.avatar_url ? (
+                  <img
+                    src={plan.host.avatar_url}
+                    alt={plan.host.full_name}
+                    loading="lazy"
+                    decoding="async"
+                    className="h-7 w-7 shrink-0 rounded-full border border-white/15 object-cover"
+                  />
+                ) : (
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#A855F7] to-[#EC4899] text-[11px] font-bold text-white">
+                    {plan.host.full_name.slice(0, 2).toUpperCase()}
+                  </div>
+                )}
                 <div className="min-w-0">
                   <div className="truncate text-xs font-semibold text-white hover:text-[#C084FC]">
                     {plan.host.full_name}
@@ -109,7 +145,9 @@ export const PlanCard: React.FC<{
                 </div>
               </Link>
               <span className="shrink-0 text-[11px] font-semibold text-[#C084FC]">
-                {availableSeats} {availableSeats === 1 ? "seat" : "seats"} left
+                {nearMilestone
+                  ? `Almost 10 (${availableSeats} left)`
+                  : `${availableSeats} ${availableSeats === 1 ? "seat" : "seats"} left`}
               </span>
             </div>
           )}
@@ -147,18 +185,26 @@ export const PlanCard: React.FC<{
               </span>
             </div>
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
-              <motion.div
-                initial={{ width: 0 }}
-                animate={{ width: `${pct}%` }}
-                transition={{ duration: 0.7, ease: "easeOut" }}
-                className="h-full rounded-full bg-gradient-to-r from-[#A855F7] to-[#EC4899]"
+              <div
+                style={{ width: `${pct}%` }}
+                className="h-full rounded-full bg-gradient-to-r from-[#A855F7] to-[#EC4899] transition-[width] duration-500 ease-out"
               />
             </div>
           </div>
         </div>
 
         <div className="mt-5 flex items-center gap-2 border-t border-white/[0.07] pt-4">
-          <Link to={`/plans/${plan.id}`} className="nc-btn-secondary flex-1 py-2 text-xs">
+          <button
+            type="button"
+            onClick={handleShare}
+            aria-label={`Share ${plan.title}`}
+            title="Share plan link"
+            className="nc-btn-secondary min-h-[40px] shrink-0 px-3 py-2 text-xs"
+          >
+            {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Share2 className="h-3.5 w-3.5" />}
+            {copied && <span className="text-emerald-300">Copied</span>}
+          </button>
+          <Link to={`/plans/${plan.id}`} className="nc-btn-secondary min-h-[40px] flex-1 py-2 text-xs">
             Details
           </Link>
           {onJoin && !isAccepted && !isPending && !isFull && !plan.is_closed && (

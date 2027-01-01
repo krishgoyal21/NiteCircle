@@ -17,12 +17,32 @@
     background-color: #07070b;
     color: #f8fafc;
     font-family: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
-    overflow-x: hidden;
+    overflow-x: clip;
     max-width: 100%;
+    touch-action: manipulation;
+    overscroll-behavior-x: none;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  label,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+
+  @media (max-width: 639px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
   }
 
   * {
@@ -82,43 +102,84 @@
     transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.16s ease;
   }
 
-  .nc-holo-card:hover {
-    transform: translateY(-2px);
-    border-color: rgba(168, 85, 247, 0.45);
+  @media (hover: hover) and (pointer: fine) {
+    .nc-holo-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(168, 85, 247, 0.45);
+    }
   }
 
   .nc-input {
     @apply w-full rounded-xl border border-white/[0.1] bg-[#0b0a10] px-4 py-2.5 text-base sm:text-sm text-white placeholder-[#7c798a] outline-none transition-colors duration-150 focus:border-[#8B5CF6]/70 focus:bg-[#08070c] focus:ring-2 focus:ring-[#8B5CF6]/20;
   }
 
-  @media (max-width: 639px) {
-    .nc-input {
-      font-size: 16px !important;
-    }
-  }
-
   .nc-btn-primary {
-    @apply relative inline-flex min-h-[42px] items-center justify-center gap-2 overflow-hidden rounded-xl border border-white/15 px-5 py-2.5 text-sm font-semibold text-white transition-transform duration-150 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50;
+    @apply relative inline-flex min-h-[44px] items-center justify-center gap-2 overflow-hidden rounded-xl border border-white/15 px-5 py-2.5 text-sm font-semibold text-white transition-transform duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50;
     background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 55%, #6d28d9 100%);
     box-shadow: 0 6px 18px -6px rgba(124, 58, 237, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.22);
   }
 
-  .nc-btn-primary::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    transform: translateX(-110%) skewX(-18deg);
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
-    transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
-    pointer-events: none;
-  }
+  @media (hover: hover) and (pointer: fine) {
+    .nc-btn-primary:hover:not(:disabled) {
+      transform: translateY(-1px);
+    }
 
-  .nc-btn-primary:hover:not(:disabled)::before {
-    transform: translateX(120%) skewX(-18deg);
+    .nc-btn-primary::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      transform: translateX(-110%) skewX(-18deg);
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+      transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+      pointer-events: none;
+    }
+
+    .nc-btn-primary:hover:not(:disabled)::before {
+      transform: translateX(120%) skewX(-18deg);
+    }
   }
 
   .nc-btn-secondary {
-    @apply inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-[#161520] px-4 py-2.5 text-sm font-medium text-slate-200 transition-colors duration-150 hover:border-white/[0.2] hover:bg-[#1d1b29] hover:text-white active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-[#161520] px-4 py-2.5 text-sm font-medium text-slate-200 transition-colors duration-150 hover:border-white/[0.2] hover:bg-[#1d1b29] hover:text-white active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+}
+
+.nc-snap-rail {
+  display: flex;
+  gap: 0.875rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.nc-snap-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.nc-cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: 0 380px;
+}
+
+@media (max-width: 767px) {
+  .nc-grid-bg {
+    -webkit-mask-image: none;
+    mask-image: none;
+    opacity: 0.22;
+  }
+  .nc-shimmer::after {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 

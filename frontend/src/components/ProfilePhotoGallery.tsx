@@ -125,7 +125,7 @@ export const ProfilePhotoGallery: React.FC<Props> = ({
                     <button
                       type="button"
                       onClick={() => setAsMain(url)}
-                      className="rounded-md bg-black/80 px-2 py-1 text-[10px] font-semibold text-white backdrop-blur hover:bg-[#A855F7]"
+                      className="rounded-md bg-black/85 px-2 py-1 text-[10px] font-semibold text-white hover:bg-[#A855F7]"
                     >
                       Set Main
                     </button>
@@ -136,7 +136,7 @@ export const ProfilePhotoGallery: React.FC<Props> = ({
                     type="button"
                     aria-label={`Remove photo ${idx + 1}`}
                     onClick={() => removePhoto(idx)}
-                    className="rounded-md bg-black/80 p-1 text-rose-300 backdrop-blur hover:bg-rose-600 hover:text-white"
+                    className="rounded-md bg-black/85 p-1 text-rose-300 hover:bg-rose-600 hover:text-white"
                   >
                     <Trash2 className="h-3 w-3" />
                   </button>

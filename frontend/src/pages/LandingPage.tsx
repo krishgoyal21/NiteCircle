@@ -39,22 +39,22 @@ const DELHI_NCR_ZONES = [
   {
     area: "Hauz Khas Village",
     vibe: "Rooftops & Indie Vinyl",
-    img: "https://images.unsplash.com/photo-1514933651103-005eec06c04b?auto=format&fit=crop&w=900&q=80",
+    img: "https://images.unsplash.com/photo-1514933651103-005eec06c04b?auto=format&fit=crop&w=640&q=75",
   },
   {
     area: "Cyber Hub, Gurugram",
     vibe: "Tapas, Lounges & Jazz",
-    img: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=900&q=80",
+    img: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=640&q=75",
   },
   {
     area: "Connaught Place",
     vibe: "Speakeasies & Craft Pubs",
-    img: "https://images.unsplash.com/photo-1572116469696-31de0f17cc34?auto=format&fit=crop&w=900&q=80",
+    img: "https://images.unsplash.com/photo-1572116469696-31de0f17cc34?auto=format&fit=crop&w=640&q=75",
   },
   {
     area: "Aerocity, New Delhi",
     vibe: "Nightclubs & Soundstages",
-    img: "https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?auto=format&fit=crop&w=900&q=80",
+    img: "https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?auto=format&fit=crop&w=640&q=75",
   },
 ];
 
@@ -127,15 +127,16 @@ export const LandingPage: React.FC = () => {
     venues.find((v) => v.partner_status === "verified_partner") || venues[0] || null;
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[#09090D] text-white">
+    <div className="relative min-h-[100dvh] overflow-x-clip bg-[#09090D] text-white">
       <AmbientBackdrop />
 
       {/* 1. Cinematic Nightlife Backdrop */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[660px] overflow-hidden opacity-25">
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[540px] overflow-hidden opacity-25 sm:h-[660px]">
         <img
-          src="https://images.unsplash.com/photo-1566417713940-fe7c737a9ef2?auto=format&fit=crop&w=1600&q=80"
+          src="https://images.unsplash.com/photo-1566417713940-fe7c737a9ef2?auto=format&fit=crop&w=1080&q=75"
           alt="Delhi NCR Nightlife"
-          className="h-full w-full scale-105 object-cover object-center"
+          decoding="async"
+          className="h-full w-full object-cover object-center"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-[#09090D]/70 via-[#09090D]/88 to-[#09090D]" />
       </div>
@@ -241,7 +242,7 @@ export const LandingPage: React.FC = () => {
       </header>
 
       {/* SECTION 1: HERO */}
-      <section className="relative z-10 mx-auto max-w-7xl px-4 pb-16 pt-12 sm:px-6 lg:px-8 lg:pt-20">
+      <section className="relative z-10 mx-auto max-w-7xl px-4 pb-10 pt-7 sm:px-6 sm:pb-16 sm:pt-14 lg:px-8 lg:pt-20">
         <div className="grid items-center gap-12 lg:grid-cols-12">
           <div className="lg:col-span-7">
             <motion.div
@@ -572,18 +573,20 @@ export const LandingPage: React.FC = () => {
             View all venues →
           </Link>
         </div>
-        <StaggerGrid className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="nc-snap-rail pb-1 sm:grid sm:gap-4 sm:overflow-visible sm:grid-cols-2 lg:grid-cols-4">
           {DELHI_NCR_ZONES.map((spot) => (
-            <StaggerItem key={spot.area}>
+            <div key={spot.area} className="w-[70vw] max-w-[260px] shrink-0 snap-start sm:w-auto sm:max-w-none">
               <Link
                 to={`/venues?area=${encodeURIComponent(spot.area.split(",")[0].split(" ")[0])}`}
                 onMouseEnter={() => prefetchApi("/venues")}
-                className="group relative block h-56 overflow-hidden rounded-2xl border border-white/[0.08] transition duration-300 hover:-translate-y-1 hover:border-[#A855F7]/50"
+                className="group relative block h-52 overflow-hidden rounded-2xl border border-white/[0.08] transition duration-200 active:scale-[0.98] sm:h-56 md:hover:-translate-y-1 md:hover:border-[#A855F7]/50"
               >
                 <img
                   src={spot.img}
                   alt={spot.area}
-                  className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
+                  loading="lazy"
+                  decoding="async"
+                  className="h-full w-full object-cover transition duration-500 md:group-hover:scale-105"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#09090D] via-[#09090D]/35 to-transparent" />
                 <div className="absolute bottom-4 left-4 right-4">
@@ -591,9 +594,9 @@ export const LandingPage: React.FC = () => {
                   <div className="text-xs text-[#A6A3AF]">{spot.vibe}</div>
                 </div>
               </Link>
-            </StaggerItem>
+            </div>
           ))}
-        </StaggerGrid>
+        </div>
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <span className="text-xs text-[#A6A3AF]">Also live across:</span>
           {MORE_NCR_LOCATIONS.map((loc) => (
@@ -609,7 +612,7 @@ export const LandingPage: React.FC = () => {
       </section>
 
       {/* SECTION 6: VERIFIED COMMUNITY AND TRUST */}
-      <section className="relative z-10 mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <section className="nc-cv-auto relative z-10 mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         <div className="mb-6">
           <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#22C55E]">
             Safety-First Architecture
@@ -696,7 +699,7 @@ export const LandingPage: React.FC = () => {
       </section>
 
       {/* SECTION 8: HOW GROUP MATCHING WORKS */}
-      <section className="relative z-10 mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <section className="nc-cv-auto relative z-10 mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         <div className="nc-card-elevated p-6 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>

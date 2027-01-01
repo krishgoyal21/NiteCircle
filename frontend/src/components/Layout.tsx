@@ -156,7 +156,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   };
 
   return (
-    <div className="relative flex min-h-screen w-full max-w-full flex-col overflow-x-hidden bg-[#07070b] text-white lg:flex-row">
+    <div className="relative flex min-h-[100dvh] w-full max-w-full flex-col overflow-x-clip bg-[#07070b] text-white lg:flex-row">
       <AmbientBackdrop />
 
       {/* Mobile Header */}
@@ -362,8 +362,8 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 
       {/* Main Content */}
       <div className="relative z-10 flex min-w-0 flex-1 flex-col pb-24 lg:pb-0">
-        <main className="mx-auto w-full max-w-[1360px] flex-1 px-5 py-6 sm:px-8 sm:py-8 lg:px-10 lg:py-9">
-          <div className="mb-6 flex items-center">
+        <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-5 sm:px-8 sm:py-8 lg:px-10 lg:py-9">
+          <div className="mb-4 flex items-center sm:mb-6">
             <button
               type="button"
               onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/"))}
@@ -398,7 +398,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       {/* Mobile Bottom Tab Bar */}
       <nav
         aria-label="Mobile Navigation"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-[#0b0a10] px-2 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-[#0b0a10]/95 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden"
       >
         <div className="mx-auto flex max-w-md items-center justify-around">
           {mobileBottomNav.map((item) => {
@@ -408,11 +408,14 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               <Link
                 key={item.to}
                 to={item.to}
-                className={`flex min-h-[44px] min-w-[56px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-[10px] font-semibold transition active:scale-95 ${
-                  active ? "text-violet-300" : "text-slate-400 hover:text-slate-200"
+                className={`relative flex min-h-[46px] min-w-[58px] flex-col items-center justify-center gap-0.5 rounded-xl px-2.5 py-1 text-[10px] font-semibold transition-transform duration-100 active:scale-95 ${
+                  active ? "bg-[#A855F7]/15 text-violet-200" : "text-slate-400 hover:text-slate-200"
                 }`}
               >
-                <Icon className={`h-5 w-5 ${active ? "text-violet-400" : "text-slate-400"}`} />
+                {active && (
+                  <span className="absolute top-0.5 h-0.5 w-6 rounded-full bg-gradient-to-r from-[#A855F7] to-[#EC4899]" />
+                )}
+                <Icon className={`h-5 w-5 ${active ? "text-[#C084FC]" : "text-slate-400"}`} />
                 <span className="truncate">{item.label}</span>
               </Link>
             );
